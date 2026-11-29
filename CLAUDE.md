@@ -7,6 +7,17 @@ invented, the documentation sweep, and the commit style. Read it before any comm
 The decisions behind the design, and what is deliberately absent, are in
 [**ARCHITECTURE.md**](ARCHITECTURE.md). Read it before changing a shape of the code rather than a line of it.
 
+## Memory
+
+`.mcp.json` makes `memory_recall` available over the shared fleet canon store and the
+`c--Ait-DeepSharp` project store. Begin a new strand with the auto-loaded local `MEMORY.md`; use
+recall to locate relevant project history or a general engineering rule that is not in that index.
+Read the recalled file and then verify against current source and repository documents.
+
+DeepSharp is public OSS, not a fleet deployment target: do not add a `FLEET-CORE` stamp or copy
+fleet rules into its project memory. Keep library-specific facts in the DeepSharp store and shared
+behaviour/canon in `~/.claude/projects/_fleet/memory/`.
+
 ## PDD — the design language here
 
 This repository follows **pipeline-driven design**: the sequence from raw data to a validated model is
@@ -83,6 +94,12 @@ takes or writes changes, write them again and commit what changed with the chang
 ```
 DEEPSHARP_REGEN_GOLDEN=1 dotnet run --project Tst/DeepSharp/DeepSharp.Tests.csproj -c Release -f net10.0 -- -class DeepSharp.Tests.Pipelines.ProjectionTests
 ```
+
+## Completion contract
+
+- The owner's **"gebruik de council voor het plan"** is standing GO for the final non-escalated Chair PLAN: council first, then execute completely without a duplicate approval request. Stop only for a true ESCALATED item, new intent fork, agreement conflict, irreversible/destructive action, or release action.
+- Run the changed suite/class while implementing; before completion run the applicable documented build, `./tools/coverage/run.ps1 -Check`, and package-consumer checks (`tools/*/check.sh`) for each changed consumer surface. A package/public/pipeline change must prove the affected binary consumer, schema/golden generation, README/wiki example, and API compatibility where applicable.
+- Update README/ARCHITECTURE/CHANGELOG/VERBS/docs/wiki/examples as applicable, preserve manifests/rijloop where triggered, and validate council-led or structural completion evidence with `~/.claude/scripts/check-completion-evidence.ps1`. Commit locally after gate; push/tag/release stays maintainer-gated.
 
 The tests that compile the README's code and the wiki's read the wiki from a clone beside this repository, as
 `../DeepSharp.wiki`. The browser suite (`DeepSharp.Verso.Serve.Tests`) holds thousands of the machine's ephemeral
