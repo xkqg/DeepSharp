@@ -5,11 +5,8 @@
 
 ## Memory
 
-- `.mcp.json` makes `memory_recall` available over the shared fleet canon store and the `c--Ait-DeepSharp` project store.
-- Begin a new strand with the auto-loaded local `MEMORY.md`; use recall to locate relevant project history or a general engineering rule not in that index.
-- Read the recalled file, then verify against current source and repository documents.
-- DeepSharp = public OSS, not a fleet deployment target: no `FLEET-CORE` stamp, no fleet rules copied into its project memory.
-- Library-specific facts → the DeepSharp store; shared behaviour/canon → `~/.claude/projects/_fleet/memory/`.
+- Memory → workspace `C:\Ait\CLAUDE.md` § Memory. Project store: `c--Ait-DeepSharp`.
+- DeepSharp = public OSS, not a fleet deployment target: do not add a `FLEET-CORE` stamp or copy fleet rules into its project memory.
 
 ## PDD — the design language here
 
