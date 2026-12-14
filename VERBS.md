@@ -417,6 +417,14 @@ Writes beside each row the mean of a column over the earlier training rows of it
 | `shrink` | a number, 0 or more | `3` |
 | `window` | a whole number, at least 1; left out, 0 | `3` |
 | `into` | the name of the column it makes; left out, the step decides | `"value_history_key"` |
+| `near` | the name of a column holding a moment in time, a whole number or a number; may be left out | left out |
+| `width` | a number, 0 or more; left out, 0 | left out |
+| `curve` | a list of numbers, each 0 or more; may be left out | left out |
+| `summaries` | a list of one or more of `mean`, `median`, `iqr`, `quantiles` or `count`; left out, mean | left out |
+| `shares` | a list of numbers, each from 0 to 1; may be left out | left out |
+| `least` | a whole number, at least 0; left out, 0 | left out |
+| `values` | a list of the names of columns holding a number, a whole number or true or false, each named once; may be left out | left out |
+| `centres` | a list of numbers; may be left out | left out |
 
 - **`key`**: The column whose value says which rows are of one kind: a farm, a type.
 - **`value`**: The column of numbers whose mean over the earlier rows of the same kind is read.
@@ -424,6 +432,14 @@ Writes beside each row the mean of a column over the earlier training rows of it
 - **`shrink`**: How many rows' worth of weight the mean of every training row has beside a key's own rows, above nothing: the larger, the more a key with few rows is pulled towards it.
 - **`window`**: How many of the last places of the order a row reads, rows of one place counting as one; left out, every earlier row. A window of nothing is read with a weight of nothing too.
 - **`into`**: The name of the column it makes; left out, the value's name, 'history' and the key's name.
+- **`near`**: A second column an earlier row has to lie near a row in to be read: the age of a flock, say. Left out, every earlier row is read.
+- **`width`**: How far apart in the near column a row and an earlier row it reads may lie, in days where it holds moments; left out, nothing: the same value alone.
+- **`curve`**: How much an earlier row counts by how far it lies in the near column: the weights at evenly spaced distances from nothing to the width, read off between them. Left out, every row within the width counts one.
+- **`summaries`**: What is read of the earlier rows, a column each: their mean, pulled towards the training rows' mean; their median; the spread between their quartiles; their quantiles at the shares; and how many were read. Left out, the mean alone.
+- **`shares`**: The shares the quantiles are read at, each from nought to one: 0.1 and 0.9 for the tenth and the ninetieth percentile.
+- **`least`**: The fewest earlier rows a summary is read from: fewer read a gap, but for their count. Left out, any number.
+- **`values`**: The other columns of a value held as a histogram, one a bin, the value's own column being the first: the share of a flock in each weight class. Left out, the value alone.
+- **`centres`**: The centre of each bin of the histogram, smallest first, in the order of its columns.
 
 Means what it says from version 10 of the file.
 
@@ -443,6 +459,14 @@ Writes beside each row the mean of a column over the earlier rows of its key alr
 | `shrink` | a number, 0 or more | `3` |
 | `window` | a whole number, at least 1; left out, 0 | `3` |
 | `into` | the name of the column it makes; left out, the step decides | `"value_knownHistory_key"` |
+| `near` | the name of a column holding a moment in time, a whole number or a number; may be left out | left out |
+| `width` | a number, 0 or more; left out, 0 | left out |
+| `curve` | a list of numbers, each 0 or more; may be left out | left out |
+| `summaries` | a list of one or more of `mean`, `median`, `iqr`, `quantiles` or `count`; left out, mean | left out |
+| `shares` | a list of numbers, each from 0 to 1; may be left out | left out |
+| `least` | a whole number, at least 0; left out, 0 | left out |
+| `values` | a list of the names of columns holding a number, a whole number or true or false, each named once; may be left out | left out |
+| `centres` | a list of numbers; may be left out | left out |
 
 - **`key`**: The column whose value says which rows are of one kind: a farm, a type.
 - **`value`**: The column of numbers whose mean over the earlier rows of the same kind is read.
@@ -450,6 +474,14 @@ Writes beside each row the mean of a column over the earlier rows of its key alr
 - **`shrink`**: How many rows' worth of weight the mean of every training row has beside a key's own rows, above nothing: the larger, the more a key with few rows is pulled towards it.
 - **`window`**: How many of the last places of the order a row reads, rows of one place counting as one; left out, every earlier row. A window of nothing is read with a weight of nothing too.
 - **`into`**: The name of the column it makes; left out, the value's name, 'knownHistory' and the key's name.
+- **`near`**: A second column an earlier row has to lie near a row in to be read: the age of a flock, say. Left out, every earlier row is read.
+- **`width`**: How far apart in the near column a row and an earlier row it reads may lie, in days where it holds moments; left out, nothing: the same value alone.
+- **`curve`**: How much an earlier row counts by how far it lies in the near column: the weights at evenly spaced distances from nothing to the width, read off between them. Left out, every row within the width counts one.
+- **`summaries`**: What is read of the earlier rows, a column each: their mean, pulled towards the training rows' mean; their median; the spread between their quartiles; their quantiles at the shares; and how many were read. Left out, the mean alone.
+- **`shares`**: The shares the quantiles are read at, each from nought to one: 0.1 and 0.9 for the tenth and the ninetieth percentile.
+- **`least`**: The fewest earlier rows a summary is read from: fewer read a gap, but for their count. Left out, any number.
+- **`values`**: The other columns of a value held as a histogram, one a bin, the value's own column being the first: the share of a flock in each weight class. Left out, the value alone.
+- **`centres`**: The centre of each bin of the histogram, smallest first, in the order of its columns.
 
 Means what it says from version 16 of the file.
 

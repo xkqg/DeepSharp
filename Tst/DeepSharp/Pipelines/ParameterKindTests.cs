@@ -14,14 +14,14 @@ namespace DeepSharp.Tests.Pipelines;
 /// </summary>
 public class ParameterKindTests
 {
-    private static JsonElement Step(string json)
+    internal static JsonElement Step(string json)
     {
         using var document = JsonDocument.Parse(json);
 
         return document.RootElement.Clone();
     }
 
-    private static string Written<T>(StepParameter<T> parameter, T value)
+    internal static string Written<T>(StepParameter<T> parameter, T value)
     {
         var buffer = new MemoryStream();
 
@@ -537,6 +537,11 @@ public class ParameterKindTests
             ["Text", "FilePath", "Column", "NewColumn", "Columns", "Number", "WholeNumber", "TrueOrFalse", "Share", "OneOf",
              "SeveralOf", "FillStrategy", "SplitShares", "ColumnDeclarations", "Parts"],
             kinds.Select(kind => kind.Accept(new KindName())));
+
+        // A kind that came after the visitor was written is refused by name, never visited as another.
+        var later = Assert.Throws<NotSupportedException>(() => new NumbersParameter("weights", "Weights.", [1, 0.5]).Accept(new KindName()));
+
+        Assert.Contains("'weights'", later.Message, StringComparison.Ordinal);
     }
 
     /// <summary>Says which kind it was handed.</summary>

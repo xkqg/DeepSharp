@@ -224,6 +224,104 @@ public sealed class ShareParameter(string key, string description)
     }
 }
 
+/// <summary>A parameter holding several numbers, in order: the points of a curve, the shares quantiles are read at.</summary>
+/// <param name="key">The key it is written under.</param>
+/// <param name="description">What it means.</param>
+/// <param name="example">An example of the value.</param>
+/// <remarks>Left out, it holds none, which only a parameter said to be optional may: nothing is then written for it.</remarks>
+public sealed class NumbersParameter(string key, string description, IReadOnlyList<double> example)
+    : StepParameter<IReadOnlyList<double>>(key, description, example)
+{
+    /// <summary>Whether none may be said, written as the key left out.</summary>
+    public bool Optional { get; init; }
+
+    /// <summary>The least value each number may hold, when there is one.</summary>
+    public double? AtLeast { get; init; }
+
+    /// <summary>The largest value each number may hold, when there is one.</summary>
+    public double? AtMost { get; init; }
+
+    /// <inheritdoc />
+    public override IReadOnlyList<string> RequiredKeys => Optional ? [] : Keys;
+
+    /// <inheritdoc />
+    public override IReadOnlyList<double> Read(JsonElement step)
+    {
+        if (!step.TryGetProperty(Key, out var list))
+        {
+            return Optional ? ValueList<double>.None : throw new FormatException($"The step holds a '{Key}' list.");
+        }
+
+        return list.ValueKind == JsonValueKind.Array && list.EnumerateArray().All(item => item.ValueKind == JsonValueKind.Number)
+            ? [.. list.EnumerateArray().Select(item => item.GetDouble())]
+            : throw new FormatException($"'{Key}' holds a list of numbers: {Description}");
+    }
+
+    /// <inheritdoc />
+    /// <remarks>Nothing is written for an optional list that holds none.</remarks>
+    public override void Write(Utf8JsonWriter writer, IReadOnlyList<double> value)
+    {
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(value);
+
+        if (Optional && value.Count == 0)
+        {
+            return;
+        }
+
+        writer.WriteStartArray(Key);
+
+        foreach (var number in value)
+        {
+            writer.WriteNumberValue(number);
+        }
+
+        writer.WriteEndArray();
+    }
+
+    /// <inheritdoc />
+    /// <exception cref="ArgumentException">It holds none, and is not optional.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">A number is not finite, or lies outside its bounds.</exception>
+    public override IReadOnlyList<double> Require(IReadOnlyList<double> value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+
+        if (value.Count == 0 && !Optional)
+        {
+            throw new ArgumentException($"'{Key}' holds at least one number: {Description}", Key);
+        }
+
+        foreach (var number in value)
+        {
+            if (!double.IsFinite(number) || number < AtLeast || number > AtMost)
+            {
+                throw new ArgumentOutOfRangeException(Key, number, $"'{Key}' holds {Said()}: {Description}");
+            }
+        }
+
+        return value.Valued();
+    }
+
+    // What each number may be, in words.
+    private string Said() =>
+        AtLeast is { } least
+            ? AtMost is { } most
+                ? string.Create(CultureInfo.InvariantCulture, $"numbers from {least} to {most}")
+                : string.Create(CultureInfo.InvariantCulture, $"numbers, each {least} or more")
+            : "finite numbers";
+
+    /// <inheritdoc />
+    public override TResult Accept<TResult>(IStepParameterVisitor<TResult> visitor)
+    {
+        ArgumentNullException.ThrowIfNull(visitor);
+
+        return visitor.Visit(this);
+    }
+
+    /// <inheritdoc />
+    private protected override bool Same(IReadOnlyList<double> one, IReadOnlyList<double> other) => one.SequenceEqual(other);
+}
+
 /// <summary>A parameter holding true or false.</summary>
 /// <param name="key">The key it is written under.</param>
 /// <param name="description">What it means.</param>

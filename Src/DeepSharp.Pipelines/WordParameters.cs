@@ -105,9 +105,23 @@ public sealed class SeveralOfParameter<TEnum>(string key, string description, IR
     /// <summary>The words it may hold, as they are written.</summary>
     public IReadOnlyList<string> Choices => _words ?? Vocabulary<TEnum>.Words;
 
+    /// <summary>
+    /// What a file means by leaving the key out, or nothing when the key is required. That value is never written, so a step
+    /// that gained the parameter writes itself as it did before.
+    /// </summary>
+    public IReadOnlyList<TEnum>? LeftOut { get; init; }
+
+    /// <inheritdoc />
+    public override IReadOnlyList<string> RequiredKeys => LeftOut is null ? Keys : [];
+
     /// <inheritdoc />
     public override IReadOnlyList<TEnum> Read(JsonElement step)
     {
+        if (LeftOut is { } left && !step.TryGetProperty(Key, out _))
+        {
+            return left;
+        }
+
         if (!step.TryGetProperty(Key, out var list) || list.ValueKind != JsonValueKind.Array)
         {
             throw new FormatException($"The step holds a '{Key}' list.");
@@ -140,6 +154,11 @@ public sealed class SeveralOfParameter<TEnum>(string key, string description, IR
     {
         ArgumentNullException.ThrowIfNull(writer);
         ArgumentNullException.ThrowIfNull(value);
+
+        if (LeftOut is { } left && value.SequenceEqual(left))
+        {
+            return;
+        }
 
         writer.WriteStartArray(Key);
 
