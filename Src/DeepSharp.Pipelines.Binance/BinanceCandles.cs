@@ -76,7 +76,7 @@ public sealed class BinanceCandles
 
         if (To <= From)
         {
-            throw new ArgumentException($"The window must end after it begins: {Spelled(To)} is not after {Spelled(From)}.", nameof(to));
+            throw new ArgumentException($"The window must end after it begins: {To.Spelled()} is not after {From.Spelled()}.", nameof(to));
         }
 
         var candles = Length.Candles(From, To);
@@ -238,11 +238,9 @@ public sealed class BinanceCandles
         var near = Length.Around(moment);
 
         throw new ArgumentException(
-            $"A candle of {Length.Venue} opens at {Length.Rule}, and {Spelled(moment)} is not such a moment; the nearest are {Spelled(near.Before)} and {Spelled(near.After)}.",
+            $"A candle of {Length.Venue} opens at {Length.Rule}, and {moment.Spelled()} is not such a moment; the nearest are {near.Before.Spelled()} and {near.After.Spelled()}.",
             end);
     }
-
-    private static string Spelled(DateTime moment) => moment.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture);
 
     private static string Stamp(DateTime moment) => moment.ToString("yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture);
 }

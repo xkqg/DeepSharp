@@ -11,7 +11,7 @@ namespace DeepSharp.Pipelines;
 /// <summary>Which indicator a step asks for.</summary>
 /// <remarks>
 /// A name rather than a piece of code, because a piece of code cannot be written into a file and read back
-/// a year later. Adding one is a case in this list and a case in the adapter; the arithmetic itself is
+/// a year later. Adding one is a case in this list and a row in the adapter's table; the arithmetic itself is
 /// borrowed and stays borrowed.
 /// </remarks>
 public enum Indicator
@@ -173,7 +173,7 @@ public sealed record AddIndicatorStep : IPipelineStep<AddIndicatorStep>, IAddsCo
     }
 
     /// <summary>The columns this indicator makes: its name, or its name and a suffix for each of its parts.</summary>
-    public IReadOnlyList<string> Made => [.. Parts(Kind).Select(Named)];
+    public IReadOnlyList<string> Made => [.. Describe(Kind).Parts.Select(Named)];
 
     /// <summary>Reads this step back out of a file.</summary>
     /// <param name="element">The JSON object the step was written as.</param>
@@ -185,47 +185,42 @@ public sealed record AddIndicatorStep : IPipelineStep<AddIndicatorStep>, IAddsCo
     /// <summary>How many columns an indicator reads.</summary>
     /// <param name="indicator">The indicator.</param>
     /// <returns>The number of columns it expects.</returns>
-    public static int Needs(Indicator indicator) => indicator switch
+    /// <exception cref="ArgumentOutOfRangeException">The value is none of the indicators there are: a number cast to the set.</exception>
+    public static int Needs(Indicator indicator) => Describe(indicator).Needs;
+
+    // What an indicator is, in one row: the columns it reads, the parts it makes by the suffix each is written under (one part,
+    // unnamed, for most of them) and how its own class is built from the frame. The act and the description both read this, so
+    // the columns an indicator makes are said in one place, and an indicator nobody wrote a row for is refused, not read as another.
+    private sealed record Descriptor(int Needs, IReadOnlyList<string> Parts, Func<AddIndicatorStep, DataFrame, IEnumerable<double[]>> Build);
+
+    private static readonly IReadOnlyList<string> Unnamed = [string.Empty];
+
+    private static readonly Dictionary<Indicator, Descriptor> Descriptors = new()
     {
-        Indicator.Sma or Indicator.Ema or Indicator.Rsi or Indicator.Macd or Indicator.BollingerBands => 1,
-        Indicator.Obv => 2,
-        Indicator.Vwap => 4,
-        _ => 3,
+        [Indicator.Sma] = new(1, Unnamed, (step, frame) => [new Sma(frame.Values(step.Columns[0]), step.Period).Compute()]),
+        [Indicator.Ema] = new(1, Unnamed, (step, frame) => [new Ema(frame.Values(step.Columns[0]), step.Period).Compute()]),
+        [Indicator.Rsi] = new(1, Unnamed, (step, frame) => [new Rsi(frame.Values(step.Columns[0]), step.Period).Compute()]),
+        [Indicator.Atr] = new(3, Unnamed, (step, frame) => [new Atr(step.Hlc(frame), step.Period).Compute()]),
+        [Indicator.Adx] = new(3, Unnamed, (step, frame) => [new Adx(step.Hlc(frame), step.Period).Compute()]),
+        [Indicator.Cci] = new(3, Unnamed, (step, frame) => [new Cci(step.Hlc(frame), step.Period).Compute()]),
+        [Indicator.WilliamsR] = new(3, Unnamed, (step, frame) => [new WilliamsR(step.Hlc(frame), step.Period).Compute()]),
+        [Indicator.Obv] = new(2, Unnamed, (step, frame) => [new Obv(frame.Values(step.Columns[0]), frame.Values(step.Columns[1])).Compute()]),
+        [Indicator.Macd] = new(1, ["line", "signal", "histogram"], (step, frame) => Macd(new Macd(frame.Values(step.Columns[0])).Compute())),
+        [Indicator.BollingerBands] = new(1, ["upper", "middle", "lower"], (step, frame) => Bands(new BollingerBands(frame.Values(step.Columns[0]), step.Period).Compute())),
+        [Indicator.Stochastic] = new(3, ["k", "d"], (step, frame) => Stochastic(new Stochastic(step.Hlc(frame), step.Period).Compute())),
+        [Indicator.Vwap] = new(4, Unnamed, (step, frame) => [new Vwap(frame.Hlcv(step.Columns[0], step.Columns[1], step.Columns[2], step.Columns[3])).Compute()]),
     };
 
-    // The parts an indicator has, by the suffix each is written under; one part, unnamed, for most of them.
-    // The act and the description both read this, so the columns an indicator makes are said in one place.
-    private static IReadOnlyList<string> Parts(Indicator indicator) => indicator switch
-    {
-        Indicator.Macd => ["line", "signal", "histogram"],
-        Indicator.BollingerBands => ["upper", "middle", "lower"],
-        Indicator.Stochastic => ["k", "d"],
-        _ => [string.Empty],
-    };
+    private static Descriptor Describe(Indicator indicator) =>
+        Descriptors.TryGetValue(indicator, out var found)
+            ? found
+            : throw new ArgumentOutOfRangeException(nameof(indicator), indicator, "No indicator is described under this value.");
 
     private string Named(string part) => part.Length == 0 ? Column : $"{Column}_{part}";
 
-    private IEnumerable<IndicatorOutput> Compute(DataFrame frame)
-    {
-        // The frame hands over the column, or the bars, an indicator reads; the indicator is made from its own class.
-        IEnumerable<double[]> values = Kind switch
-        {
-            Indicator.Sma => [new Sma(frame.Values(Columns[0]), Period).Compute()],
-            Indicator.Ema => [new Ema(frame.Values(Columns[0]), Period).Compute()],
-            Indicator.Rsi => [new Rsi(frame.Values(Columns[0]), Period).Compute()],
-            Indicator.Atr => [new Atr(Hlc(frame), Period).Compute()],
-            Indicator.Adx => [new Adx(Hlc(frame), Period).Compute()],
-            Indicator.Cci => [new Cci(Hlc(frame), Period).Compute()],
-            Indicator.WilliamsR => [new WilliamsR(Hlc(frame), Period).Compute()],
-            Indicator.Obv => [new Obv(frame.Values(Columns[0]), frame.Values(Columns[1])).Compute()],
-            Indicator.Macd => Macd(new Macd(frame.Values(Columns[0])).Compute()),
-            Indicator.BollingerBands => Bands(new BollingerBands(frame.Values(Columns[0]), Period).Compute()),
-            Indicator.Stochastic => Stochastic(new Stochastic(Hlc(frame), Period).Compute()),
-            _ => [new Vwap(frame.Hlcv(Columns[0], Columns[1], Columns[2], Columns[3])).Compute()],
-        };
-
-        return values.Zip(Made, (series, column) => new IndicatorOutput(column, series));
-    }
+    // The frame hands over the column, or the bars, an indicator reads; the indicator is made from its own class.
+    private IEnumerable<IndicatorOutput> Compute(DataFrame frame) =>
+        Describe(Kind).Build(this, frame).Zip(Made, (series, column) => new IndicatorOutput(column, series));
 
     // The high, low and close an indicator over candles reads, in the order the step names them.
     private OhlcvBars Hlc(DataFrame frame) => frame.Hlc(Columns[0], Columns[1], Columns[2]);
@@ -322,8 +317,4 @@ public static class IndicatorExtensions
 /// <summary>
 /// The indicator verb, offered to whichever catalog an application builds.
 /// </summary>
-public sealed class IndicatorSteps : IStepContribution
-{
-    /// <inheritdoc />
-    public void AddTo(StepCatalog catalog) => catalog.WithIndicators();
-}
+public sealed class IndicatorSteps : StepContribution<AddIndicatorStep>;

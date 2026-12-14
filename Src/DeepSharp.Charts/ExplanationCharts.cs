@@ -18,8 +18,6 @@ namespace DeepSharp.Charts;
 /// </remarks>
 public static class ExplanationCharts
 {
-    private const int Side = 360;
-
     extension(Reliance reliance)
     {
         /// <summary>Each column as a bar of how far the answers move when its values are shuffled, with its spread over the shuffles, the column leaned on most first.</summary>
@@ -59,7 +57,7 @@ public static class ExplanationCharts
         var title = string.Create(CultureInfo.InvariantCulture, $"how far {string.Join(", ", reliance.Answers)} moves, over {reliance.Repeats} shuffles");
 
         return new FigureBuilder()
-            .WithSize(Side * 2, Side)
+            .WithPanels(2, 1)
             .AddSubPlot(1, 1, 1, axes => axes
                 .WithTitle(title)
                 .SetYLabel("mean change of the answer")
@@ -76,7 +74,7 @@ public static class ExplanationCharts
         string[] values = [.. dependence.Values];
 
         return new FigureBuilder()
-            .WithSize(Side * 2, Side)
+            .WithPanels(2, 1)
             .AddSubPlot(1, 1, 1, axes =>
             {
                 axes.WithTitle($"the answers as {dependence.Column} moves").SetXLabel(dependence.Column).SetYLabel("mean answer");
@@ -112,7 +110,7 @@ public static class ExplanationCharts
 
         var count = makeUp.AnswerNames.Count;
         string[] columns = [.. makeUp.Columns.Select(column => column.Column)];
-        var builder = new FigureBuilder().WithSize(Side * 2, Side * (double)count);
+        var builder = new FigureBuilder().WithPanels(2, count);
 
         for (var answer = 0; answer < count; answer++)
         {

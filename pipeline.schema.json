@@ -4979,8 +4979,13 @@
         "channels": {
           "description": "How many numbers each pixel is: 1 for grey, 3 for red green blue, 4 with how much shows through.",
           "type": "integer",
-          "minimum": 1,
-          "maximum": 2147483647
+          "minimum": -2147483648,
+          "maximum": 2147483647,
+          "enum": [
+            1,
+            3,
+            4
+          ]
         }
       },
       "required": [

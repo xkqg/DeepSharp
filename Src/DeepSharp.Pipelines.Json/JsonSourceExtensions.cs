@@ -48,8 +48,4 @@ public static class JsonSourceExtensions
 /// <summary>
 /// The JSON reader's verb, offered to whichever catalog an application builds.
 /// </summary>
-public sealed class JsonSteps : IStepContribution
-{
-    /// <inheritdoc />
-    public void AddTo(StepCatalog catalog) => catalog.WithJson();
-}
+public sealed class JsonSteps : StepContribution<ReadJsonStep>;

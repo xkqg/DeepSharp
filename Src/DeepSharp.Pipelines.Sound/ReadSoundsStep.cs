@@ -16,19 +16,13 @@ namespace DeepSharp.Pipelines;
 public readonly record struct SoundShape(int Rate, int Length, int Channels)
 {
     /// <summary>How many samples a second, in each channel.</summary>
-    public int Rate { get; } = Rate >= 1
-        ? Rate
-        : throw new ArgumentOutOfRangeException(nameof(Rate), Rate, "A recording has at least one sample a second.");
+    public int Rate { get; } = ReadSoundsStep.RateKey.Require(Rate);
 
     /// <summary>How many samples each channel holds.</summary>
-    public int Length { get; } = Length >= 1
-        ? Length
-        : throw new ArgumentOutOfRangeException(nameof(Length), Length, "A recording is at least one sample long.");
+    public int Length { get; } = ReadSoundsStep.LengthKey.Require(Length);
 
     /// <summary>How many channels.</summary>
-    public int Channels { get; } = Channels >= 1
-        ? Channels
-        : throw new ArgumentOutOfRangeException(nameof(Channels), Channels, "A recording has at least one channel.");
+    public int Channels { get; } = ReadSoundsStep.ChannelsKey.Require(Channels);
 }
 
 /// <summary>
@@ -51,11 +45,11 @@ public sealed record ReadSoundsStep : IPipelineStep<ReadSoundsStep>, IOpensRows,
     private static readonly FilePathParameter PathKey = new(
         "path", "The folder the recordings will be in, when the pipeline runs: a folder to each class, files of .wav in each.", "recordings");
 
-    private static readonly WholeNumberParameter RateKey = new("rate", "How many samples a second every recording has; one that has another rate is refused, never resampled.", 16000) { AtLeast = 1 };
+    internal static readonly WholeNumberParameter RateKey = new("rate", "How many samples a second every recording has; one that has another rate is refused, never resampled.", 16000) { AtLeast = 1 };
 
-    private static readonly WholeNumberParameter LengthKey = new("length", "How many samples each channel of every recording holds; a longer or shorter one is refused, never cut or padded.", 16000) { AtLeast = 1 };
+    internal static readonly WholeNumberParameter LengthKey = new("length", "How many samples each channel of every recording holds; a longer or shorter one is refused, never cut or padded.", 16000) { AtLeast = 1 };
 
-    private static readonly WholeNumberParameter ChannelsKey = new("channels", "How many channels every recording has; one that has another number is refused, never mixed.", 1) { AtLeast = 1 };
+    internal static readonly WholeNumberParameter ChannelsKey = new("channels", "How many channels every recording has; one that has another number is refused, never mixed.", 1) { AtLeast = 1 };
 
     /// <summary>Declares that the rows come from the recordings of this folder.</summary>
     /// <param name="path">Where the folder will be, when the pipeline runs.</param>
@@ -205,8 +199,4 @@ public static class SoundsSourceExtensions
 }
 
 /// <summary>The recording reader's verb, offered to whichever catalog an application builds.</summary>
-public sealed class SoundsSteps : IStepContribution
-{
-    /// <inheritdoc />
-    public void AddTo(StepCatalog catalog) => catalog.WithSounds();
-}
+public sealed class SoundsSteps : StepContribution<ReadSoundsStep>;

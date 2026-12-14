@@ -136,6 +136,7 @@ internal static class VerbReference
             [new(parameter.Key, string.Concat(
                 "a whole number",
                 parameter.AtLeast is { } least ? string.Create(CultureInfo.InvariantCulture, $", at least {least}") : string.Empty,
+                parameter.OneOf is { } only ? $", one of {string.Join(", ", only)}" : string.Empty,
                 parameter.LeftOut is { } left ? string.Create(CultureInfo.InvariantCulture, $"; left out, {left}") : string.Empty))];
 
         public IReadOnlyList<Row> Visit(TrueOrFalseParameter parameter) =>

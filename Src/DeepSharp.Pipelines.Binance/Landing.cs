@@ -127,8 +127,8 @@ internal sealed class Landing(BinanceCandles ask, SourceFolder folder)
             walked.Pages,
             rows,
             (int)(ask.Length.Candles(ask.From, ask.To) - rows),
-            DateTimeOffset.FromUnixTimeMilliseconds(walked.Candles[0].OpenTime).UtcDateTime,
-            DateTimeOffset.FromUnixTimeMilliseconds(walked.Candles[^1].OpenTime).UtcDateTime,
+            walked.Candles[0].Opens,
+            walked.Candles[^1].Opens,
             ask.LandingName,
             fingerprint);
 

@@ -660,7 +660,7 @@ Reads the rows from a folder of pictures, a folder to a class: a picture a row a
 | `path` | the path of a file; a relative one is read from the pipeline's folder | `"pictures"` |
 | `width` | a whole number, at least 1 | `28` |
 | `height` | a whole number, at least 1 | `28` |
-| `channels` | a whole number, at least 1 | `3` |
+| `channels` | a whole number, one of 1, 3, 4 | `3` |
 
 - **`path`**: The folder the pictures will be in, when the pipeline runs: a folder to each class, pictures of .png, .jpg, .bmp, .gif or .tga in each.
 - **`width`**: How many pixels across every picture is; one that is not is refused, never resized.

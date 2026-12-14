@@ -36,10 +36,7 @@ public static class WindowCharts
     {
         ArgumentNullException.ThrowIfNull(windows);
 
-        if (windows.Count == 0)
-        {
-            throw new ArgumentException("A list of no windows has nothing to draw.", nameof(windows));
-        }
+        Drawing.Require(windows.Count, "window", nameof(windows));
 
         var first = windows[0];
         string[] columns = [.. first.Columns.Select(column => column.Column)];
@@ -53,7 +50,7 @@ public static class WindowCharts
         double[] numbers = [.. Enumerable.Range(1, windows.Count).Select(window => (double)window)];
 
         return new FigureBuilder()
-            .WithSize(640, 400)
+            .WithSingleSize()
             .AddSubPlot(1, 1, 1, axes =>
             {
                 axes.WithTitle("served rows against the training rows").SetXLabel(moments is null ? "window" : "window from").SetYLabel("distance from the training rows").SetYLim(0, 1);

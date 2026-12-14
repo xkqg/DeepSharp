@@ -199,6 +199,40 @@ public class ReadImagesTests
         Assert.Equal(4, new ImageShape(4, 2, 4).Channels);
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(5)]
+    public void AShape_AdmitsExactlyTheNumbersTheParametersOfItsStepAdmit(int value)
+    {
+        Assert.Equal(Admits(ReadImagesStep.Parameters.All, "width", value), Builds(() => new ImageShape(value, 1, 1)));
+        Assert.Equal(Admits(ReadImagesStep.Parameters.All, "height", value), Builds(() => new ImageShape(1, value, 1)));
+        Assert.Equal(Admits(ReadImagesStep.Parameters.All, "channels", value), Builds(() => new ImageShape(1, 1, value)));
+        Assert.Equal(Admits(ReadSoundsStep.Parameters.All, "rate", value), Builds(() => new SoundShape(value, 1, 1)));
+        Assert.Equal(Admits(ReadSoundsStep.Parameters.All, "length", value), Builds(() => new SoundShape(1, value, 1)));
+        Assert.Equal(Admits(ReadSoundsStep.Parameters.All, "channels", value), Builds(() => new SoundShape(1, 1, value)));
+    }
+
+    private static bool Admits(IReadOnlyList<StepParameter> parameters, string key, int value) =>
+        Builds(() => parameters.OfType<StepParameter<int>>().Single(parameter => parameter.Key == key).Require(value));
+
+    private static bool Builds(Action make)
+    {
+        try
+        {
+            make();
+
+            return true;
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            return false;
+        }
+    }
+
     [Fact]
     public void TheStep_IsWrittenAndReadBackAsItIs_AndNamesItsVerb()
     {

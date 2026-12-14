@@ -23,8 +23,6 @@ namespace DeepSharp.Charts;
 /// </remarks>
 public static class MeasureCharts
 {
-    private const int Side = 360;
-
     extension(Measures measures)
     {
         /// <summary>
@@ -113,39 +111,11 @@ public static class MeasureCharts
     {
         ArgumentNullException.ThrowIfNull(ensemble);
 
-        var whole = ensemble.Ensemble;
-        var count = whole.Parts[0].Values.Count;
-
-        if (count == 0)
-        {
-            throw new ArgumentException("These measures hold no number to draw as bars: the report names the confusion matrix alone.", nameof(ensemble));
-        }
-
-        string[] parts = [.. whole.Parts.Select(part => part.Part.Word())];
-        var builder = new FigureBuilder().WithSize(Side * (double)count, Side);
-
-        for (var metric = 0; metric < count; metric++)
-        {
-            var at = metric;
-            double[] together = [.. whole.Parts.Select(part => part.Values[at].Value)];
-            double[] average = [.. whole.Parts.Select(part => part.Values[at].Baseline)];
-            BarGroup[] groups =
-            [
-                new("ensemble", [.. together.Select(Drawable)]),
-                .. ensemble.Members.Select((member, number) => new BarGroup($"member {number + 1}", [.. member.Parts.Select(part => Drawable(part.Values[at].Value))])),
-                new("average", [.. average.Select(Drawable)]),
-            ];
-
-            string[] infinite = [.. new[] { Infinite("ensemble's", together, parts), Infinite("average's", average, parts) }.Where(said => said.Length > 0)];
-            var title = whole.Parts[0].Values[at].Metric.Word() + (infinite.Length > 0 ? $": {string.Join("; ", infinite)}" : string.Empty);
-
-            builder.AddSubPlot(1, count, metric + 1, axes => axes
-                .WithTitle(title)
-                .GroupedBar(parts, groups)
-                .WithLegend());
-        }
-
-        return builder.Build();
+        return BarPanels(
+            ensemble.Ensemble,
+            "ensemble",
+            at => [.. ensemble.Members.Select((member, number) => new BarGroup($"member {number + 1}", [.. member.Parts.Select(part => Drawable(part.Values[at].Value))]))],
+            nameof(ensemble));
     }
 
     /// <summary>The figure <see cref="AcrossFolds"/> draws: a panel to each measure, the parts along it.</summary>
@@ -155,32 +125,23 @@ public static class MeasureCharts
 
         var count = across.Parts[0].Values.Count;
 
-        if (count == 0)
-        {
-            throw new ArgumentException("These folds hold no number to draw: the report names the confusion matrix alone.", nameof(across));
-        }
+        Drawing.Require(count, "number", nameof(across));
 
         string[] parts = [.. across.Parts.Select(part => part.Part.Word())];
         double[] places = [.. Enumerable.Range(0, parts.Length).Select(place => (double)place)];
-        var builder = new FigureBuilder().WithSize(Side * (double)count, Side);
 
-        for (var metric = 0; metric < count; metric++)
+        return PanelPerMetric(count, (axes, at) =>
         {
-            var at = metric;
             MeasuredAcross[] measured = [.. across.Parts.Select(part => part.Values[at])];
             double[] spread = [.. measured.Select(value => Drawable(value.Spread))];
-            var title = $"{measured[0].Metric.Word()}, the mean of {across.Folds} folds";
 
-            builder.AddSubPlot(1, count, metric + 1, axes => axes
-                .WithTitle(title)
+            axes.WithTitle($"{measured[0].Metric.Word()}, the mean of {across.Folds} folds")
                 .ErrorBar(places, [.. measured.Select(value => Drawable(value.Mean))], spread, spread, bars => bars.Label = "mean, and its spread")
                 .Scatter(places, [.. measured.Select(value => Drawable(value.Baseline))], points => points.Label = "average")
                 .SetXTickLocator(new FixedLocator(places))
                 .SetXTickFormatter(new CategoryFormatter(parts))
-                .WithLegend());
-        }
-
-        return builder.Build();
+                .WithLegend();
+        });
     }
 
     /// <summary>The figure <see cref="ConfusionMatrices"/> draws: the parts across, each part's matrices down.</summary>
@@ -190,27 +151,15 @@ public static class MeasureCharts
 
         var down = measures.Parts[0].Confusions.Count;
 
-        if (down == 0)
+        Drawing.Require(down, "confusion matrix", nameof(measures));
+
+        return Grid(down, measures.Parts.Count, (axes, row, column) =>
         {
-            throw new ArgumentException("These measures hold no confusion matrix: the report names none.", nameof(measures));
-        }
+            var part = measures.Parts[column];
+            var confusion = part.Confusions[row];
 
-        var across = measures.Parts.Count;
-        var builder = new FigureBuilder().WithSize(Side * across, Side * down);
-
-        for (var row = 0; row < down; row++)
-        {
-            for (var column = 0; column < across; column++)
-            {
-                var part = measures.Parts[column];
-                var confusion = part.Confusions[row];
-                var title = confusion.Answer is { } answer ? $"{part.Part.Word()}: {answer}" : part.Part.Word();
-
-                builder.AddSubPlot(down, across, (row * across) + column + 1, axes => Counted(axes.WithTitle(title), confusion));
-            }
-        }
-
-        return builder.Build();
+            Counted(axes.WithTitle(part.Part.Titled(confusion.Answer)), confusion);
+        });
     }
 
     /// <summary>The figure <see cref="PredictedAgainstActual"/> draws: the parts across, the answers down.</summary>
@@ -291,37 +240,45 @@ public static class MeasureCharts
     {
         ArgumentNullException.ThrowIfNull(measures);
 
-        var count = measures.Parts[0].Values.Count;
+        return BarPanels(measures, "model", _ => [], nameof(measures));
+    }
 
-        if (count == 0)
-        {
-            throw new ArgumentException("These measures hold no number to draw as bars: the report names the confusion matrix alone.", nameof(measures));
-        }
-
-        string[] parts = [.. measures.Parts.Select(part => part.Part.Word())];
-        var builder = new FigureBuilder().WithSize(Side * (double)count, Side);
+    // A panel to each measure the first part holds, each drawn by the given hand from the measure's place.
+    private static Figure PanelPerMetric(int count, Action<AxesBuilder, int> draw)
+    {
+        var builder = new FigureBuilder().WithPanels(count, 1);
 
         for (var metric = 0; metric < count; metric++)
         {
             var at = metric;
-            double[] model = [.. measures.Parts.Select(part => part.Values[at].Value)];
-            double[] average = [.. measures.Parts.Select(part => part.Values[at].Baseline)];
-            BarGroup[] groups =
-            [
-                new("model", [.. model.Select(Drawable)]),
-                new("average", [.. average.Select(Drawable)]),
-            ];
 
-            string[] infinite = [.. new[] { Infinite("model's", model, parts), Infinite("average's", average, parts) }.Where(said => said.Length > 0)];
-            var title = measures.Parts[0].Values[at].Metric.Word() + (infinite.Length > 0 ? $": {string.Join("; ", infinite)}" : string.Empty);
-
-            builder.AddSubPlot(1, count, metric + 1, axes => axes
-                .WithTitle(title)
-                .GroupedBar(parts, groups)
-                .WithLegend());
+            builder.AddSubPlot(1, count, metric + 1, axes => draw(axes, at));
         }
 
         return builder.Build();
+    }
+
+    // The measures as grouped bars, the parts along each panel: what the whole said, the groups between, and predicting the
+    // training rows' average. A measure without end is said in the panel's title.
+    private static Figure BarPanels(Measures measures, string whose, Func<int, BarGroup[]> between, string parameter)
+    {
+        var count = measures.Parts[0].Values.Count;
+
+        Drawing.Require(count, "number", parameter);
+
+        string[] parts = [.. measures.Parts.Select(part => part.Part.Word())];
+
+        return PanelPerMetric(count, (axes, at) =>
+        {
+            double[] said = [.. measures.Parts.Select(part => part.Values[at].Value)];
+            double[] average = [.. measures.Parts.Select(part => part.Values[at].Baseline)];
+            BarGroup[] groups = [new(whose, [.. said.Select(Drawable)]), .. between(at), new("average", [.. average.Select(Drawable)])];
+            string[] infinite = [.. new[] { Infinite($"{whose}'s", said, parts), Infinite("average's", average, parts) }.Where(text => text.Length > 0)];
+
+            axes.WithTitle(measures.Parts[0].Values[at].Metric.Word() + (infinite.Length > 0 ? $": {string.Join("; ", infinite)}" : string.Empty))
+                .GroupedBar(parts, groups)
+                .WithLegend();
+        });
     }
 
     // A measure without end — a divergence from a prediction of nought where the answer holds something — has no height to
@@ -345,19 +302,29 @@ public static class MeasureCharts
     {
         ArgumentNullException.ThrowIfNull(measures);
 
-        var across = measures.Parts.Count;
         var down = measures.Answers.Count;
-        var builder = new FigureBuilder().WithSize(Side * across, Side * down);
 
-        for (var answer = 0; answer < down; answer++)
+        return Grid(down, measures.Parts.Count, (axes, answer, column) =>
+        {
+            var part = measures.Parts[column];
+
+            draw(axes.WithTitle(part.Part.Titled(down == 1 ? null : measures.Answers[answer])).WithLegend(), part, answer);
+        });
+    }
+
+    // A figure of panels, the parts across and a row to each of what is drawn down, each drawn by the given hand from its row and column.
+    private static Figure Grid(int down, int across, Action<AxesBuilder, int, int> draw)
+    {
+        var builder = new FigureBuilder().WithPanels(across, down);
+
+        for (var row = 0; row < down; row++)
         {
             for (var column = 0; column < across; column++)
             {
-                var part = measures.Parts[column];
-                var at = answer;
-                var title = down == 1 ? part.Part.Word() : $"{part.Part.Word()}: {measures.Answers[at]}";
+                var at = row;
+                var beside = column;
 
-                builder.AddSubPlot(down, across, (answer * across) + column + 1, axes => draw(axes.WithTitle(title).WithLegend(), part, at));
+                builder.AddSubPlot(down, across, (row * across) + column + 1, axes => draw(axes, at, beside));
             }
         }
 

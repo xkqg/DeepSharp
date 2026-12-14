@@ -74,8 +74,6 @@ internal sealed record LandingManifest(
     public const string Terms = "https://data.binance.vision/Binance_Vision-Terms_of_Use.pdf";
 
     private const string Endpoint = "/api/v3/klines";
-    private const string Seconds = "yyyy-MM-dd'T'HH:mm:ss'Z'";
-    private const string Milliseconds = "yyyy-MM-dd'T'HH:mm:ss.fff'Z'";
 
     /// <summary>The manifest as its text: one JSON object, two spaces to a level, a line feed between lines and at the end.</summary>
     /// <returns>The text.</returns>
@@ -94,11 +92,11 @@ internal sealed record LandingManifest(
             writer.WriteStartObject("asked");
             writer.WriteString("symbol", Symbol);
             writer.WriteString("interval", Interval);
-            writer.WriteString("from", Spelled(From, Seconds));
-            writer.WriteString("to", Spelled(To, Seconds));
+            writer.WriteString("from", From.SpelledToSeconds());
+            writer.WriteString("to", To.SpelledToSeconds());
             writer.WriteEndObject();
-            writer.WriteString("askedAt", Spelled(AskedAt, Milliseconds));
-            writer.WriteString("serverTime", Spelled(ServerTime, Milliseconds));
+            writer.WriteString("askedAt", AskedAt.Spelled());
+            writer.WriteString("serverTime", ServerTime.Spelled());
             writer.WriteNumber("settleAfterCloseSeconds", SettleAfterCloseSeconds);
             writer.WriteNumber("pagesEstimated", PagesEstimated);
             writer.WriteStartArray("pages");
@@ -106,7 +104,7 @@ internal sealed record LandingManifest(
             foreach (var page in Pages)
             {
                 writer.WriteStartObject();
-                writer.WriteString("from", Spelled(page.From, Seconds));
+                writer.WriteString("from", page.From.SpelledToSeconds());
                 writer.WriteNumber("rows", page.Rows);
                 writer.WriteString("sha256", page.Sha256);
 
@@ -126,8 +124,8 @@ internal sealed record LandingManifest(
             writer.WriteEndArray();
             writer.WriteNumber("rows", Rows);
             writer.WriteNumber("gaps", Gaps);
-            writer.WriteString("first", Spelled(First, Seconds));
-            writer.WriteString("last", Spelled(Last, Seconds));
+            writer.WriteString("first", First.SpelledToSeconds());
+            writer.WriteString("last", Last.SpelledToSeconds());
             writer.WriteString("file", File);
             writer.WriteString("fingerprint", Fingerprint);
             writer.WriteEndObject();
@@ -167,7 +165,7 @@ internal sealed record LandingManifest(
                 throw NotAManifest("it is not one JSON object");
             }
 
-            var version = root.Element.TryGetProperty("version", out var named) && named.ValueKind == JsonValueKind.Number && named.TryGetInt32(out var number) ? number : 0;
+            var version = root.Element.WholeOf("version") ?? 0;
 
             if (version > Version)
             {
@@ -237,8 +235,6 @@ internal sealed record LandingManifest(
             page.Optional("uuid"));
     }
 
-    private static string Spelled(DateTime moment, string format) => moment.ToString(format, CultureInfo.InvariantCulture);
-
     private static bool IsFingerprint(string text) => text.Length == 64 && text.All(letter => letter is (>= '0' and <= '9') or (>= 'a' and <= 'f'));
 
     private static FormatException NotAManifest(string why) => new($"This is not a landing's manifest: {why}.");
@@ -250,21 +246,18 @@ internal sealed record LandingManifest(
 
         public string Text(string key, string meaning)
         {
-            var found = Property(key, JsonValueKind.String, meaning).GetString();
+            var found = Element.TextOf(key) ?? throw NotAManifest($"'{Where}{key}' is missing, or is not text — {meaning}");
 
-            return string.IsNullOrEmpty(found) ? throw NotAManifest($"'{Where}{key}' is empty — {meaning}") : found;
+            return found.Length == 0 ? throw NotAManifest($"'{Where}{key}' is empty — {meaning}") : found;
         }
 
-        public string? Optional(string key) => Element.TryGetProperty(key, out var found) && found.ValueKind == JsonValueKind.String ? found.GetString() : null;
+        public string? Optional(string key) => Element.TextOf(key);
 
         public int Count(string key, string meaning)
         {
-            if (!Element.TryGetProperty(key, out var found) || found.ValueKind != JsonValueKind.Number || !found.TryGetInt32(out var count) || count < 0)
-            {
-                throw NotAManifest($"'{Where}{key}' is missing, or is not a whole number of nought or more — {meaning}");
-            }
-
-            return count;
+            return Element.WholeOf(key) is { } count and >= 0
+                ? count
+                : throw NotAManifest($"'{Where}{key}' is missing, or is not a whole number of nought or more — {meaning}");
         }
 
         public DateTime Moment(string key, string meaning)
@@ -276,14 +269,8 @@ internal sealed record LandingManifest(
                 : throw NotAManifest($"'{Where}{key}' is '{text}', which is not a moment — {meaning}");
         }
 
-        private JsonElement Property(string key, JsonValueKind kind, string meaning)
-        {
-            if (!Element.TryGetProperty(key, out var found) || found.ValueKind != kind)
-            {
-                throw NotAManifest($"'{Where}{key}' is missing, or is not {(kind == JsonValueKind.Array ? "a list" : kind == JsonValueKind.Object ? "an object" : "text")} — {meaning}");
-            }
-
-            return found;
-        }
+        private JsonElement Property(string key, JsonValueKind kind, string meaning) =>
+            (kind == JsonValueKind.Array ? Element.ListOf(key) : Element.ObjectOf(key))
+            ?? throw NotAManifest($"'{Where}{key}' is missing, or is not {(kind == JsonValueKind.Array ? "a list" : "an object")} — {meaning}");
     }
 }

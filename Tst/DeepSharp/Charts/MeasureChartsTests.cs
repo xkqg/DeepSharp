@@ -25,6 +25,8 @@ public class MeasureChartsTests
         var figure = MeasureCharts.ConfusionFigure(measures);
 
         Assert.Equal(3, figure.SubPlots.Count);
+        Assert.Equal(1080, figure.Width);
+        Assert.Equal(360, figure.Height);
 
         for (var at = 0; at < 3; at++)
         {
@@ -106,6 +108,8 @@ public class MeasureChartsTests
         var figure = MeasureCharts.BarFigure(measures);
 
         Assert.Equal(["rmse", "mae", "r2"], figure.SubPlots.Select(axes => axes.Title));
+        Assert.Equal(1080, figure.Width);
+        Assert.Equal(360, figure.Height);
 
         for (var metric = 0; metric < 3; metric++)
         {

@@ -69,7 +69,7 @@ internal static class CandleCsv
             throw new FormatException($"A candle opens at {candle.OpenTime.ToString(CultureInfo.InvariantCulture)} milliseconds, which is not a whole second: the venue's unit has changed, and nothing is written.");
         }
 
-        return DateTimeOffset.FromUnixTimeMilliseconds(candle.OpenTime).UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
+        return candle.Opens.SpelledToSeconds();
     }
 
     private static string Cell(string column, string? value, string opens)

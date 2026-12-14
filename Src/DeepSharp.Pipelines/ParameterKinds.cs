@@ -540,6 +540,9 @@ public sealed class WholeNumberParameter : StepParameter<int>
     /// <summary>The smallest value it may hold, when there is one.</summary>
     public int? AtLeast { get; init; }
 
+    /// <summary>The only values it may hold, when they are not every whole number from the smallest up; nothing when any value above the smallest will do.</summary>
+    public IReadOnlyList<int>? OneOf { get; init; }
+
     /// <summary>
     /// The value a file means by leaving the key out, or nothing when the key is required. That value is never written, so
     /// a step that gained the parameter writes itself as it did before, and keeps its keys.
@@ -576,11 +579,13 @@ public sealed class WholeNumberParameter : StepParameter<int>
     }
 
     /// <inheritdoc />
-    /// <exception cref="ArgumentOutOfRangeException">The number is below its smallest value.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The number is below its smallest value, or is not one of the values it may hold.</exception>
     public override int Require(int value) =>
         AtLeast is { } least && value < least
             ? throw new ArgumentOutOfRangeException(Key, value, $"'{Key}' is at least {least}: {Description}")
-            : value;
+            : OneOf is { } only && !only.Contains(value)
+                ? throw new ArgumentOutOfRangeException(Key, value, $"'{Key}' is one of {string.Join(", ", only)}: {Description}")
+                : value;
 
     /// <inheritdoc />
     public override TResult Accept<TResult>(IStepParameterVisitor<TResult> visitor)

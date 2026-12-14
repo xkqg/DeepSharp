@@ -67,3 +67,20 @@ public interface IStepContribution
     /// <param name="catalog">The catalog being assembled.</param>
     void AddTo(StepCatalog catalog);
 }
+
+/// <summary>
+/// A package's one verb, offered to whichever catalog an application builds: a package names its step and the
+/// catalog learns it.
+/// </summary>
+/// <typeparam name="TStep">The step the package brings.</typeparam>
+public abstract class StepContribution<TStep> : IStepContribution
+    where TStep : IPipelineStep<TStep>
+{
+    /// <inheritdoc />
+    public void AddTo(StepCatalog catalog)
+    {
+        ArgumentNullException.ThrowIfNull(catalog);
+
+        catalog.Register<TStep>();
+    }
+}

@@ -1,8 +1,6 @@
 // Copyright (c) 2026 H.P. Gansevoort. All rights reserved.
 // Licensed under the MIT License. See LICENSE file in the project root for full license information.
 
-using System.Globalization;
-
 namespace DeepSharp.Pipelines;
 
 /// <summary>What a walk down a window brought back, before any of it is written.</summary>
@@ -56,7 +54,7 @@ internal sealed class Walk(BinanceCandles ask, Venue venue, TimeProvider clock)
 
         var candles = new List<Candle>();
         var receipts = new List<PageReceipt>();
-        var cursor = new DateTimeOffset(ask.From).ToUnixTimeMilliseconds();
+        var cursor = ask.From.AsMilliseconds();
         long? previous = null;
 
         while (true)
@@ -68,14 +66,14 @@ internal sealed class Walk(BinanceCandles ask, Venue venue, TimeProvider clock)
                 break;
             }
 
-            receipts.Add(new PageReceipt(DateTimeOffset.FromUnixTimeMilliseconds(cursor).UtcDateTime, page.Candles.Count, page.Sha256, page.Date, page.Uuid));
+            receipts.Add(new PageReceipt(cursor.AsMoment(), page.Candles.Count, page.Sha256, page.Date, page.Uuid));
             candles.AddRange(page.Candles);
 
             previous = page.Candles[^1].OpenTime;
             cursor = previous.Value + 1;
 
             // A short page is the end of what the venue holds; a full one ends the window when no candle can open before it does.
-            if (page.Candles.Count < BinanceCandles.PageSize || ask.Length.After(DateTimeOffset.FromUnixTimeMilliseconds(previous.Value).UtcDateTime) >= ask.To)
+            if (page.Candles.Count < BinanceCandles.PageSize || ask.Length.After(previous.Value.AsMoment()) >= ask.To)
             {
                 break;
             }
@@ -84,7 +82,7 @@ internal sealed class Walk(BinanceCandles ask, Venue venue, TimeProvider clock)
         if (candles.Count == 0)
         {
             throw new InvalidOperationException(
-                $"Binance holds no candle of {ask.Symbol} at {ask.Interval} between {Spelled(ask.From)} and {Spelled(ask.To)}: the market may not have been listed yet, or the window may be one the venue has no history of.");
+                $"Binance holds no candle of {ask.Symbol} at {ask.Interval} between {ask.From.Spelled()} and {ask.To.Spelled()}: the market may not have been listed yet, or the window may be one the venue has no history of.");
         }
 
         return new Walked(candles, receipts, began, server, ask.PagesEstimated);
@@ -98,10 +96,8 @@ internal sealed class Walk(BinanceCandles ask, Venue venue, TimeProvider clock)
         if (ask.To > latest)
         {
             throw new InvalidOperationException(
-                $"The window ends at {Spelled(ask.To)}, and Binance's clock says it is {Spelled(server)}: a candle is taken {LandingPace.Said(LandingPace.SettleAfterClose)} after it closes, "
-                + $"so the latest window of {ask.Interval} that can be landed now ends at {Spelled(ask.Length.Around(latest).Before)}.");
+                $"The window ends at {ask.To.Spelled()}, and Binance's clock says it is {server.Spelled()}: a candle is taken {LandingPace.Said(LandingPace.SettleAfterClose)} after it closes, "
+                + $"so the latest window of {ask.Interval} that can be landed now ends at {ask.Length.Around(latest).Before.Spelled()}.");
         }
     }
-
-    private static string Spelled(DateTime moment) => moment.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture);
 }
