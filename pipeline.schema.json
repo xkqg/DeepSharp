@@ -36,6 +36,7 @@
       "properties": {
         "step": {
           "enum": [
+            "correct",
             "declare",
             "drop.columns",
             "drop.gaps",
@@ -93,6 +94,21 @@
         "step"
       ],
       "allOf": [
+        {
+          "if": {
+            "properties": {
+              "step": {
+                "const": "correct"
+              }
+            },
+            "required": [
+              "step"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/correct"
+          }
+        },
         {
           "if": {
             "properties": {
@@ -916,6 +932,63 @@
         ],
         "additionalProperties": false
       }
+    },
+    "correct": {
+      "description": "Moves each answer a model gives by the errors it made on the earlier rows of the same key that it did not learn from, fitting nothing.",
+      "type": "object",
+      "properties": {
+        "step": {
+          "const": "correct"
+        },
+        "key": {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "The column whose value says which rows' errors are read together: a farm, a flock."
+        },
+        "orderBy": {
+          "description": "The columns that say which rows came before a row: the first decides, each next one decides between rows the ones before call equal.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        },
+        "shrink": {
+          "description": "How many rows' worth of weight no correction has beside a key's own earlier errors: the larger, the less a key with few of them is moved. Left out, nothing.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1.7976931348623157E+308
+        },
+        "distance": {
+          "description": "How far before a row, in the first order column, an earlier row has to lie to be read, in days where it holds moments: its answer is known only then. Left out, nothing: every earlier row.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1.7976931348623157E+308
+        },
+        "summary": {
+          "anyOf": [
+            {
+              "enum": [
+                "mean",
+                "median"
+              ]
+            },
+            {
+              "type": "string",
+              "pattern": "^(?:[Mm][Ee][Aa][Nn]|[Mm][Ee][Dd][Ii][Aa][Nn])$"
+            }
+          ],
+          "description": "What is read of the earlier errors: their mean, pulled towards no correction by the weight, or their median. Left out, the mean."
+        }
+      },
+      "required": [
+        "step",
+        "key",
+        "orderBy"
+      ],
+      "additionalProperties": false
     },
     "declare": {
       "description": "Names the columns that take part, says what each holds, and decides what becomes of the rest.",
@@ -6077,6 +6150,7 @@
                 "step": {
                   "not": {
                     "enum": [
+                      "correct",
                       "drop.columns",
                       "drop.gaps",
                       "drop.warmup",
@@ -6134,6 +6208,7 @@
                 "step": {
                   "not": {
                     "enum": [
+                      "correct",
                       "encode.piecewise",
                       "evidence.likeness",
                       "evidence.report",
@@ -6178,6 +6253,7 @@
                 "step": {
                   "not": {
                     "enum": [
+                      "correct",
                       "encode.piecewise",
                       "evidence.likeness",
                       "feature.cycle",
@@ -6221,6 +6297,7 @@
                 "step": {
                   "not": {
                     "enum": [
+                      "correct",
                       "encode.piecewise",
                       "evidence.likeness",
                       "feature.cycle",
@@ -6263,6 +6340,7 @@
                 "step": {
                   "not": {
                     "enum": [
+                      "correct",
                       "encode.piecewise",
                       "evidence.likeness",
                       "feature.cycle",
@@ -6304,6 +6382,7 @@
                 "step": {
                   "not": {
                     "enum": [
+                      "correct",
                       "encode.piecewise",
                       "evidence.likeness",
                       "feature.cycle",
@@ -6342,6 +6421,7 @@
                 "step": {
                   "not": {
                     "enum": [
+                      "correct",
                       "encode.piecewise",
                       "evidence.likeness",
                       "history",
@@ -6377,6 +6457,7 @@
                 "step": {
                   "not": {
                     "enum": [
+                      "correct",
                       "history.known",
                       "read.images",
                       "read.sounds",
@@ -6409,6 +6490,7 @@
                 "step": {
                   "not": {
                     "enum": [
+                      "correct",
                       "history.known",
                       "read.images",
                       "read.sounds",
@@ -6440,6 +6522,7 @@
                 "step": {
                   "not": {
                     "enum": [
+                      "correct",
                       "history.known",
                       "split.blocked"
                     ]
@@ -6467,7 +6550,34 @@
                 "step": {
                   "not": {
                     "enum": [
+                      "correct",
                       "split.blocked"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "version": {
+            "exclusiveMaximum": 18
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "declaration": {
+            "items": {
+              "properties": {
+                "step": {
+                  "not": {
+                    "enum": [
+                      "correct"
                     ]
                   }
                 }

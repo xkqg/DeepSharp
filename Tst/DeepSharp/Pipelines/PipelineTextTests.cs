@@ -23,6 +23,7 @@ public class PipelineTextTests
     // row never changes, because a verb that came to mean something else would have to.
     private static readonly (string Verb, int Since)[] Versions =
     [
+        ("correct", 18),
         ("declare", 1),
         ("drop.columns", 2),
         ("drop.gaps", 2),

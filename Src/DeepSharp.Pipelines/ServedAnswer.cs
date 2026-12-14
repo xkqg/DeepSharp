@@ -61,7 +61,7 @@ internal sealed class ServedAnswer
     {
         var served = Served(rows);
 
-        return Ended(new ServedAnswers(Prepared.BackToOriginal(answer(served), served, rows), served), interval);
+        return Ended(rows, new ServedAnswers(Prepared.BackToOriginal(answer(served), served, rows), served), interval);
     }
 
     /// <summary>What several members behind this one pipeline answer for rows served to them, each brought back into the answer's own units apart.</summary>
@@ -78,15 +78,15 @@ internal sealed class ServedAnswer
         return [.. Prepared.BackEach([.. members.Select(member => member(served))], served, rows).Select(back => new ServedAnswers(back, served))];
     }
 
-    /// <summary>What an ensemble's members answered for served rows, each through its own pipeline, combined into one answer and given the ensemble's interval.</summary>
-    /// <param name="members">For each member, its answers in their own units and what its pipeline served.</param>
+    /// <summary>What an ensemble's members answered for served rows, each through its own pipeline, combined into one answer, corrected and given the ensemble's interval.</summary>
+    /// <param name="members">For each member, its answers in their own units and what its pipeline served; this, the first member's way of answering.</param>
     /// <param name="blend">How the members' answers become one.</param>
-    /// <param name="ones">How many answers a row holds as one, when they are classes; nought for any number.</param>
+    /// <param name="rows">The rows that were handed in to be served.</param>
     /// <param name="interval">The ensemble's interval; nothing, for one given none.</param>
     /// <returns>The combined answers, in the order the first member's pipeline served the rows, and what it served.</returns>
     /// <exception cref="InvalidOperationException">A row handed in is answered by one member and not by another.</exception>
-    internal static ServedAnswers Blended(IReadOnlyList<ServedAnswers> members, Blend blend, int ones, ConformalInterval? interval) =>
-        Ended(blend.CombinedBack(members, ones), interval);
+    internal ServedAnswers Blended(IReadOnlyList<ServedAnswers> members, Blend blend, IRowSource rows, ConformalInterval? interval) =>
+        Ended(rows, blend.CombinedBack(members, Prepared.Declaration.Output!.Ones), interval);
 
     // The rows served, refused when the pipeline hands over other features than the model learned from: a model fed other
     // numbers than it learned from answers something nobody asked.
@@ -102,8 +102,13 @@ internal sealed class ServedAnswer
                 $"This {_learned.Model} was trained on {_learned.Features.Quoted()}, and its pipeline hands over {served.FeatureNames.Quoted()}: a model answers only what it learned from.");
     }
 
-    private static ServedAnswers Ended(ServedAnswers answered, ConformalInterval? interval) =>
-        answered with { Ends = interval?.Around(answered.Answers) };
+    // The chain after the model: its answers corrected, and the interval around what the correction made of them.
+    private ServedAnswers Ended(IRowSource rows, ServedAnswers answered, ConformalInterval? interval)
+    {
+        var corrected = Prepared.Corrected(answered, rows);
+
+        return answered with { Answers = corrected, Ends = interval?.Around(corrected) };
+    }
 }
 
 /// <summary>From the order rows were served in back to the order they were handed in.</summary>

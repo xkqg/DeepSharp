@@ -8,6 +8,7 @@ beside it. A key a step does not take is refused, and so is a word it does not k
 
 | verb | what it does |
 |---|---|
+| [`correct`](#correct) | Moves each answer a model gives by the errors it made on the earlier rows of the same key that it did not learn from, fitting nothing. |
 | [`declare`](#declare) | Names the columns that take part, says what each holds, and decides what becomes of the rest. |
 | [`drop.columns`](#dropcolumns) | Leaves columns out from here on. |
 | [`drop.gaps`](#dropgaps) | Drops every row that has a gap in any of the named columns, before the rows are divided. |
@@ -58,6 +59,30 @@ beside it. A key a step does not take is refused, and so is a word it does not k
 | [`target.numbers`](#targetnumbers) | Names the columns a model is asked to predict as one answer of free numbers, each any finite number. |
 | [`tokenize`](#tokenize) | Cuts a column of text into ids of the words the training rows held most often, every row the same number of them, for an embedding to take. |
 | [`watch.reference`](#watchreference) | Keeps the training rows of the columns it watches, as counts, so rows served later can be measured against them. |
+
+## `correct`
+
+Moves each answer a model gives by the errors it made on the earlier rows of the same key that it did not learn from, fitting nothing.
+
+```json
+{"step":"correct","key":"key","orderBy":["when"],"distance":7}
+```
+
+| key | holds | an example |
+|---|---|---|
+| `key` | the name of a column holding anything | `"key"` |
+| `orderBy` | a list of the names of columns holding a moment in time, a whole number or a number, each named once | `["when"]` |
+| `shrink` | a number, 0 or more; left out, 0 | left out |
+| `distance` | a number, 0 or more; left out, 0 | `7` |
+| `summary` | one of `mean` or `median`; left out, mean | left out |
+
+- **`key`**: The column whose value says which rows' errors are read together: a farm, a flock.
+- **`orderBy`**: The columns that say which rows came before a row: the first decides, each next one decides between rows the ones before call equal.
+- **`shrink`**: How many rows' worth of weight no correction has beside a key's own earlier errors: the larger, the less a key with few of them is moved. Left out, nothing.
+- **`distance`**: How far before a row, in the first order column, an earlier row has to lie to be read, in days where it holds moments: its answer is known only then. Left out, nothing: every earlier row.
+- **`summary`**: What is read of the earlier errors: their mean, pulled towards no correction by the weight, or their median. Left out, the mean.
+
+Means what it says from version 18 of the file.
 
 ## `declare`
 

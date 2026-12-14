@@ -37,6 +37,12 @@ public readonly record struct RowAsRead
         : throw new InvalidOperationException(
             $"'{column}' is not kept as it was read. A way back reads from the row only the columns its steps name, "
             + "and the column its answer comes back to.");
+
+    /// <summary>The value of the correction's key in this row as it was read; nothing for a gap.</summary>
+    internal string? Key => _columns!.KeyAt(ReadAt);
+
+    /// <summary>The row's place in the correction's order, as it was read.</summary>
+    internal double[] Place => _columns!.PlaceAt(ReadAt);
 }
 
 /// <summary>
@@ -44,16 +50,24 @@ public readonly record struct RowAsRead
 /// </summary>
 /// <remarks>
 /// Kept once, where the rows are read, for every answer at once: the run's check, predictions put back for a part,
-/// and predictions put back for served rows all read the same columns the same way.
+/// and predictions put back for served rows all read the same columns the same way. A declared correction's key and order
+/// are kept here too, so it reads every row as it was read, wherever the row is answered.
 /// </remarks>
 internal sealed class ColumnsAsRead
 {
     private readonly Dictionary<string, double?[]> _columns;
+    private readonly string?[] _keys;
+    private readonly double[][] _places;
 
-    private ColumnsAsRead(Dictionary<string, double?[]> columns) => _columns = columns;
+    private ColumnsAsRead(Dictionary<string, double?[]> columns, string?[] keys, double[][] places)
+    {
+        _columns = columns;
+        _keys = keys;
+        _places = places;
+    }
 
     /// <summary>Nothing kept: before the rows are read, or for a pipeline no run left anything with.</summary>
-    public static ColumnsAsRead None { get; } = new([]);
+    public static ColumnsAsRead None { get; } = new([], [], []);
 
     /// <summary>Keeps, from the rows as they were read, the columns the declaration's ways back need.</summary>
     /// <param name="declaration">The declaration.</param>
@@ -71,8 +85,20 @@ internal sealed class ColumnsAsRead
             }
         }
 
-        return new ColumnsAsRead(columns);
+        return declaration.Correction is { } correction
+            ? new ColumnsAsRead(columns, [.. Enumerable.Range(0, table.RowCount).Select(table[correction.Key].TextAt)], table.PlacesBy(correction.OrderBy))
+            : new ColumnsAsRead(columns, [], []);
     }
+
+    /// <summary>The correction's key in one row as it was read.</summary>
+    /// <param name="readAt">The row's place among the rows as they were read.</param>
+    /// <returns>The key, or nothing where the row held a gap.</returns>
+    public string? KeyAt(int readAt) => _keys[readAt];
+
+    /// <summary>One row's place in the correction's order as it was read.</summary>
+    /// <param name="readAt">The row's place among the rows as they were read.</param>
+    /// <returns>The place, a number for each order column.</returns>
+    public double[] PlaceAt(int readAt) => _places[readAt];
 
     /// <summary>Whether a column is kept.</summary>
     /// <param name="column">The column's name.</param>

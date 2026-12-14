@@ -172,6 +172,16 @@ public readonly record struct IntervalEnds(IReadOnlyList<double[]> Lower, IReadO
 /// <summary>Split conformal prediction: the margin the errors on rows set aside to calibrate on allow.</summary>
 internal static class Conformal
 {
+    /// <summary>The interval of models that answer behind their pipelines, each asked for the rows its pipeline set aside to calibrate on.</summary>
+    /// <param name="models">How each model answers behind its pipeline: one, or the members of an ensemble.</param>
+    /// <param name="predicted">What the model at a place predicts for a batch its pipeline handed over.</param>
+    /// <param name="blend">How several models' answers become one.</param>
+    /// <param name="alpha">The share of rows allowed to land outside.</param>
+    /// <returns>The interval of their answers, corrected where the first pipeline declares a correction.</returns>
+    /// <remarks>The one place a model of any kind is asked for its calibration rows: a network, an ensemble's members and a trainer from ML.NET alike.</remarks>
+    public static ConformalInterval Of(IReadOnlyList<ServedAnswer> models, Func<int, Batch, PartPredictions> predicted, Blend blend, double alpha) =>
+        Of([.. models.Select((model, at) => new MemberPredictions(model.Prepared, [predicted(at, model.Prepared.Batch(Part.Calibration, model.Needs))]))], blend, alpha);
+
     /// <summary>The interval a model's predictions for the calibration rows allow, at a level.</summary>
     /// <param name="members">
     /// For each model, the run of the pipeline it was trained behind, which set rows aside to calibrate on, and what it predicted for
@@ -200,7 +210,8 @@ internal static class Conformal
 
         var output = prepared.Declaration.Output ?? throw new InvalidOperationException(
             "This pipeline names no answer, so there is nothing to put an interval around: declare its output.");
-        var actual = prepared.AnswersInOriginalUnits(Part.Calibration).Answers;
+        var answers = prepared.AnswersInOriginalUnits(Part.Calibration);
+        var actual = answers.Answers;
         var calibration = calibrated.Parts[0];
 
         if (calibration.Batch is not { Part: Part.Calibration, Keys: not null })
@@ -219,7 +230,7 @@ internal static class Conformal
 
         pipelines.ThrowIfTheyMeasureApart(Part.Calibration);
 
-        var predicted = blend.CombinedBack(members, Part.Calibration, output.Ones);
+        var predicted = prepared.Corrected(Part.Calibration, actual, blend.CombinedBack(members, Part.Calibration, output.Ones), answers.ReadAt);
 
         if (actual.All(row => row.All(value => value is 0 or 1)))
         {

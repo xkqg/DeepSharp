@@ -185,9 +185,10 @@ public class DeclarationRulesTests
     {
         // Two capabilities on one step cannot compile outside this library — the run would not know which of
         // them the step is — so what is left to pin is that every step here has one, an output that only names
-        // its answers and a report that only names their measures aside. A capability that refines another is the
-        // same one thing: a step some learners do without is a step that learns. The steps are those a person
-        // declares, each knowing its own name; what a run takes in the place of one it left out is not declared.
+        // its answers, a report that only names their measures and a correction that only says how they are moved
+        // aside. A capability that refines another is the same one thing: a step some learners do without is a step
+        // that learns. The steps are those a person declares, each knowing its own name; what a run takes in the
+        // place of one it left out is not declared.
         var steps = Shipped.StepAssemblies
             .SelectMany(assembly => assembly.GetTypes())
             .Where(type => type is { IsClass: true, IsAbstract: false }
@@ -204,7 +205,7 @@ public class DeclarationRulesTests
             var acts = step.GetInterfaces().Count(face => Acts(face) && !face.GetInterfaces().Any(Acts));
 
             var onlyNames = (typeof(INamesTheAnswer).IsAssignableFrom(step) || typeof(INamesTheMeasures).IsAssignableFrom(step)
-                             || typeof(INamesTheLearner).IsAssignableFrom(step))
+                             || typeof(INamesTheLearner).IsAssignableFrom(step) || step == typeof(CorrectStep))
                             && !typeof(IActsInAWalk).IsAssignableFrom(step);
 
             Assert.True(onlyNames ? acts == 0 : acts == 1, $"{step.Name} does {acts} things.");

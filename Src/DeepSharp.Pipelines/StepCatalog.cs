@@ -75,6 +75,7 @@ public sealed class StepCatalog
         catalog.Register<LikenessStep>();
         catalog.Register<WatchStep>();
         catalog.Register<ReportStep>();
+        catalog.Register<CorrectStep>();
 
         return catalog;
     }

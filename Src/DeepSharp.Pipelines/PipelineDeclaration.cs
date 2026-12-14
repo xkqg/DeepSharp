@@ -27,9 +27,9 @@ public sealed class PipelineDeclaration : IEquatable<PipelineDeclaration>
     // rule is added by writing one and listing it here, and the declaration itself does not change shape.
     private static readonly IDeclarationRule[] Rules =
     [
-        // Every step does something a run acts on, but for naming the answer, its measures or the learner.
+        // Every step does something a run acts on, but for naming the answer, its measures, the learner or the correction.
         new FaultsEvery(
-            step => step is not (IActsInAWalk or INamesTheAnswer or INamesTheMeasures or INamesTheLearner),
+            step => step is not (IActsInAWalk or INamesTheAnswer or INamesTheMeasures or INamesTheLearner or CorrectStep),
             "does nothing a pipeline runs: it opens no rows, declares no columns, adds, drops or orders "
             + "nothing, divides nothing and learns nothing. A step says what it does by what it implements."),
         new AtMostOne<IOpensRows>("source"),
@@ -73,6 +73,11 @@ public sealed class PipelineDeclaration : IEquatable<PipelineDeclaration>
             "names the measures of a model's answers",
             "measures the answers the output at step {0} names, and stands above it",
             "a report stands below the output whose answers it measures"),
+        new AtMostOne<CorrectStep>("correction"),
+        new StandsBelowTheOutput<CorrectStep>(
+            "corrects a model's answers",
+            "corrects the answers the output at step {0} names, and stands above it",
+            "a correction stands below the output whose answers it corrects"),
         // A report measures the parts a split makes, so a pipeline with a report divides its rows.
         new FaultsEvery(
             step => step is INamesTheMeasures,
@@ -112,6 +117,7 @@ public sealed class PipelineDeclaration : IEquatable<PipelineDeclaration>
         OutputAt = _steps.FirstIndexOf<INamesTheAnswer>();
         Learner = _steps.FirstOf<INamesTheLearner>();
         Report = _steps.FirstOf<INamesTheMeasures>();
+        Correction = _steps.FirstOf<CorrectStep>();
         Schema = _steps.FirstOf<DeclareStep>();
         IdColumn = _steps.IdColumn();
         WeightColumn = _steps.WeightColumn();
@@ -338,6 +344,10 @@ public sealed class PipelineDeclaration : IEquatable<PipelineDeclaration>
     /// which parts, and how it is shown.
     /// </remarks>
     public INamesTheMeasures? Report { get; }
+
+    /// <summary>The stage that moves a model's answers by the earlier errors of their key, or nothing when the pipeline declares none.</summary>
+    /// <remarks>A declaration has at most one, below its output: it stands between the model and its interval.</remarks>
+    public CorrectStep? Correction { get; }
 
     /// <summary>The columns there are before a step: the ones a block standing there can pick from.</summary>
     /// <param name="position">The step's place, counting from nought; the number of steps for after the last.</param>

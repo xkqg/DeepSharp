@@ -39,4 +39,31 @@ public sealed partial class PreparedData
 
         return Conformal.Of([.. members.Select(member => new MemberPredictions(this, [member]))], blend, alpha);
     }
+
+    /// <summary>What a model said for the rows of one part, in the answer's own units, moved by the pipeline's correction.</summary>
+    /// <param name="part">The part: a training row reads nothing, for the model learned from it.</param>
+    /// <param name="actual">The rows' answers in their own units.</param>
+    /// <param name="predicted">What the model said for them, in the same units.</param>
+    /// <param name="readAt">Where each row was read, from nought.</param>
+    /// <returns>What was said, moved; the very list handed in where the pipeline declares no correction or the part is the training rows.</returns>
+    internal IReadOnlyList<double[]> Corrected(Part part, IReadOnlyList<double[]> actual, IReadOnlyList<double[]> predicted, IReadOnlyList<int> readAt) =>
+        Declaration.Correction is { } correction && !part.IsLearnedFrom
+            ? correction.Corrected(new AnsweredTogether(actual, predicted, [.. readAt.Select(at => new RowAsRead(AsRead, at))]))
+            : predicted;
+
+    /// <summary>What a model answered for rows served to it, moved by the pipeline's correction: the rows handed in with their answer are the earlier rows it reads.</summary>
+    /// <param name="answered">The answers in their own units, and what was served.</param>
+    /// <param name="rows">The rows that were handed in to be served, in the order they were handed in.</param>
+    /// <returns>The answers, moved; the very list handed in where the pipeline declares no correction.</returns>
+    internal IReadOnlyList<double[]> Corrected(ServedAnswers answered, IRowSource rows)
+    {
+        if (Declaration.Correction is not { } correction)
+        {
+            return answered.Answers;
+        }
+
+        var found = Found(answered.Served, rows);
+
+        return correction.Corrected(new AnsweredTogether(Back(answered.Served.Answers!, found), answered.Answers, found));
+    }
 }

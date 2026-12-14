@@ -46,6 +46,18 @@ its newest release. The flock team's eighth letter is answered in the same relea
 
 ### Added
 
+- **A correction after the model.** `.Correct("Farm", shrink: 3, distance: 7, "Date")` — the verb `correct` — moves each
+  answer a model gives by the errors it made on the earlier rows of the same farm, read from rows it did not learn from: the
+  mean of those errors pulled towards no correction by a weight of three rows, or their median (`Summary =
+  CorrectionSummary.Median`). It fits nothing. An earlier row is read when it lies at least seven days before, its answer not
+  being known sooner. On a part of the run a row reads the earlier rows of that part, which are never training rows; across
+  folds, each validation row answered by the member that held it out; served, the earlier rows handed in with their answers.
+  A training row, and a farm whose earlier rows are all training rows, keep the model's answer. The report measures the
+  corrected answers, and an interval is worked out from the corrected answers on the calibration rows, still the only thing
+  learned there. The farm and the date are read as the rows were read, so the correction stands where they still are and
+  they may be dropped below it. Choosing the weight on validation is a study whose candidate pipelines each declare one.
+  A pipeline without the stage answers, measures and serves exactly as before.
+
 - **An ensemble across folds.** `TrainedEnsemble.AcrossFolds(fold => pipeline, 5, step)` trains one declared network on every
   fold of a pipeline, each behind the fold's own fit, and keeps them as one ensemble: cross-validation whose networks answer
   together instead of being thrown away once measured. Every fold sets the same test rows aside, so the ensemble is measured

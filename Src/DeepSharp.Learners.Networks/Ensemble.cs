@@ -183,14 +183,7 @@ internal sealed class Ensemble
     /// </exception>
     internal Calibration Calibrated(double alpha, Chunking chunking, EnsembleMeasures? measures)
     {
-        var interval = Conformal.Of(
-            [
-                .. Members.Select(member => new MemberPredictions(
-                    member.Serving.Prepared,
-                    [member.Predicted(member.Serving.Prepared.Batch(Part.Calibration, member.Serving.Needs), chunking)])),
-            ],
-            Blend,
-            alpha);
+        var interval = Conformal.Of([.. Members.Select(member => member.Serving)], (at, batch) => Members[at].Predicted(batch, chunking), Blend, alpha);
 
         return new(interval, First.Declaration.Report is { } report && report.NamesAnInterval() ? Measured(_ => chunking, interval) : measures);
     }
@@ -226,7 +219,7 @@ internal sealed class Ensemble
             }
         }
 
-        return ServedAnswer.Blended(each, Blend, First.Declaration.Output!.Ones, interval);
+        return Members[0].Serving.Blended(each, Blend, rows, interval);
     }
 
     // The question a member answers, as a refusal names it: its answers and the output that names them. A member was trained, so
