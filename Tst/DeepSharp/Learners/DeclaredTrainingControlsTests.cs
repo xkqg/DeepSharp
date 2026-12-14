@@ -21,6 +21,13 @@ public class DeclaredTrainingControlsTests
             .WithTorch(network => run(network.Dense(1).Adam(0.01).BinaryCrossEntropy().Run(seed: 20260929, epochs: 3)))
             .Build().Declaration.Learner);
 
+    // The four-unit network the training tests declare, trained for the epochs given with the controls each adds.
+    private static TrainedNetwork Trained(int epochs, Func<NetworkDeclaration, NetworkDeclaration> controls) =>
+        DeclaredNetworkTests.Passengers()
+            .WithTorch(network => controls(network.Dense(4).Relu().Dense(1).Adam(0.01).BinaryCrossEntropy().Run(seed: 20260929, epochs: epochs)))
+            .Build()
+            .Train();
+
     [Fact]
     public void ADeclarationThatSaysNoScheduleAndNoClip_WritesNeitherKey_AndReadsAsTheOptimizersRateUnclipped()
     {
@@ -122,16 +129,7 @@ public class DeclaredTrainingControlsTests
     [Fact]
     public void TrainingADeclaredRun_WarmsItsRateUpAndClipsItsGradients_AsTheSameWordsWrittenAsCodeDo_NumberForNumber()
     {
-        var declared = DeclaredNetworkTests.Passengers()
-            .WithTorch(network => network
-                .Dense(4).Relu().Dense(1)
-                .Adam(0.01)
-                .BinaryCrossEntropy()
-                .Run(seed: 20260929, epochs: 4)
-                .WarmUp(epochs: 2, start: 0.5)
-                .ClipGradients(0.1))
-            .Build()
-            .Train();
+        var declared = Trained(epochs: 4, network => network.WarmUp(epochs: 2, start: 0.5).ClipGradients(0.1));
         var written = DeclaredNetworkTests.Written(new Sequential().Dense(4).Relu().Dense(1)
             .Compile(new Adam(0.01), new BinaryCrossEntropy(), new LinearWarmup(2, 0.5)),
             new FitOptions(20260929) { Epochs = 4, GradientClip = new GradientClip(0.1) });
@@ -203,17 +201,7 @@ public class DeclaredTrainingControlsTests
     [Fact]
     public void TrainingADeclaredRun_ClippingValuesStepping1InTwoAndKeepingAnAverage_IsTheSameWordsWrittenAsCodeNumberForNumber()
     {
-        var declared = DeclaredNetworkTests.Passengers()
-            .WithTorch(network => network
-                .Dense(4).Relu().Dense(1)
-                .Adam(0.01)
-                .BinaryCrossEntropy()
-                .Run(seed: 20260929, epochs: 3)
-                .ClipValue(0.05)
-                .StepEvery(2)
-                .Average(0.9))
-            .Build()
-            .Train();
+        var declared = Trained(epochs: 3, network => network.ClipValue(0.05).StepEvery(2).Average(0.9));
         var written = DeclaredNetworkTests.Written(new Sequential().Dense(4).Relu().Dense(1)
             .Compile(new Adam(0.01), new BinaryCrossEntropy()),
             new FitOptions(20260929) { Epochs = 3, ClipValue = 0.05, StepEvery = 2, Average = 0.9 });
@@ -256,17 +244,7 @@ public class DeclaredTrainingControlsTests
     [Fact]
     public void TrainingADeclaredRunJudgedByItsAverage_RestoringTheBest_IsTheSameWordsWrittenAsCodeNumberForNumber()
     {
-        var declared = DeclaredNetworkTests.Passengers()
-            .WithTorch(network => network
-                .Dense(4).Relu().Dense(1)
-                .Adam(0.01)
-                .BinaryCrossEntropy()
-                .Run(seed: 20260929, epochs: 4)
-                .Average(0.8)
-                .JudgedByAverage()
-                .StoppingAfter(2))
-            .Build()
-            .Train();
+        var declared = Trained(epochs: 4, network => network.Average(0.8).JudgedByAverage().StoppingAfter(2));
         var written = DeclaredNetworkTests.Written(new Sequential().Dense(4).Relu().Dense(1)
             .Compile(new Adam(0.01), new BinaryCrossEntropy()),
             new FitOptions(20260929)
