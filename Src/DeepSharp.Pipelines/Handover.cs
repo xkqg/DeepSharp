@@ -148,6 +148,9 @@ public readonly record struct ServedBatch(
     /// <summary>The shape of one example, as <see cref="Batch.ExampleShape"/> says it for the training rows; nothing, for a batch <see cref="Handover.Served(PreparedData, IRowSource, Needs)"/> did not make.</summary>
     public IReadOnlyList<int>? ExampleShape { get; init; }
 
+    /// <summary>The answers handed in with each served row, as the run handed answers over, not a number where a row holds none; kept only for a pipeline that declares a correction.</summary>
+    internal IReadOnlyList<double[]>? Answers { get; init; }
+
     /// <summary>How many rows were served.</summary>
     public int RowCount => Features.Count;
 }
@@ -297,6 +300,7 @@ public static partial class Handover
                 Ids = IdsOf(table, all),
                 Categories = features.Categories,
                 ExampleShape = features.Shape,
+                Answers = prepared.Declaration.Correction is null ? null : AnswersHandedIn(prepared, table),
             };
         }
 
@@ -473,33 +477,12 @@ public static partial class Handover
         return new HandedAnswers(answers, answered, keys, weights);
     }
 
-    // How much each row counts, as the column the schema says weighs the rows holds it; nothing when none does, or none reached
-    // the end. A row it cannot weigh is refused as an answer is, and so are rows none of which counts.
-    private static double[]? WeightsOf(Table table, int[] rows, IReadOnlyDictionary<string, IReadOnlyList<string>> madeFrom)
+    // The answers rows were served with, as the walk left them: not a number where a row holds none, as an asked row does not.
+    private static double[][] AnswersHandedIn(PreparedData prepared, Table table)
     {
-        if (table.Carried.Weight is not { } column || !table.Has(column))
-        {
-            return null;
-        }
+        var columns = AnswersNamed(prepared, table).Select(table.NumbersOf).ToArray();
 
-        var known = table.NumbersOf(column);
-        var weights = new double[rows.Length];
-
-        for (var at = 0; at < rows.Length; at++)
-        {
-            var readAt = table.Identities[rows[at]].ReadAt;
-            var weight = Handed(known[rows[at]], column, readAt, madeFrom);
-
-            weights[at] = weight >= 0
-                ? weight
-                : throw new InvalidOperationException(string.Create(
-                    CultureInfo.InvariantCulture,
-                    $"Row {RowIdentity.NumberAt(readAt)} of '{column}' weighs {weight}: a weight says how much a row counts, so it is nought or more."));
-        }
-
-        return weights.Length > 0 && weights.All(weight => weight == 0)
-            ? throw new InvalidOperationException($"Every one of these {weights.Length} rows weighs nought in '{column}', so none of them would count.")
-            : weights;
+        return [.. Enumerable.Range(0, table.RowCount).Select(row => columns.Select(column => column[row] ?? double.NaN).ToArray())];
     }
 
     // The answers the output names, each of which reached the end of the pipeline.

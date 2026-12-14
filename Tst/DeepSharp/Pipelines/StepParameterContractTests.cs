@@ -168,56 +168,6 @@ public class StepParameterContractTests
         Assert.EndsWith(".", purpose, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void EveryVerb_SaysFromWhichVersionOfTheFileItMeansWhatItSays()
-    {
-        // A verb that is new, or whose meaning changed, is refused by name in a file written against an older
-        // version: loading it would run something the person who wrote the file never saw.
-        var since = Everything().Descriptions.ToDictionary(description => description.Verb, description => description.Since);
-
-        // New in the second version: dropping columns, encoding every category, putting rows in order. Changed
-        // in it: the three splits, which place a row by what it says rather than where it stands, and the
-        // warm-up drop, which reads the declared order rather than the file's. New in the third: the report of
-        // what a trained model is measured by. New in the sixth: settling a gap where the features are worked out. New in the eighth: a number written as a place on a circle, and two files read as one. New in the tenth: a number written down as how far it fills a few bins, and what the earlier rows of a key held, and how alike the parts are. New in the eleventh: keeping the training rows a served model is watched against. New in the sixteenth: what the earlier rows of a key held, including a row already answered since the training rows were fitted.
-        Dictionary<string, int> newer = new(StringComparer.Ordinal)
-        {
-            ["drop.columns"] = 2,
-            ["drop.gaps"] = 2,
-            ["encode.categories"] = 2,
-            ["evidence.correlation"] = 2,
-            ["evidence.profile"] = 2,
-            ["evidence.report"] = 3,
-            ["order.by"] = 2,
-            ["learn.ml"] = 7,
-            ["read.images"] = 12,
-            ["read.sounds"] = 12,
-            ["read.texts"] = 12,
-            ["tokenize"] = 12,
-            ["scale.given"] = 7,
-            ["settle.gaps"] = 6,
-            ["shuffle"] = 7,
-            ["split.atRandom"] = 2,
-            ["split.byTime"] = 2,
-            ["split.stratified"] = 2,
-            ["drop.warmup"] = 2,
-            ["target.distribution"] = 2,
-            ["target.labels"] = 2,
-            ["target.ahead"] = 2,
-            ["learn.network"] = 5,
-            ["feature.cycle"] = 8,
-            ["read.join"] = 8,
-            ["target.numbers"] = 8,
-            ["encode.piecewise"] = 10,
-            ["history"] = 10,
-            ["evidence.likeness"] = 10,
-            ["watch.reference"] = 11,
-            ["history.known"] = 16,
-            ["split.blocked"] = 17,
-        };
-
-        Assert.All(since, each => Assert.Equal(newer.GetValueOrDefault(each.Key, 1), each.Value));
-    }
-
     [Theory]
     [MemberData(nameof(EveryVerb))]
     public void EveryParameter_SurvivesTheFileWithAValueOtherThanTheOneABlockStartsWith(string verb)

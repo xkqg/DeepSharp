@@ -57,6 +57,11 @@ public sealed class PipelineDeclaration : IEquatable<PipelineDeclaration>
             "names the measures of a model's answers",
             "measures the answers the output at step {0} names, and stands above it",
             "a report stands below the output whose answers it measures"),
+        new AtMostOne<CorrectStep>("correction"),
+        new StandsBelowTheOutput<CorrectStep>(
+            "corrects a model's answers",
+            "corrects the answers the output at step {0} names, and stands above it",
+            "a correction stands below the output whose answers it corrects"),
         new AReportMeasuresDividedRows(),
         new ClassesAreCountedWhereTheAnswersAreClasses(),
         new SharesAreMeasuredWhereTheAnswersAreShares(),
@@ -92,6 +97,7 @@ public sealed class PipelineDeclaration : IEquatable<PipelineDeclaration>
         OutputAt = _steps.FirstIndexOf<INamesTheAnswer>();
         Learner = _steps.FirstOf<INamesTheLearner>();
         Report = _steps.FirstOf<INamesTheMeasures>();
+        Correction = _steps.FirstOf<CorrectStep>();
         Schema = _steps.FirstOf<DeclareStep>();
         IdColumn = _steps.IdColumn();
         WeightColumn = _steps.WeightColumn();
@@ -319,6 +325,10 @@ public sealed class PipelineDeclaration : IEquatable<PipelineDeclaration>
     /// which parts, and how it is shown.
     /// </remarks>
     public INamesTheMeasures? Report { get; }
+
+    /// <summary>The stage that moves a model's answers by the earlier errors of their key, or nothing when the pipeline declares none.</summary>
+    /// <remarks>A declaration has at most one, below its output: it stands between the model and its interval.</remarks>
+    public CorrectStep? Correction { get; }
 
     /// <summary>The columns there are before a step: the ones a block standing there can pick from.</summary>
     /// <param name="position">The step's place, counting from nought; the number of steps for after the last.</param>

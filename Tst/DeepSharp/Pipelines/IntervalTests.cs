@@ -300,46 +300,59 @@ public class IntervalTests
         Assert.Throws<ArgumentException>(() => prepared.MeasureAgain(broken));
     }
 
-    [Fact]
-    public void ARulePinnedByMeasurement_SyntheticKnownNoise_CoversAtLeastOneLessAlphaOnFreshRows()
+    // Six thousand rows: y is x, plus a bias of the row's farm, plus noise drawn from a seed; a model that says x. The margin is
+    // worked out on the calibration rows, corrected or not, and the test rows, which nothing was fitted or chosen on, measured with it.
+    private static CalibratedRun Covered(bool corrected, double alpha)
     {
-        // Rows whose answer is x plus noise drawn from a seed, and a model that says x: the margin worked out on the calibration
-        // rows keeps its promise of nine in ten on the test rows, which nothing was fitted or chosen on, to within their sampling.
         var noise = new Random(7);
         var rows = Enumerable.Range(1, 6000).Select(t =>
         {
             var x = noise.NextDouble() * 100;
-            var y = x + ((noise.NextDouble() + noise.NextDouble() + noise.NextDouble() - 1.5) * 4);
+            var y = x + (((t % 10) - 4.5) * 2) + ((noise.NextDouble() + noise.NextDouble() + noise.NextDouble() - 1.5) * 4);
 
-            return new string?[] { $"{t}", x.ToString("R", CultureInfo.InvariantCulture), y.ToString("R", CultureInfo.InvariantCulture) };
+            return new string?[] { $"{t}", $"K{t % 50}", x.ToString("R", CultureInfo.InvariantCulture), y.ToString("R", CultureInfo.InvariantCulture) };
         }).ToList();
-        var prepared = Pdd.Create()
-            .Read(new InMemoryRowSource(["t", "x", "y"], rows), "six thousand")
-            .Declare(schema => schema.Integer("t").Number("x", "y"))
+        var builder = Pdd.Create()
+            .Read(new InMemoryRowSource(["t", "farm", "x", "y"], rows), "six thousand")
+            .Declare(schema => schema.Integer("t").Category("farm").Number("x", "y"))
             .Calibrate(0.20)
             .SplitAtRandom(0.50, 0.10, 3)
-            .Target("y")
+            .Target("y");
+        var prepared = (corrected ? builder.Correct("farm", 2, 0, "t") : builder)
+            .Drop("farm")
             .Report(report => report.Measure(Metric.Coverage, Metric.Width, Metric.Mae).On(Part.Test).As(Shown.Numbers))
             .Build()
             .Run();
+        var interval = prepared.IntervalOf(CorrectionTests.SaysX(prepared, Part.Calibration), alpha);
 
-        PartPredictions Said(Part part, double[]? margins = null)
-        {
-            var batch = prepared.Batch(part);
+        return new CalibratedRun(interval, prepared.Measure([CorrectionTests.SaysX(prepared, Part.Test) with { Margins = [.. interval.Margins] }]).Parts.Single());
+    }
 
-            return new PartPredictions(batch, [.. batch.Features.Select(row => new[] { row[prepared.Batch(part).FeatureNames.ToList().IndexOf("x")] })]) { Margins = margins };
-        }
-
+    [Fact]
+    public void ARulePinnedByMeasurement_SyntheticKnownNoise_CoversAtLeastOneLessAlphaOnFreshRows()
+    {
+        // The margin keeps its promise of nine in ten on the test rows, to within their sampling.
         const double Alpha = 0.10;
-        var interval = prepared.IntervalOf(Said(Part.Calibration), Alpha);
-        var measures = prepared.Measure([Said(Part.Test, [.. interval.Margins])]);
-        var test = measures.Parts.Single();
+        var (interval, test) = Covered(corrected: false, Alpha);
         var covered = test.Values.Single(value => value.Metric == Metric.Coverage).Value;
 
         Assert.Equal(1200, interval.Rows);
         Assert.True(covered >= 1 - Alpha - 0.03, $"covered {covered}");
         Assert.True(covered <= 1 - Alpha + 0.03, $"covered {covered}, far over the promise");
         Assert.Equal(2 * interval.Margins[0], test.Values.Single(value => value.Metric == Metric.Width).Value, 12);
+    }
+
+    [Fact]
+    public void ACorrectedModelsInterval_CoversAtLeastOneLessAlphaOnFreshRows()
+    {
+        // Each answer moved by its farm's earlier errors, the interval worked out from the corrected answers on the calibration rows:
+        // it keeps the promise on the test rows, and is narrower than the uncorrected model's, whose errors still hold each farm's bias.
+        const double Alpha = 0.10;
+        var corrected = Covered(corrected: true, Alpha);
+        var covered = corrected.Test.Values.Single(value => value.Metric == Metric.Coverage).Value;
+
+        Assert.True(covered >= 1 - Alpha - 0.03, $"covered {covered}");
+        Assert.True(corrected.Interval.Margins[0] < 0.75 * Covered(corrected: false, Alpha).Interval.Margins[0], $"margin {corrected.Interval.Margins[0]}");
     }
 
     // ---- a margin from the caller's own errors, outside any pipeline, per kind of row the caller defines ----
@@ -400,6 +413,9 @@ public class IntervalTests
 
         Assert.Equal(fromThePipeline.Margins[0], byHand.Margins[0], 12);
     }
+
+    // An interval and the test rows measured with it.
+    private readonly record struct CalibratedRun(ConformalInterval Interval, PartMeasures Test);
 
     private sealed class IntervalComparer : IEqualityComparer<ConformalInterval>
     {

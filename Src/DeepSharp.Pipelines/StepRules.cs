@@ -53,7 +53,7 @@ internal sealed class EveryStepActs : IDeclarationRule
     {
         for (var at = 0; at < steps.Count; at++)
         {
-            if (steps[at] is not (IActsInAWalk or INamesTheAnswer or INamesTheMeasures or INamesTheLearner))
+            if (steps[at] is not (IActsInAWalk or INamesTheAnswer or INamesTheMeasures or INamesTheLearner or CorrectStep))
             {
                 yield return new DeclarationFault(
                     at, steps[at].Verb,

@@ -75,11 +75,18 @@ public sealed class TrainedMLModel
     /// calibration rows, in the answer's own units. It is kept in the model's file.
     /// </remarks>
     public TrainedMLModel WithInterval(double alpha) =>
-        new(_fitted, Prepared, TrainedOn) { Interval = Prepared.IntervalOf(PredictedFor(Part.Calibration), alpha), Archive = Archive };
+        new(_fitted, Prepared, TrainedOn) { Interval = Conformal.Of([Serving], (_, batch) => PredictedFor(batch), Blend.Average, alpha), Archive = Archive };
+
+    // How the model answers behind its pipeline.
+    private ServedAnswer Serving => new(Prepared, LearnMLStep.FeatureNeeds, new LearnedFrom("model", TrainedOn.Features));
 
     // What the model predicts for a part, as the pipeline measures predictions: one answer a row.
-    private PartPredictions PredictedFor(Part part) =>
-        new(Prepared.Batch(part, LearnMLStep.FeatureNeeds), [.. Predict(part).Select(prediction => new[] { prediction })]);
+    private PartPredictions PredictedFor(Part part) => PredictedFor(Prepared.Batch(part, LearnMLStep.FeatureNeeds));
+
+    private PartPredictions PredictedFor(Batch batch) => new(batch, Answered(batch.Features));
+
+    // The model's answers for rows of the pipeline's own numbers: one a row.
+    private IReadOnlyList<double[]> Answered(IReadOnlyList<double[]> features) => [.. AnswersOf(_fitted.Predict(FeaturesOf(features))).Select(answer => new[] { answer })];
 
     /// <summary>This model and the pipeline it was trained behind, as one file.</summary>
     /// <returns>The file's text.</returns>
@@ -126,10 +133,7 @@ public sealed class TrainedMLModel
     /// </remarks>
     public IReadOnlyList<double[]> Predict(IRowSource rows)
     {
-        var answered = new ServedAnswer(Prepared, LearnMLStep.FeatureNeeds, new LearnedFrom("model", TrainedOn.Features)).Answered(
-            rows,
-            served => [.. AnswersOf(_fitted.Predict(FeaturesOf(served.Features))).Select(answer => new[] { answer })],
-            interval: null);
+        var answered = Serving.Answered(rows, served => Answered(served.Features), interval: null);
 
         return answered.Answers.InHandedInOrder(answered.Served.HandedInAt);
     }

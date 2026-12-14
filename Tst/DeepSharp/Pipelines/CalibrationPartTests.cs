@@ -69,6 +69,51 @@ public class CalibrationPartTests
     }
 
     [Fact]
+    public void NothingButTheIntervalIsLearnedOnTheCalibrationRows_ACorrectionFitsNothingAndReadsNoTrainingAnswer()
+    {
+        // Forty days of two farms, one three above x and the other three below: a model that says x is moved by its farm's
+        // earlier errors among the calibration rows, so their errors shrink, and the interval is narrower.
+        PreparedData Run(bool correct, double firstAnswer = 3)
+        {
+            var rows = Enumerable.Range(1, 40).Select(t => new string?[]
+            {
+                t.ToString(CultureInfo.InvariantCulture), t % 2 == 0 ? "A" : "B", (t % 5).ToString(CultureInfo.InvariantCulture),
+                (t == 1 ? firstAnswer : (t % 5) + (t % 2 == 0 ? 3 : -3) + (t % 3 * 0.1)).ToString("R", CultureInfo.InvariantCulture),
+            }).ToList();
+            var builder = Pdd.Create()
+                .Read(new InMemoryRowSource(["t", "key", "x", "y"], rows), "forty days")
+                .Declare(schema => schema.Integer("t").Category("key").Number("x", "y"))
+                .Calibrate(0.25)
+                .SplitByTime("t", 0.5, 0.1)
+                .Target("y");
+
+            return (correct ? builder.Correct("key", 0, 0, "t") : builder).Drop("key").Report(report => report.Measure(Metric.Mae).On(Part.Train, Part.Test).As(Shown.Numbers)).Build().Run();
+        }
+
+        static ConformalInterval Interval(PreparedData prepared) => prepared.IntervalOf(CorrectionTests.SaysX(prepared, Part.Calibration), 0.3);
+
+        static PartMeasures[] Measured(PreparedData prepared) =>
+            [.. prepared.Measure([CorrectionTests.SaysX(prepared, Part.Train), CorrectionTests.SaysX(prepared, Part.Test)]).Parts];
+
+        var corrected = Run(correct: true);
+        var plain = Run(correct: false);
+
+        Assert.True(Interval(corrected).Margins[0] < Interval(plain).Margins[0] / 2, $"{Interval(corrected).Margins[0]} against {Interval(plain).Margins[0]}");
+
+        // The correction learned nothing: the fitted half of the file is the plain pipeline's.
+        Assert.Equal(
+            JsonDocument.Parse(plain.ToJson()).RootElement.GetProperty("fitted").GetRawText(),
+            JsonDocument.Parse(corrected.ToJson()).RootElement.GetProperty("fitted").GetRawText());
+
+        // A training answer a thousand times larger moves no correction while the model is the same, and a training row reads none.
+        var changed = Run(correct: true, firstAnswer: 3000);
+
+        Assert.Equal(Interval(corrected).Margins, Interval(changed).Margins);
+        Assert.Equal(Measured(corrected)[1].Predicted, Measured(changed)[1].Predicted);
+        Assert.Equal(Measured(plain)[0].Predicted, Measured(corrected)[0].Predicted);
+    }
+
+    [Fact]
     public void ARandomSplit_DealsTheCalibrationRowsByTheTestSeed_SoTheyAreTheSameOnEveryDeal()
     {
         PreparedData Deal(int seed) =>

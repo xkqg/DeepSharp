@@ -287,6 +287,12 @@ internal sealed class Measurement
         return new AnsweredRows(model, average, handed.ReadAt) { Unfamiliar = given.Unfamiliar?.Count(names => names.Count > 0) };
     }
 
+    // The model's answers moved by the pipeline's correction, when it declares one: the answers measured are the ones served.
+    private Answered Corrected(Part part, Answered model, int[] readAt) =>
+        _prepared.Corrected(part, model.Actual, model.Predicted, readAt) is var corrected && ReferenceEquals(corrected, model.Predicted)
+            ? model
+            : new Answered(model.Actual, corrected) { InTheOrder = model.InTheOrder, Margins = model.Margins, Weights = model.Weights };
+
     // The measures of one part's rows answered, each checked to be measurable by the report's measures.
     private PartMeasures MeasuresOf(Part part, AnsweredRows answered)
     {
@@ -294,6 +300,8 @@ internal sealed class Measurement
         var rows = model.Actual.Count;
 
         ThrowIfNotFinite(model.Predicted, readAt);
+
+        model = Corrected(part, model, readAt);
 
         if (_report.Metrics.Any(MetricExtensions.CountsClasses))
         {

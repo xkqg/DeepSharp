@@ -118,7 +118,7 @@ public sealed class TrainedNetwork
         ArgumentNullException.ThrowIfNull(backend);
 
         var chunking = new Chunking(backend, ServingBatchSize);
-        var interval = Prepared.IntervalOf(Predicted(Prepared.Batch(Part.Calibration, FeatureNeeds), chunking), alpha);
+        var interval = Conformal.Of([Serving], (_, batch) => Predicted(batch, chunking), Blend.Average, alpha);
 
         return new TrainedNetwork(Network, Loss, Prepared, TrainedOn)
         {
@@ -128,6 +128,9 @@ public sealed class TrainedNetwork
             Interval = interval,
         };
     }
+
+    // How the network answers behind its pipeline.
+    private ServedAnswer Serving => new(Prepared, FeatureNeeds, new LearnedFrom("network", TrainedOn.Features));
 
     // The report measured again, with the interval's margins, when it names the coverage or the width of one; as it was otherwise.
     private Measures? Report(Chunking chunking, ConformalInterval interval) =>
@@ -170,7 +173,7 @@ public sealed class TrainedNetwork
     {
         ArgumentNullException.ThrowIfNull(backend);
 
-        var answered = new ServedAnswer(Prepared, FeatureNeeds, new LearnedFrom("network", TrainedOn.Features)).Answered(
+        var answered = Serving.Answered(
             rows,
             served => Answered(Network, Loss, served.Features, new Chunking(backend, ServingBatchSize) { Example = served.ExampleShape }),
             Interval);
