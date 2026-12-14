@@ -132,18 +132,16 @@ public class DeclaredTrainingControlsTests
                 .ClipGradients(0.1))
             .Build()
             .Train();
-        var written = new Sequential().Dense(4).Relu().Dense(1)
-            .Compile(new Adam(0.01), new BinaryCrossEntropy(), new LinearWarmup(2, 0.5))
-            .Fit(DeclaredNetworkTests.Passengers().Build().RunFor(Needs.OneScale), new FitOptions(20260929) { Epochs = 4, GradientClip = new GradientClip(0.1) });
-        var unclipped = new Sequential().Dense(4).Relu().Dense(1)
-            .Compile(new Adam(0.01), new BinaryCrossEntropy(), new LinearWarmup(2, 0.5))
-            .Fit(DeclaredNetworkTests.Passengers().Build().RunFor(Needs.OneScale), new FitOptions(20260929) { Epochs = 4 });
+        var written = DeclaredNetworkTests.Written(new Sequential().Dense(4).Relu().Dense(1)
+            .Compile(new Adam(0.01), new BinaryCrossEntropy(), new LinearWarmup(2, 0.5)),
+            new FitOptions(20260929) { Epochs = 4, GradientClip = new GradientClip(0.1) });
+        var unclipped = DeclaredNetworkTests.Written(new Sequential().Dense(4).Relu().Dense(1)
+            .Compile(new Adam(0.01), new BinaryCrossEntropy(), new LinearWarmup(2, 0.5)),
+            new FitOptions(20260929) { Epochs = 4 });
 
         Assert.Equal([0.005, 0.0075, 0.01, 0.01], declared.History!.Epochs.Select(epoch => epoch.LearningRate), new Near());
         Assert.Equal(written.History!.Epochs, declared.History.Epochs);
-        Assert.Equal(
-            written.Network.Parameters().Select(parameter => parameter.Value.Values.ToArray()),
-            declared.Network.Parameters().Select(parameter => parameter.Value.Values.ToArray()));
+        Assert.Equal(DeclaredNetworkTests.Weights(written), DeclaredNetworkTests.Weights(declared));
         Assert.NotEqual(unclipped.History!.Epochs, declared.History.Epochs);
     }
 
@@ -216,20 +214,16 @@ public class DeclaredTrainingControlsTests
                 .Average(0.9))
             .Build()
             .Train();
-        var written = new Sequential().Dense(4).Relu().Dense(1)
-            .Compile(new Adam(0.01), new BinaryCrossEntropy())
-            .Fit(DeclaredNetworkTests.Passengers().Build().RunFor(Needs.OneScale), new FitOptions(20260929) { Epochs = 3, ClipValue = 0.05, StepEvery = 2, Average = 0.9 });
-        var without = new Sequential().Dense(4).Relu().Dense(1)
-            .Compile(new Adam(0.01), new BinaryCrossEntropy())
-            .Fit(DeclaredNetworkTests.Passengers().Build().RunFor(Needs.OneScale), new FitOptions(20260929) { Epochs = 3 });
+        var written = DeclaredNetworkTests.Written(new Sequential().Dense(4).Relu().Dense(1)
+            .Compile(new Adam(0.01), new BinaryCrossEntropy()),
+            new FitOptions(20260929) { Epochs = 3, ClipValue = 0.05, StepEvery = 2, Average = 0.9 });
+        var without = DeclaredNetworkTests.Written(new Sequential().Dense(4).Relu().Dense(1)
+            .Compile(new Adam(0.01), new BinaryCrossEntropy()),
+            new FitOptions(20260929) { Epochs = 3 });
 
         Assert.Equal(written.History!.Epochs, declared.History!.Epochs);
-        Assert.Equal(
-            written.Network.Parameters().Select(parameter => parameter.Value.Values.ToArray()),
-            declared.Network.Parameters().Select(parameter => parameter.Value.Values.ToArray()));
-        Assert.NotEqual(
-            without.Network.Parameters().Select(parameter => parameter.Value.Values.ToArray()),
-            declared.Network.Parameters().Select(parameter => parameter.Value.Values.ToArray()));
+        Assert.Equal(DeclaredNetworkTests.Weights(written), DeclaredNetworkTests.Weights(declared));
+        Assert.NotEqual(DeclaredNetworkTests.Weights(without), DeclaredNetworkTests.Weights(declared));
     }
 
     [Fact]
@@ -273,17 +267,15 @@ public class DeclaredTrainingControlsTests
                 .StoppingAfter(2))
             .Build()
             .Train();
-        var written = new Sequential().Dense(4).Relu().Dense(1)
-            .Compile(new Adam(0.01), new BinaryCrossEntropy())
-            .Fit(DeclaredNetworkTests.Passengers().Build().RunFor(Needs.OneScale), new FitOptions(20260929)
+        var written = DeclaredNetworkTests.Written(new Sequential().Dense(4).Relu().Dense(1)
+            .Compile(new Adam(0.01), new BinaryCrossEntropy()),
+            new FitOptions(20260929)
             {
                 Epochs = 4, Average = 0.8, JudgedByAverage = true, EarlyStopping = new EarlyStopping { Patience = 2, RestoreBest = true },
             });
 
         Assert.Equal(written.History!.Epochs, declared.History!.Epochs);
-        Assert.Equal(
-            written.Network.Parameters().Select(parameter => parameter.Value.Values.ToArray()),
-            declared.Network.Parameters().Select(parameter => parameter.Value.Values.ToArray()));
+        Assert.Equal(DeclaredNetworkTests.Weights(written), DeclaredNetworkTests.Weights(declared));
     }
 
     [Theory]
@@ -347,9 +339,7 @@ public class DeclaredTrainingControlsTests
         Assert.Equal(watched.History.Epochs, handed);
         Assert.Equal(watched.History.Epochs, prepared);
         Assert.Equal(plain.History.Epochs, fromPrepared.History!.Epochs);
-        Assert.Equal(
-            plain.Network.Parameters().Select(parameter => parameter.Value.Values.ToArray()),
-            watched.Network.Parameters().Select(parameter => parameter.Value.Values.ToArray()));
+        Assert.Equal(DeclaredNetworkTests.Weights(plain), DeclaredNetworkTests.Weights(watched));
         Assert.NotNull(pipeline.Train(null, onEpoch: null, TestContext.Current.CancellationToken).History);
     }
 

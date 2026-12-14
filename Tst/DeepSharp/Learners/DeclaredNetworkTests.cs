@@ -25,6 +25,19 @@ public class DeclaredNetworkTests
         .Prepared(With.Median)
         .Target("survived");
 
+    /// <summary>The network written as code, trained on the passengers a declared network is trained on, for the declaration to be held to.</summary>
+    /// <param name="compiled">The network written as code.</param>
+    /// <param name="options">How it is trained.</param>
+    /// <returns>The trained network.</returns>
+    internal static TrainedNetwork Written(CompiledNetwork compiled, FitOptions options) =>
+        compiled.Fit(Passengers().Build().RunFor(Needs.OneScale), options);
+
+    /// <summary>Every number a trained network holds, parameter by parameter.</summary>
+    /// <param name="trained">The trained network.</param>
+    /// <returns>Its numbers.</returns>
+    internal static IEnumerable<float[]> Weights(TrainedNetwork trained) =>
+        trained.Network.Parameters().Select(parameter => parameter.Value.Values.ToArray());
+
     private static Pipeline Declared() => Passengers()
         .WithTorch(network => network
             .Dense(4).Relu().Dense(1)
@@ -39,9 +52,9 @@ public class DeclaredNetworkTests
         // The one test that holds the declared door to the written one: same layers, same optimizer, same loss, same run,
         // so the same numbers come out. A declaration that lowered onto anything else would show here at the first weight.
         var declared = Declared().Train();
-        var written = new Sequential().Dense(4).Relu().Dense(1)
-            .Compile(new Adam(0.01), new BinaryCrossEntropy())
-            .Fit(Passengers().Build().RunFor(Needs.OneScale), new FitOptions(20260929) { Epochs = 3 });
+        var written = Written(new Sequential().Dense(4).Relu().Dense(1)
+            .Compile(new Adam(0.01), new BinaryCrossEntropy()),
+            new FitOptions(20260929) { Epochs = 3 });
 
         // The network itself, number for number. The pipelines differ by the one step that declares the network, so the
         // digest each network records of the fit it was trained behind differs with them — which is the point of it.
