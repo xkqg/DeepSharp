@@ -77,6 +77,16 @@ its newest release. The flock team's eighth letter is answered in the same relea
   name, which a study here does not have, so here the trial's number decides. A pruner now hears which trial it is judging
   (`Progress.Trial`).
 
+- **A study that learns where to look.** `Sampler = new ForestSampler(seed: 11)` tries, after its first ten trials (`Startup`),
+  each of which is random search's own, the candidate that a forest of ten regression trees grown on the trials so far expects
+  to improve most on the best score — SMAC's search, written here. A whole number, a word and a setting drawn only under
+  another's choice are each one cut of a tree. The same seed and the same finished trials give the same candidate to the bit,
+  so a study gone on from its earlier trials is the study that never stopped; it reads the trials before each, so a study
+  tries its trials one after another, and a study judged by `Objectives` is refused by name. On a bowl of three numbers its
+  best after 40 trials averaged half of random search's over twenty seeds; after 15 it was no better. `NormalDistribution`
+  holds the standard normal's probability below a number, its density and the error function the light engine's `Erf`
+  reads.
+
 - **Early stopping watches the number you choose.** `EarlyStopping.Watching` takes an `EpochJudge` — Keras's `monitor` and
   `mode`: the validation loss unless said (`ValidationLossJudge`, the run as it always was, to the bit), a measure a report
   takes of the validation rows in the answer's own units (`new MetricJudge(Metric.Auc, prepared)`), or a judge of your own

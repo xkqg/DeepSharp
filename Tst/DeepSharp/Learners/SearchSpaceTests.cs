@@ -126,6 +126,36 @@ public class SearchSpaceTests
         Assert.All(settings, setting => Assert.Equal((double)Array.IndexOf(["sgd", "adam", "rmsprop"], setting.Choice), setting.Number));
     }
 
+    [Theory]
+    [InlineData("number")]
+    [InlineData("number near nought")]
+    [InlineData("log")]
+    [InlineData("whole")]
+    [InlineData("choices")]
+    public void ADimension_AtThePlaceOfAValueItDrew_GivesThatValueBack_ToTheBit(string kind)
+    {
+        // Between a ten-thousandth and a tenth, the plain ratio of a drawn number misses the place it was drawn at by a last bit
+        // about once in four hundred draws.
+        Dimension dimension = kind switch
+        {
+            "number" => new NumberRange("dropout", 0.2, 0.6),
+            "number near nought" => new NumberRange("decay", 1e-4, 1e-1),
+            "log" => new LogRange("rate", 1e-5, 1e2),
+            "whole" => new WholeRange("units", -3, 8),
+            _ => new Choices("optimizer", ["sgd", "adam", "rmsprop"]),
+        };
+        var draws = DrawsOf(0);
+
+        for (var draw = 0; draw < 20_000; draw++)
+        {
+            var drawn = dimension.Draw(draws);
+            var place = dimension.PlaceOf(drawn);
+
+            Assert.InRange(place, 0, 1);
+            Assert.Equal(drawn, dimension.At(place));
+        }
+    }
+
     [Fact]
     public void TheSameNumbers_GiveTheSameValue_WhateverWasDrawnBefore()
     {
