@@ -3938,10 +3938,14 @@ trials there are: with few it has little to learn from and often does not, with 
 elsewhere plugs in behind the seam, and no code of anybody else's is carried here.
 
 A trial that is plainly not going anywhere can be stopped, at either of two grains. `Pruner` is handed the progress of each
-epoch as it ends — the validation losses of this deal so far, and the trials before — and the one that ships, `MedianPruner`,
-is Optuna's: a trial whose best loss so far is worse than the median of the finished trials' at that same epoch of that same
-deal is stopped, once so many trials have finished and so many epochs have been heard. Its unit is the epoch, a loss halfway
-through a run, never the score a trial is chosen by. `DealStopper` is handed the progress of each deal as it ends instead — the
+epoch as it ends — the trial's number, the validation losses of this deal so far, and the trials before — and the three that
+ship are Optuna's. `MedianPruner` stops a trial whose best loss so far is worse than the median of the finished trials' at that
+same epoch of that same deal, once so many trials have finished and so many epochs have been heard. `SuccessiveHalvingPruner`
+keeps a trial at each rung, a number of epochs that grows by its reduction, only while its loss is among the best of those every
+earlier trial reported there, the stopped ones counted; `HyperbandPruner` runs several such halvings side by side, a trial's
+bracket read off its number. All three ask one query what the earlier trials heard at an epoch of a deal, and the median is
+the one quantile every measure here reads. Their unit is the epoch, a loss halfway through a run, never the score a trial is
+chosen by. `DealStopper` is handed the progress of each deal as it ends instead — the
 trial's own judged score of every deal that has finished, and the trials before — and may stop it there: its unit is the deal,
 the very score the trial is chosen by, whether that is a `Judge`'s, a caller's own `Score`, or the default validation loss. A
 `Pruner` is refused beside a `Judge` or a score of the caller's own for exactly this difference: it would stop a trial by a

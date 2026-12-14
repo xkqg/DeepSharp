@@ -527,7 +527,7 @@ public sealed record ProfileStep : IPipelineStep<ProfileStep>, IProducesEvidence
         }
 
         double[] steps = [.. held.Skip(1).Select((value, at) => value.Value - held[at].Value).Order()];
-        var usual = (steps[(steps.Length - 1) / 2] + steps[steps.Length / 2]) / 2;
+        var usual = TrainingValues.Quantile(steps, 0.5);
 
         End[] ends = [new(held[0], held[1], "smallest"), new(held[^1], held[^2], "largest")];
 

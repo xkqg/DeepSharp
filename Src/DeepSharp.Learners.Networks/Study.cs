@@ -217,7 +217,8 @@ public sealed class Study
 
     /// <summary>
     /// What hears every epoch of every deal a trial trains on, and says whether to stop the trial there; nothing, unless said,
-    /// and then every trial runs to its end. <see cref="MedianPruner.Prunes"/> is Optuna's median rule.
+    /// and then every trial runs to its end. <see cref="MedianPruner.Prunes"/> is Optuna's median rule, <see cref="SuccessiveHalvingPruner.Prunes"/>
+    /// its successive halving and <see cref="HyperbandPruner.Prunes"/> its Hyperband.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -243,6 +244,7 @@ public sealed class Study
     /// <summary>
     /// What hears every deal a trial finishes, judged by the same number the trial itself is judged by, and says whether to stop
     /// the trial there without running its remaining deals; nothing, unless said, and then every trial runs every deal.
+    /// <see cref="SuccessiveHalvingPruner.Stops"/> halves the trials on their deals.
     /// </summary>
     /// <remarks>
     /// <para>
