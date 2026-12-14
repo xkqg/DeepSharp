@@ -59,13 +59,11 @@ public readonly record struct Window3D(int Depth, int Height, int Width)
     /// <inheritdoc />
     public override string ToString()
     {
-        var dilated = Dilation == (Steps3D)1 ? string.Empty : $", dilated by {Dilation}";
-        var rounding = RoundsUp ? ", rounding up" : string.Empty;
         var border = Border is { } sides
             ? $"{sides.Deep.Before} before and {sides.Deep.After} after the planes, {sides.Down.Before} above, {sides.Down.After} below, {sides.Across.Before} before, {sides.Across.After} after"
             : PaddingMode.Said(Padding);
 
-        return $"window {Depth}x{Height}x{Width} (stride {Stride}{dilated}{rounding}, padding {border})";
+        return $"window {Depth}x{Height}x{Width} (stride {Stride}{Window.Described(Dilation != (Steps3D)1, Dilation, RoundsUp)}, padding {border})";
     }
 
     /// <summary>Refuses a window that cannot stand anywhere, in the words the two-dimensional window refuses with.</summary>
@@ -73,29 +71,15 @@ public readonly record struct Window3D(int Depth, int Height, int Width)
     /// A side or the stride is below one, the dilation below one, the border below nothing, or a border is given besides one
     /// worked out from the volume.
     /// </exception>
-    internal void RequireStanding()
-    {
-        if (Depth < 1 || Height < 1 || Width < 1 || Stride.Deep < 1 || Stride.Down < 1 || Stride.Across < 1 || Padding < 0
-            || (Border is { } sides && (sides.Deep.Before < 0 || sides.Deep.After < 0 || sides.Down.Before < 0 || sides.Down.After < 0 || sides.Across.Before < 0 || sides.Across.After < 0)))
-        {
-            throw new ArgumentException($"A {this} cannot stand anywhere: its sides and its stride are at least one, and its border at least nothing.", "window");
-        }
-
-        if (Dilation.Deep < 1 || Dilation.Down < 1 || Dilation.Across < 1)
-        {
-            throw new ArgumentException($"A {this} cannot stand anywhere: its dilation is at least one.", "window");
-        }
-
-        if (Border is not null && (Padding != 0 || PaddingMode != PaddingMode.Stated))
-        {
-            throw new ArgumentException($"A {this} states its border at each end of each axis, and cannot be given a padding or a way to work one out besides.", "window");
-        }
-
-        if (PaddingMode != PaddingMode.Stated && Padding != 0)
-        {
-            throw new ArgumentException($"A {this} works its border out from each volume it stands on, and cannot be given one of {Padding} besides.", "window");
-        }
-    }
+    internal void RequireStanding() =>
+        new WindowRefusals(this, "sides", "at each end of each axis", "volume").RequireStanding(
+            [
+                new WindowAxis(Depth, Stride.Deep, Dilation.Deep, Border?.Deep),
+                new WindowAxis(Height, Stride.Down, Dilation.Down, Border?.Down),
+                new WindowAxis(Width, Stride.Across, Dilation.Across, Border?.Across),
+            ],
+            Padding,
+            PaddingMode);
 
     /// <summary>
     /// The window as the engine's two-dimensional unfolding walks it over a volume, in two goes: the planes and rows first,
@@ -107,17 +91,11 @@ public readonly record struct Window3D(int Depth, int Height, int Width)
     {
         var along = Line.BordersOver(1, width);
 
+        // The first unfolding laid the planes and rows it chose side by side, so the second walks whole lines of the one
+        // along the columns, as tall as those are.
         return new WindowWalk3D(
             Plane,
-            new Window(Depth * Height, Width)
-            {
-                // The first unfolding laid the planes and rows it chose side by side, so the second walks whole lines: one
-                // place down however it strides, and its cells a column's dilation apart and no more.
-                Stride = new Steps(1, Stride.Across),
-                Dilation = new Steps(1, Dilation.Across),
-                RoundsUp = RoundsUp,
-                Border = new Margins(new Sides(0, 0), new Sides(along.Left, along.Right)),
-            });
+            Line with { Height = Depth * Height, Padding = 0, PaddingMode = PaddingMode.Stated, Border = new Margins(new Sides(0, 0), new Sides(along.Left, along.Right)) });
     }
 
     // The window over the planes and rows: a two-dimensional window whose rows are the volume's planes and whose columns are
@@ -133,13 +111,12 @@ public readonly record struct Window3D(int Depth, int Height, int Width)
     };
 
     // The window along the columns alone, one row tall: what works out the border and the places of that one axis.
-    private Window Line => new(1, Width)
+    private Window Line => Plane with
     {
+        Height = 1,
+        Width = Width,
         Stride = new Steps(1, Stride.Across),
         Dilation = new Steps(1, Dilation.Across),
-        Padding = Padding,
-        PaddingMode = PaddingMode,
-        RoundsUp = RoundsUp,
         Border = Border is { } sides ? new Margins(new Sides(0, 0), sides.Across) : null,
     };
 }

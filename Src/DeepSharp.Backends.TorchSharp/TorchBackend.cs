@@ -48,7 +48,6 @@ namespace DeepSharp.Backends.TorchSharp;
 public sealed class TorchBackend : INamesItsVersionAndDevice, INamesItsPrecision, IMultipliesInBlocks, IWidens
 {
     private readonly torch.Device _device;
-    private readonly string _owner;
     private readonly string _named;
     private readonly Precision _precision;
     private readonly torch.ScalarType _kept;
@@ -60,8 +59,7 @@ public sealed class TorchBackend : INamesItsVersionAndDevice, INamesItsPrecision
     private TorchBackend(torch.Device device, Precision precision)
     {
         _device = device;
-        _owner = device.ToString();
-        _named = _owner;
+        _named = device.ToString();
         _precision = precision;
         _kept = precision.Kept;
         _takeInFull = tensor => TakeIn(tensor, torch.ScalarType.Float32);
@@ -145,7 +143,7 @@ public sealed class TorchBackend : INamesItsVersionAndDevice, INamesItsPrecision
     {
         ArgumentNullException.ThrowIfNull(values);
 
-        var held = Held(values, torch.ScalarType.Float32);
+        var held = Held(values, Full);
 
         return ReferenceEquals(held, values.Storage) ? values : Tensor.On(values.Shape, held);
     }
@@ -180,7 +178,7 @@ public sealed class TorchBackend : INamesItsVersionAndDevice, INamesItsPrecision
     {
         left.RequireSameShape(right, nameof(Divide));
 
-        return Both(new Reading(left, torch.ScalarType.Float32), new Reading(right, torch.ScalarType.Float32), left.Shape, static (a, b) => a.div(b));
+        return Both(new Reading(left, Full), new Reading(right, Full), left.Shape, static (a, b) => a.div(b));
     }
 
     /// <inheritdoc />
@@ -231,7 +229,7 @@ public sealed class TorchBackend : INamesItsVersionAndDevice, INamesItsPrecision
         matrix.RequireMatrix(nameof(SumRows));
 
         // The axis as a long: a bare nought would be taken for a type of number to add up in.
-        return One(matrix, FormatOf(matrix), new Shape(matrix.Shape[1]), static values => values.sum(0L, false, torch.ScalarType.Float32));
+        return One(matrix, FormatOf(matrix), new Shape(matrix.Shape[1]), static values => values.sum(0L, false, Full));
     }
 
     /// <inheritdoc />
@@ -240,7 +238,7 @@ public sealed class TorchBackend : INamesItsVersionAndDevice, INamesItsPrecision
     {
         values.RequireValues();
 
-        return One(values, torch.ScalarType.Float32, new Shape(), static held => held.mean());
+        return One(values, Full, new Shape(), static held => held.mean());
     }
 
     /// <inheritdoc />
@@ -249,7 +247,7 @@ public sealed class TorchBackend : INamesItsVersionAndDevice, INamesItsPrecision
     {
         values.RequireFactor(factor);
 
-        return Both(new Reading(values, FormatOf(values)), new Reading(factor, torch.ScalarType.Float32), values.Shape, static (held, by) => held.mul(by));
+        return Both(new Reading(values, FormatOf(values)), new Reading(factor, Full), values.Shape, static (held, by) => held.mul(by));
     }
 
     /// <inheritdoc />
@@ -305,7 +303,7 @@ public sealed class TorchBackend : INamesItsVersionAndDevice, INamesItsPrecision
     {
         matrix.RequireMatrix(nameof(LogSoftmax));
 
-        return One(matrix, torch.ScalarType.Float32, matrix.Shape, static values => values.log_softmax(1));
+        return Wide(matrix, static values => values.log_softmax(1));
     }
 
     /// <inheritdoc />
@@ -360,12 +358,12 @@ public sealed class TorchBackend : INamesItsVersionAndDevice, INamesItsPrecision
     // The width a tensor is read in as it stands: the width this engine keeps its work in, for a tensor of its own at that width,
     // and full width for any other — an engine at full width reads every tensor so.
     private torch.ScalarType FormatOf(Tensor tensor) =>
-        tensor.Storage is TorchStorage own && own.IsHeldFor(_owner, _kept) ? _kept : torch.ScalarType.Float32;
+        tensor.Storage is TorchStorage own && own.IsHeldFor(_named, _kept) ? _kept : torch.ScalarType.Float32;
 
     // A tensor's values where this engine works on them, in the width asked for: its own storage on its own device in that width as
     // it is, any other taken in once and kept for as long as the tensor lives.
     private TorchStorage Held(Tensor tensor, torch.ScalarType format) =>
-        tensor.Storage is TorchStorage own && own.IsHeldFor(_owner, format)
+        tensor.Storage is TorchStorage own && own.IsHeldFor(_named, format)
             ? own
             : WithRoom(() => format == torch.ScalarType.Float32 ? _takenInFull.GetValue(tensor, _takeInFull) : _takenInKept.GetValue(tensor, _takeInKept));
 
@@ -404,7 +402,7 @@ public sealed class TorchBackend : INamesItsVersionAndDevice, INamesItsPrecision
         {
             if (tensor.Storage is TorchStorage elsewhere)
             {
-                var moved = new TorchStorage(elsewhere.As(tensor.Shape).to_type(format).to(_device), _owner);
+                var moved = new TorchStorage(elsewhere.As(tensor.Shape).to_type(format).to(_device), _named);
                 GC.KeepAlive(elsewhere);
 
                 return moved;
@@ -413,12 +411,12 @@ public sealed class TorchBackend : INamesItsVersionAndDevice, INamesItsPrecision
             var host = torch.empty(tensor.Shape.Lengths(), torch.ScalarType.Float32);
             tensor.Storage.CopyTo(MemoryMarshal.Cast<byte, float>(host.bytes));
 
-            return new TorchStorage(host.to(format, _device), _owner);
+            return new TorchStorage(host.to(format, _device), _named);
         }
     }
 
     // What an operation worked out, on a storage of this engine's that owns it.
-    private Tensor Made(Shape shape, torch.Tensor native) => Tensor.On(shape, new TorchStorage(native, _owner));
+    private Tensor Made(Shape shape, torch.Tensor native) => Tensor.On(shape, new TorchStorage(native, _named));
 
     // A value-by-value operation of one tensor that leaves it at the width it was in, whose refusal is only that it is handed.
     private Tensor Each(Tensor values, Func<torch.Tensor, torch.Tensor> operation)
@@ -433,7 +431,7 @@ public sealed class TorchBackend : INamesItsVersionAndDevice, INamesItsPrecision
     {
         ArgumentNullException.ThrowIfNull(values);
 
-        return One(values, torch.ScalarType.Float32, values.Shape, operation);
+        return One(values, Full, values.Shape, operation);
     }
 
     // An operation of one tensor read in the width asked for, in a dispose scope of its own: whatever libtorch makes on the way is
@@ -475,6 +473,9 @@ public sealed class TorchBackend : INamesItsVersionAndDevice, INamesItsPrecision
             return made;
         }
     }
+
+    // The width an operation reads a tensor in when it must lose nothing, whatever width the engine keeps its work in: full.
+    private const torch.ScalarType Full = torch.ScalarType.Float32;
 
     // A tensor and the width an operation reads it in.
     private readonly record struct Reading(Tensor Tensor, torch.ScalarType Format);

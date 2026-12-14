@@ -1,6 +1,8 @@
 // Copyright (c) 2026 H.P. Gansevoort. All rights reserved.
 // Licensed under the MIT License. See LICENSE file in the project root for full license information.
 
+using System.Globalization;
+
 namespace DeepSharp.Tensors;
 
 /// <summary>
@@ -103,14 +105,20 @@ public readonly record struct Window(int Height, int Width)
     /// <inheritdoc />
     public override string ToString()
     {
-        var dilated = Dilation == (Steps)1 ? string.Empty : $", dilated by {Dilation}";
-        var rounding = RoundsUp ? ", rounding up" : string.Empty;
         var border = Border is { } sides
             ? $"{sides.Down.Before} above, {sides.Down.After} below, {sides.Across.Before} before, {sides.Across.After} after"
             : PaddingMode.Said(Padding);
 
-        return $"window {Height}x{Width} (stride {Stride}{dilated}{rounding}, padding {border})";
+        return $"window {Height}x{Width} (stride {Stride}{Described(Dilation != (Steps)1, Dilation, RoundsUp)}, padding {border})";
     }
+
+    /// <summary>What a window says of its dilation and of rounding up, after its stride.</summary>
+    /// <param name="dilated">Whether the window is dilated.</param>
+    /// <param name="dilation">The dilation, as the window says it.</param>
+    /// <param name="roundsUp">Whether the window rounds its places up.</param>
+    /// <returns>The words, nothing for a window that is neither.</returns>
+    internal static string Described(bool dilated, object dilation, bool roundsUp) =>
+        (dilated ? $", dilated by {dilation}" : string.Empty) + (roundsUp ? ", rounding up" : string.Empty);
 
     /// <summary>
     /// Whether any cell of any patch falls outside an image of so many rows and columns: because the window pads it, or
@@ -262,6 +270,51 @@ public readonly record struct Sides(int Before, int After)
 {
     /// <summary>The places of nothing both ends add up to.</summary>
     public int Total => Before + After;
+}
+
+/// <summary>One axis of a window, as the one rule for where a window can stand reads it.</summary>
+/// <param name="Size">How many places the window covers along the axis.</param>
+/// <param name="Stride">How many places it moves between one patch and the next.</param>
+/// <param name="Dilation">How many places apart the cells of a patch are.</param>
+/// <param name="Border">The places of nothing stated at each end, if stated.</param>
+internal readonly record struct WindowAxis(int Size, int Stride, int Dilation, Sides? Border);
+
+/// <summary>The one rule that refuses a window that cannot stand anywhere, in the words of the window's own dimensionality.</summary>
+/// <param name="Window">The window as a refusal tells it.</param>
+/// <param name="Sizes">What the window's sizes are called.</param>
+/// <param name="Border">How the window says its border is stated.</param>
+/// <param name="From">What the window works its border out from.</param>
+internal readonly record struct WindowRefusals(object Window, string Sizes, string Border, string From)
+{
+    /// <summary>Refuses a size or stride below one, a dilation below one, a border below nothing, or a border given twice.</summary>
+    /// <param name="axes">The axes of the window.</param>
+    /// <param name="padding">The padding the window states.</param>
+    /// <param name="mode">How the window has its border.</param>
+    /// <exception cref="ArgumentException">The window cannot stand anywhere.</exception>
+    internal void RequireStanding(WindowAxis[] axes, int padding, PaddingMode mode)
+    {
+        if (padding < 0 || axes.Any(axis => axis.Size < 1 || axis.Stride < 1 || axis.Border is { Before: < 0 } or { After: < 0 }))
+        {
+            throw new ArgumentException($"A {Window} cannot stand anywhere: its {Sizes} and its stride are at least one, and its border at least nothing.", "window");
+        }
+
+        if (axes.Any(axis => axis.Dilation < 1))
+        {
+            throw new ArgumentException($"A {Window} cannot stand anywhere: its dilation is at least one.", "window");
+        }
+
+        if (axes.Any(axis => axis.Border is not null) && (padding != 0 || mode != PaddingMode.Stated))
+        {
+            throw new ArgumentException($"A {Window} states its border {Border}, and cannot be given a padding or a way to work one out besides.", "window");
+        }
+
+        if (mode != PaddingMode.Stated && padding != 0)
+        {
+            throw new ArgumentException(
+                string.Create(CultureInfo.InvariantCulture, $"A {Window} works its border out from each {From} it stands on, and cannot be given one of {padding} besides."),
+                "window");
+        }
+    }
 }
 
 /// <summary>The places of nothing a window pads each axis of an image with, at each end of that axis.</summary>

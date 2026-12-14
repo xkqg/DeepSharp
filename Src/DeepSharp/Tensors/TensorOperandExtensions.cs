@@ -242,32 +242,11 @@ public static class TensorOperandExtensions
         /// as 'same', given a border of its own besides the one it works out.
         /// </summary>
         /// <remarks>The one rule for the window, whether a convolution is being built or its window is being walked.</remarks>
-        internal void RequireStanding()
-        {
-            if (window.Height < 1 || window.Width < 1 || window.Stride.Down < 1 || window.Stride.Across < 1 || window.Padding < 0
-                || (window.Border is { } sides && (sides.Down.Before < 0 || sides.Down.After < 0 || sides.Across.Before < 0 || sides.Across.After < 0)))
-            {
-                throw new ArgumentException(
-                    $"A {window} cannot stand anywhere: its sides and its stride are at least one, and its border at least nothing.", nameof(window));
-            }
-
-            if (window.Dilation.Down < 1 || window.Dilation.Across < 1)
-            {
-                throw new ArgumentException($"A {window} cannot stand anywhere: its dilation is at least one.", nameof(window));
-            }
-
-            if (window.Border is not null && (window.Padding != 0 || window.PaddingMode != PaddingMode.Stated))
-            {
-                throw new ArgumentException($"A {window} states its border for each side, and cannot be given a padding or a way to work one out besides.", nameof(window));
-            }
-
-            if (window.PaddingMode != PaddingMode.Stated && window.Padding != 0)
-            {
-                throw new ArgumentException(
-                    string.Create(CultureInfo.InvariantCulture, $"A {window} works its border out from each image it stands on, and cannot be given one of {window.Padding} besides."),
-                    nameof(window));
-            }
-        }
+        internal void RequireStanding() =>
+            new WindowRefusals(window, "sides", "for each side", "image").RequireStanding(
+                [new WindowAxis(window.Height, window.Stride.Down, window.Dilation.Down, window.Border?.Down), new WindowAxis(window.Width, window.Stride.Across, window.Dilation.Across, window.Border?.Across)],
+                window.Padding,
+                window.PaddingMode);
 
         /// <summary>
         /// The patches a window takes of a batch of images: a row for every image and every place it stands, each as long as the
