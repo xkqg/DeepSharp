@@ -64,6 +64,18 @@ public readonly record struct Batch(
     public IReadOnlyList<string>? Ids { get; init; }
 
     /// <summary>
+    /// How much each row counts, in the order the rows are handed over: the column the schema says weighs the rows
+    /// (<see cref="ColumnDeclaration.Weight"/>), as it holds it; nothing when no column is the weight, a step left it out, or
+    /// for a batch <see cref="Handover.Batch(PreparedData, Pipelines.Part, Needs)"/> did not make.
+    /// </summary>
+    /// <remarks>
+    /// Carried beside the answers and never among the features: a row of weight two counts in a loss and in the report as two
+    /// rows of one. A row whose weight is a gap, not a finite number or below nought is refused where the rows are handed over,
+    /// and so is a part none of whose rows counts.
+    /// </remarks>
+    public IReadOnlyList<double>? Weights { get; init; }
+
+    /// <summary>
     /// Each feature the run handed over as the places of its categories, with the categories its training rows held, in
     /// the order of their places: empty when it handed none over so; nothing, for a batch
     /// <see cref="Handover.Batch(PreparedData, Pipelines.Part, Needs)"/> did not make.
@@ -239,6 +251,7 @@ public static partial class Handover
                 Part = part,
                 Keys = features.Keys,
                 Ids = IdsOf(prepared.Table, rows),
+                Weights = answered.Weights,
                 Categories = features.Categories,
                 ExampleShape = features.Shape,
             };
@@ -334,9 +347,9 @@ public static partial class Handover
         var answers = AnswersNamed(prepared, table);
 
         // Every answer the output names is left out of what a model is shown, not only the first: the others would
-        // reach it as features. So is the id, which names a row and is carried beside it.
+        // reach it as features. So are the id and the weight, which are carried beside the rows.
         var features = table.Columns
-            .Where(column => !answers.Contains(column.Name, StringComparer.Ordinal) && column.Name != table.Id)
+            .Where(column => !answers.Contains(column.Name, StringComparer.Ordinal) && !table.Carried.Holds(column.Name))
             .ToArray();
 
         var words = features.FirstOrDefault(column => column is TextColumn);
@@ -422,20 +435,22 @@ public static partial class Handover
     private static IReadOnlyList<string>? IdsOf(Table table, int[] rows) =>
         table.IdColumnInForce is not { } column ? null : [.. rows.Select(row => table.IdAt(column, row))];
 
-    // The answers half: each row's answers, as many as the output names, refused as a feature is, and by the output.
+    // The answers half: each row's answers, as many as the output names, refused as a feature is, and by the output; and how
+    // much each row counts.
     private static HandedAnswers AnswersOf(PreparedData prepared, Table table, int[] rows)
     {
         var answers = AnswersNamed(prepared, table);
         IReadOnlyList<RowKey> keys = [.. rows.Select(row => table.Identities[row].Key)];
+        var madeFrom = MadeFrom(prepared);
+        var weights = WeightsOf(table, rows, madeFrom);
 
         if (prepared.Declaration.Output is not { } output)
         {
-            return new HandedAnswers(null, null, keys);
+            return new HandedAnswers(null, null, keys, weights);
         }
 
         var known = answers.Select(answer => table.NumbersOf(answer)).ToArray();
         var answered = new List<double[]>(rows.Length);
-        var madeFrom = MadeFrom(prepared);
 
         foreach (var row in rows)
         {
@@ -455,7 +470,36 @@ public static partial class Handover
             answered.Add(rowAnswers);
         }
 
-        return new HandedAnswers(answers, answered, keys);
+        return new HandedAnswers(answers, answered, keys, weights);
+    }
+
+    // How much each row counts, as the column the schema says weighs the rows holds it; nothing when none does, or none reached
+    // the end. A row it cannot weigh is refused as an answer is, and so are rows none of which counts.
+    private static double[]? WeightsOf(Table table, int[] rows, IReadOnlyDictionary<string, IReadOnlyList<string>> madeFrom)
+    {
+        if (table.Carried.Weight is not { } column || !table.Has(column))
+        {
+            return null;
+        }
+
+        var known = table.NumbersOf(column);
+        var weights = new double[rows.Length];
+
+        for (var at = 0; at < rows.Length; at++)
+        {
+            var readAt = table.Identities[rows[at]].ReadAt;
+            var weight = Handed(known[rows[at]], column, readAt, madeFrom);
+
+            weights[at] = weight >= 0
+                ? weight
+                : throw new InvalidOperationException(string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"Row {RowIdentity.NumberAt(readAt)} of '{column}' weighs {weight}: a weight says how much a row counts, so it is nought or more."));
+        }
+
+        return weights.Length > 0 && weights.All(weight => weight == 0)
+            ? throw new InvalidOperationException($"Every one of these {weights.Length} rows weighs nought in '{column}', so none of them would count.")
+            : weights;
     }
 
     // The answers the output names, each of which reached the end of the pipeline.
@@ -538,8 +582,9 @@ internal readonly record struct HandedFeatures(
     public IReadOnlyList<int>? Shape { get; init; }
 }
 
-/// <summary>The answers of some rows, and their keys: what the report measures predictions against.</summary>
+/// <summary>The answers of some rows, their keys and their weights: what the report measures predictions against.</summary>
 /// <param name="Names">The answers the output names, in its order; nothing when the pipeline names no output.</param>
 /// <param name="Answers">Each row's answers, in the same order; nothing when the pipeline names no output.</param>
 /// <param name="Keys">Each row's key, in the order of the rows.</param>
-internal readonly record struct HandedAnswers(IReadOnlyList<string>? Names, IReadOnlyList<double[]>? Answers, IReadOnlyList<RowKey> Keys);
+/// <param name="Weights">How much each row counts, in the order of the rows; nothing when no column is the weight.</param>
+internal readonly record struct HandedAnswers(IReadOnlyList<string>? Names, IReadOnlyList<double[]>? Answers, IReadOnlyList<RowKey> Keys, IReadOnlyList<double>? Weights);

@@ -325,7 +325,7 @@ public class FilesWrittenBy040Tests : IDisposable
     }
 
     [Theory]
-    [InlineData("18", "by a newer DeepSharp")]
+    [InlineData("19", "by a newer DeepSharp")]
     [InlineData("2", "no DeepSharp wrote")]
     [InlineData("\"three\"", "no DeepSharp wrote")]
     [InlineData(null, "no DeepSharp wrote")]

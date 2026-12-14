@@ -178,7 +178,9 @@ internal static class VerbReference
                                + "the `format` its moments are written in, as .NET writes a date format, without which they are "
                                + "read as ISO 8601 writes them, and any column the value that is `missing` there, which is read "
                                + "as a gap; one column of whole numbers, a category or text may say it is the `id`, which names "
-                               + "each row, is carried beside it and is never a feature"),
+                               + "each row, is carried beside it and is never a feature; and one column of numbers that is not the id "
+                               + "may say it is the `weight`, how much each row counts in every loss and measure, carried beside "
+                               + "the answers and never a feature"),
         ];
 
         public IReadOnlyList<Row> Visit(PartsParameter parameter) =>

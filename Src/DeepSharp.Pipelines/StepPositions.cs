@@ -39,5 +39,9 @@ internal static class StepPositions
         /// <summary>The column the schema says names each row, when the steps hold a schema that says one.</summary>
         /// <returns>The column's name; nothing when there is no schema or it names no id.</returns>
         public string? IdColumn() => steps.FirstOf<DeclareStep>()?.IdColumn;
+
+        /// <summary>The column the schema says each row is weighed by, when the steps hold a schema that says one.</summary>
+        /// <returns>The column's name; nothing when there is no schema or it names no weight.</returns>
+        public string? WeightColumn() => steps.FirstOf<DeclareStep>()?.WeightColumn;
     }
 }

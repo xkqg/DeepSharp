@@ -16,6 +16,7 @@ namespace DeepSharp.Networks;
 public sealed class TrainingData
 {
     private readonly IReadOnlyList<string>? _rowNames;
+    private readonly IReadOnlyList<double>? _weights;
 
     /// <summary>Rows of features and their answers.</summary>
     /// <param name="features">A row for each example, of any shape after it: a row of numbers, an image.</param>
@@ -37,6 +38,10 @@ public sealed class TrainingData
         Answers = answers;
     }
 
+    // Rows taken from rows already weighed: their weights as they were, never scaled again for the few.
+    private TrainingData(Tensor features, Tensor answers, IReadOnlyList<double>? weights)
+        : this(features, answers) => _weights = weights;
+
     /// <summary>The features: a row for each example.</summary>
     public Tensor Features { get; }
 
@@ -56,12 +61,23 @@ public sealed class TrainingData
             : throw new ArgumentException($"There are {Count} rows and {value.Count} names for them.", nameof(value));
     }
 
+    /// <summary>
+    /// How much each row counts in a loss and a measure, scaled so that their mean is one: a row of weight two counts as two
+    /// rows of one. Nothing, when every row counts as one.
+    /// </summary>
+    /// <exception cref="ArgumentException">There is not one weight for each row, one is not a finite number of nought or more, or every one is nought.</exception>
+    public IReadOnlyList<double>? Weights
+    {
+        get => _weights;
+        init => _weights = value is null ? null : Scaled(value, Count);
+    }
+
     /// <summary>What one row is called.</summary>
     internal string NameOf(int row) => _rowNames?[row] ?? $"row {row + 1}";
 
     /// <summary>The rows at the given places, in that order.</summary>
     internal TrainingData Rows(ReadOnlySpan<int> places) =>
-        new(Gathered(Features, places), Gathered(Answers, places));
+        new(Gathered(Features, places), Gathered(Answers, places), _weights is null ? null : Picked(_weights, places));
 
     /// <summary>So many rows from the given place on.</summary>
     internal TrainingData Slice(int start, int count)
@@ -74,6 +90,32 @@ public sealed class TrainingData
         }
 
         return Rows(places);
+    }
+
+    private static double[] Picked(IReadOnlyList<double> weights, ReadOnlySpan<int> places)
+    {
+        var picked = new double[places.Length];
+
+        for (var at = 0; at < places.Length; at++)
+        {
+            picked[at] = weights[places[at]];
+        }
+
+        return picked;
+    }
+
+    private static double[] Scaled(IReadOnlyList<double> weights, int count)
+    {
+        if (weights.Count != count || weights.Any(weight => !double.IsFinite(weight) || weight < 0))
+        {
+            throw new ArgumentException($"A weight is a finite number of nought or more, one for each of the {count} rows; there are {weights.Count}, or one of them is not.", nameof(weights));
+        }
+
+        var sum = weights.Sum();
+
+        return sum > 0
+            ? [.. weights.Select(weight => weight * count / sum)]
+            : throw new ArgumentException($"Every one of the {count} rows weighs nought, so none of them counts.", nameof(weights));
     }
 
     private static Tensor Gathered(Tensor tensor, ReadOnlySpan<int> places)

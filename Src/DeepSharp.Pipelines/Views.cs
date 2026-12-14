@@ -128,12 +128,12 @@ internal static class TableDefaults
 {
     extension(Table table)
     {
-        /// <summary>The columns a step that is told none takes: every column that holds no medium and does not name the rows, less the ones it leaves out.</summary>
+        /// <summary>The columns a step that is told none takes: every column that holds no medium and is not carried beside the rows, less the ones it leaves out.</summary>
         /// <param name="leftOut">The columns it leaves out as well: none, the answers, or the answers and the order the rows stand in.</param>
         /// <returns>The names, in the order the table holds the columns.</returns>
         public IReadOnlyList<string> DefaultColumns(IReadOnlyCollection<string> leftOut) =>
             [.. table.Columns.Where(column => column.Kind != ColumnKind.Media).Select(column => column.Name)
-                .Where(name => name != table.Id && !leftOut.Contains(name, StringComparer.Ordinal))];
+                .Where(name => !table.Carried.Holds(name) && !leftOut.Contains(name, StringComparer.Ordinal))];
     }
 }
 

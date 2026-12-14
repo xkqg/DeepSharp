@@ -45,11 +45,7 @@ public sealed partial class CompiledNetwork
                 var batch = train.Rows(order.AsSpan(start, Math.Min(options.BatchSize, order.Length - start)));
                 var recording = new RecordingBackend(_backend);
                 var outputs = compiled.Network.Forward(batch.Features, Pass.Training(recording, _stream, epoch, step).Recomputing(options.Recompute));
-                var loss = Penalised(
-                    compiled.Network.Variants is not null
-                        ? compiled.Loss.OfVariants(outputs, batch.Answers, recording)
-                        : compiled.Loss.Of(outputs, batch.Answers, recording),
-                    recording);
+                var loss = Penalised(PartLoss(outputs, batch, recording), recording);
                 var value = loss.Values[0];
 
                 if (float.IsFinite(value))
@@ -202,9 +198,7 @@ public sealed partial class CompiledNetwork
             {
                 var batch = rows.Slice(start, Math.Min(options.BatchSize, rows.Count - start));
                 var outputs = compiled.Network.Forward(batch.Features, Pass.Evaluation(_backend));
-                var value = (compiled.Network.Variants is not null
-                    ? compiled.Loss.OfVariants(outputs, batch.Answers, _backend)
-                    : compiled.Loss.Of(outputs, batch.Answers, _backend)).Values[0] + penalty;
+                var value = PartLoss(outputs, batch, _backend).Values[0] + penalty;
 
                 if (!float.IsFinite(value))
                 {
@@ -218,6 +212,12 @@ public sealed partial class CompiledNetwork
 
             return total / rows.Count;
         }
+
+        // The loss of a batch, each row by its weight: over the variants of each row, for a network that answers with several.
+        private Tensor PartLoss(Tensor outputs, TrainingData batch, ITensorBackend backend) =>
+            compiled.Network.Variants is not null
+                ? compiled.Loss.OfVariants(outputs, batch, backend)
+                : compiled.Loss.Of(outputs, batch, backend);
 
         // The loss with the penalty of every parameter that learns added to it: what the run reports, and what it is differentiated by.
         private Tensor Penalised(Tensor loss, ITensorBackend backend)

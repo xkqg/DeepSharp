@@ -113,10 +113,9 @@ public static class CompiledNetworkExtensions
             Unfamiliar = TrainedNetwork.Unfamiliar(trainedOn, batch.Features),
         };
 
-    // The rows of a part as the loop takes them: floats, and each row named by where it was read.
+    // The rows of a part as the loop takes them: floats, each row named by where it was read, and weighed as declared.
     private static TrainingData Handed(Batch batch, PreparedData prepared) =>
-        new(batch.Features.Floats(batch.Width, batch.ExampleShape), batch.Answers!.Floats(batch.AnswerNames!.Count))
-        {
-            RowNames = [.. prepared.ReadAtOf(batch.Part!.Value).Select(readAt => string.Create(CultureInfo.InvariantCulture, $"Row {RowIdentity.NumberAt(readAt)}"))],
-        };
+        batch.AsTrainingData(
+            batch.Answers!,
+            [.. prepared.ReadAtOf(batch.Part!.Value).Select(readAt => string.Create(CultureInfo.InvariantCulture, $"Row {RowIdentity.NumberAt(readAt)}"))]);
 }

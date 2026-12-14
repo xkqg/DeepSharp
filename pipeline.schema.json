@@ -9,7 +9,7 @@
       "description": "The version of the pipeline file this was written against; the first, when it is left out.",
       "type": "integer",
       "minimum": 1,
-      "maximum": 17
+      "maximum": 18
     },
     "declaration": {
       "description": "The steps, in the order they run.",
@@ -1025,6 +1025,10 @@
               },
               "id": {
                 "description": "Whether the column names each row: carried with the rows, as read, and never a feature. Left out, it does not.",
+                "type": "boolean"
+              },
+              "weight": {
+                "description": "Whether the column says how much each row counts: carried beside the answers into every loss and measure, and never a feature. Left out, it does not.",
                 "type": "boolean"
               }
             },

@@ -160,8 +160,8 @@ internal sealed class Measurement
         return given;
     }
 
-    // The average of the training rows' answers as they were handed over: the prediction a measure stands beside. Only the
-    // answers are read, never the features, whatever a learner was handed of them.
+    // The average of the training rows' answers as they were handed over, each row by its weight: the prediction a measure
+    // stands beside. Only the answers are read, never the features, whatever a learner was handed of them.
     private static double[] Average(PreparedData prepared)
     {
         var train = Handover.AnswersOf(prepared, Part.Train);
@@ -172,17 +172,9 @@ internal sealed class Measurement
                 "The training part holds no rows, so there is no average of its answers for a model's measures to stand beside.");
         }
 
-        var average = new double[train.Names!.Count];
+        var rows = new RowReduction(train.Keys.Count, train.Weights);
 
-        foreach (var answers in train.Answers!)
-        {
-            for (var column = 0; column < average.Length; column++)
-            {
-                average[column] += answers[column];
-            }
-        }
-
-        return [.. average.Select(total => total / train.Keys.Count)];
+        return [.. Enumerable.Range(0, train.Names!.Count).Select(column => rows.Mean(row => train.Answers![row][column]))];
     }
 
     // The measures of one part: its rows' answers and keys, checked against the rows the predictions were made for, both
@@ -223,8 +215,8 @@ internal sealed class Measurement
             ThrowIfBadMargins(margins);
         }
 
-        var model = new Answered(actual, predictedInOwnUnits()) { InTheOrder = inTheOrder, Margins = margins };
-        var average = new Answered(model.Actual, _prepared.BackToOriginal([.. Enumerable.Repeat(_average, rows)], part)) { InTheOrder = inTheOrder, Margins = margins };
+        var model = new Answered(actual, predictedInOwnUnits()) { InTheOrder = inTheOrder, Margins = margins, Weights = handed.Weights };
+        var average = new Answered(model.Actual, _prepared.BackToOriginal([.. Enumerable.Repeat(_average, rows)], part)) { InTheOrder = inTheOrder, Margins = margins, Weights = handed.Weights };
 
         ThrowIfNotFinite(model.Predicted, readAt);
 

@@ -1,17 +1,16 @@
 // Copyright (c) 2026 H.P. Gansevoort. All rights reserved.
 // Licensed under the MIT License. See LICENSE file in the project root for full license information.
 
-using DeepSharp.Learners.Networks;
 using DeepSharp.Tensors;
 
-namespace DeepSharp.Tests.Learners;
+namespace DeepSharp.Tests.Tensors;
 
 /// <summary>
-/// Rows as a pipeline hands them over — doubles, a row each — become the one tensor of floats a network takes, row after
-/// row in their order, each double as the float nearest it: the one conversion the rows a network learns from, is measured
+/// Rows as a learner is handed them — doubles, a row each — become the one tensor of floats a model takes, row after
+/// row in their order, each double as the float nearest it: the one conversion the rows a model learns from, is measured
 /// on and serves all go through.
 /// </summary>
-public class HandedRowsExtensionsTests
+public class RowsOfNumbersExtensionsTests
 {
     [Fact]
     public void Rows_BecomeOneTensorOfFloats_RowAfterRow_EachTheFloatNearestItsDouble()

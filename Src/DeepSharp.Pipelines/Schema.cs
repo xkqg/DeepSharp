@@ -94,6 +94,18 @@ public sealed record ColumnDeclaration(string Name, ColumnKind Kind, bool Option
     /// answer. Written in a file only where it is said, so a column declared before there were ids is written as it was.
     /// </remarks>
     public bool Id { get; init; }
+
+    /// <summary>
+    /// Whether the column says how much each row counts — how many birds a row of a flock stands for — and is carried beside
+    /// the answers rather than learned from: handed over as <see cref="Batch.Weights"/>, counted by every loss and every
+    /// measure, and never a feature.
+    /// </summary>
+    /// <remarks>
+    /// One column at most, of numbers, and never the id. No step that takes every column of a kind where it stands takes it,
+    /// nothing learns from it, and a row served to a model is never asked for it. A row whose weight is a gap, not a finite
+    /// number or below nought is refused where the rows are handed over. Written in a file only where it is said.
+    /// </remarks>
+    public bool Weight { get; init; }
 }
 
 /// <summary>
@@ -172,6 +184,15 @@ public sealed class SchemaBuilder
     /// land in and whatever order they are served in, and no model is shown it. <see cref="ColumnDeclaration.Id"/> says the rest.
     /// </remarks>
     public SchemaBuilder Id(string name, ColumnKind kind) => Add(new ColumnDeclaration(name, kind, Optional: false) { Id = true }, nameof(name));
+
+    /// <summary>The column that says how much each row counts: carried beside the answers, and never a feature.</summary>
+    /// <param name="name">The column name; it holds numbers.</param>
+    /// <returns>This schema, so the next column can be written after it.</returns>
+    /// <remarks>
+    /// A row of a thousand birds beside one of a hundred counts ten times as much in what is trained and what is measured
+    /// (<see cref="Batch.Weights"/>). <see cref="ColumnDeclaration.Weight"/> says the rest.
+    /// </remarks>
+    public SchemaBuilder Weight(string name) => Add(new ColumnDeclaration(name, ColumnKind.Number, Optional: false) { Weight = true }, nameof(name));
 
     /// <summary>The columns declared so far, in the order they were written.</summary>
     public IReadOnlyList<ColumnDeclaration> Columns => _columns;
@@ -417,6 +438,9 @@ public sealed record DeclareStep : IPipelineStep<DeclareStep>, IBindsColumns, ID
 
     /// <summary>The column taking part that names each row, when there is one.</summary>
     internal string? IdColumn => Taking.FirstOrDefault(column => column.Id)?.Name;
+
+    /// <summary>The column taking part that says how much each row counts, when there is one.</summary>
+    internal string? WeightColumn => Taking.FirstOrDefault(column => column.Weight)?.Name;
 
     private int IndexOf(string name)
     {

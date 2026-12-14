@@ -71,8 +71,9 @@ public sealed class EarthMoversDistance : Loss, ISaved<EarthMoversDistance>
 
     /// <inheritdoc />
     /// <exception cref="ArgumentException">The outputs are not a matrix of rows and columns, or hold fewer than two columns in the order.</exception>
-    protected override Tensor Computed(Tensor outputs, Tensor answers, ITensorBackend backend)
+    protected override Tensor Computed(Tensor outputs, Tensor answers, Reduction reduction)
     {
+        var backend = reduction.Backend;
         var ordered = outputs.Shape.Rank == 2 ? outputs.Shape[1] - (Remainder ? 1 : 0) : 0;
 
         if (ordered < 2)
@@ -86,14 +87,14 @@ public sealed class EarthMoversDistance : Loss, ISaved<EarthMoversDistance>
 
         if (!Remainder)
         {
-            return Summed(backend, backend.MatMul(backend.Subtract(shares, answers), Below(ordered)), ordered - 1);
+            return Summed(reduction, backend.MatMul(backend.Subtract(shares, answers), Below(ordered)), ordered - 1);
         }
 
         var columns = Taking(outputs.Shape[1], ordered);
         var shape = backend.Subtract(AsShares(backend, backend.MatMul(shares, columns), ordered), AsShares(backend, backend.MatMul(answers, columns), ordered));
         var left = backend.MatMul(backend.Subtract(shares, answers), Last(outputs.Shape[1]));
 
-        return backend.Add(Summed(backend, backend.MatMul(shape, Below(ordered)), ordered - 1), backend.Mean(backend.SizeOf(left)));
+        return backend.Add(Summed(reduction, backend.MatMul(shape, Below(ordered)), ordered - 1), reduction.Mean(backend.SizeOf(left)));
     }
 
     /// <inheritdoc />
@@ -112,8 +113,8 @@ public sealed class EarthMoversDistance : Loss, ISaved<EarthMoversDistance>
         backend.Divide(columns, backend.MatMul(columns, Filled(count, count, (_, _) => true)));
 
     // The batch's mean of each row's sizes summed: the mean of every size, times how many a row holds.
-    private static Tensor Summed(ITensorBackend backend, Tensor differences, int perRow) =>
-        backend.Scale(backend.Mean(backend.SizeOf(differences)), backend.Fill(new Shape(), perRow));
+    private static Tensor Summed(Reduction reduction, Tensor differences, int perRow) =>
+        reduction.Backend.Scale(reduction.Mean(reduction.Backend.SizeOf(differences)), reduction.Backend.Fill(new Shape(), perRow));
 
     // A column added up to each threshold but the last: column i counts towards threshold j when it is not after it.
     private static Tensor Below(int count) => Filled(count, count - 1, (row, column) => row <= column);
@@ -209,10 +210,14 @@ public sealed class Poisson : Loss, ISaved<Poisson>
     public override OutputActivation Activation => LogInput ? OutputActivation.Exp : OutputActivation.Identity;
 
     /// <inheritdoc />
-    protected override Tensor Computed(Tensor outputs, Tensor answers, ITensorBackend backend) =>
-        LogInput
-            ? backend.Mean(backend.Subtract(backend.Exp(outputs), backend.Multiply(answers, outputs)))
-            : backend.Mean(backend.Subtract(outputs, backend.Multiply(answers, backend.Log(backend.Add(outputs, backend.Fill(outputs.Shape, (float)Epsilon))))));
+    protected override Tensor Computed(Tensor outputs, Tensor answers, Reduction reduction)
+    {
+        var backend = reduction.Backend;
+
+        return LogInput
+            ? reduction.Mean(backend.Subtract(backend.Exp(outputs), backend.Multiply(answers, outputs)))
+            : reduction.Mean(backend.Subtract(outputs, backend.Multiply(answers, backend.Log(backend.Add(outputs, backend.Fill(outputs.Shape, (float)Epsilon))))));
+    }
 
     /// <inheritdoc />
     /// <remarks>Every answer a count: nothing or more.</remarks>

@@ -244,16 +244,19 @@ public sealed class Table
     /// <summary>A table of columns and identities made for it and handed over, which nothing else holds.</summary>
     /// <param name="columns">The columns, in the order they should be seen.</param>
     /// <param name="identities">One identity per row, in row order.</param>
+    /// <param name="carried">The columns carried beside the rows, when the schema says some are.</param>
     /// <returns>The table, owning both.</returns>
-    /// <param name="id">The column that names each row, when the schema says one does.</param>
-    internal static Table Owning(List<IColumn> columns, RowIdentity[] identities, string? id = null) => new(columns, identities) { Id = id };
+    internal static Table Owning(List<IColumn> columns, RowIdentity[] identities, CarriedColumns carried = default) => new(columns, identities) { Carried = carried };
 
-    /// <summary>The column that names each row, as the schema the rows were read by said; nothing when none does.</summary>
+    /// <summary>The columns carried beside the rows rather than learned from, as the schema the rows were read by said.</summary>
     /// <remarks>
     /// Carried with the table as its identities are, so a step that takes every column of a kind where it stands can leave
-    /// the id out, and the handover can carry it beside the rows. A table made by hand has none.
+    /// them out, and the handover can carry them beside the rows. A table made by hand has none.
     /// </remarks>
-    internal string? Id { get; private init; }
+    internal CarriedColumns Carried { get; private init; }
+
+    /// <summary>The column that names each row; nothing when none does.</summary>
+    internal string? Id => Carried.Id;
 
     /// <summary>Who each row is: where it was read, and the key of what it says, in row order.</summary>
     public IReadOnlyList<RowIdentity> Identities => _identities;
@@ -403,7 +406,7 @@ public sealed class Table
     /// <param name="names">The columns to leave out; a name the table does not have is passed over.</param>
     /// <returns>A table of the other columns — the same column objects, not copies — and the rows' identities.</returns>
     internal Table Without(IReadOnlyCollection<string> names) =>
-        Owning([.. _columns.Where(column => !names.Contains(column.Name))], [.. _identities], Id);
+        Owning([.. _columns.Where(column => !names.Contains(column.Name))], [.. _identities], Carried);
 
     private Table Picked(IReadOnlyList<int> rows)
     {
@@ -414,7 +417,7 @@ public sealed class Table
             identities[at] = _identities[rows[at]];
         }
 
-        return Owning([.. _columns.Select(column => column.Rows(rows))], identities, Id);
+        return Owning([.. _columns.Select(column => column.Rows(rows))], identities, Carried);
     }
 
     /// <summary>Removes the column with this name, if it is there.</summary>
@@ -543,3 +546,14 @@ internal static class RowOrdering
 /// <param name="ExtraCopies">The copies beyond the first of each group: what dropping them would remove.</param>
 /// <param name="GroupsAcrossParts">How many groups have copies in more than one part of the data.</param>
 public readonly record struct DuplicateRows(int Groups, int Rows, int ExtraCopies, int GroupsAcrossParts);
+
+/// <summary>The columns a schema says are carried beside the rows rather than learned from.</summary>
+/// <param name="Id">The column that names each row; nothing when none does.</param>
+/// <param name="Weight">The column that says how much each row counts; nothing when none does.</param>
+internal readonly record struct CarriedColumns(string? Id, string? Weight)
+{
+    /// <summary>Whether a column is carried: no step that takes every column of a kind takes it, and no model is shown it.</summary>
+    /// <param name="name">The column.</param>
+    /// <returns>Whether it is the id or the weight.</returns>
+    public bool Holds(string name) => name == Id || name == Weight;
+}

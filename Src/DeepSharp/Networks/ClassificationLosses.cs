@@ -56,14 +56,15 @@ public sealed class CrossEntropy : Loss, ISaved<CrossEntropy>
 
     /// <inheritdoc />
     /// <exception cref="ArgumentException">The outputs are not a matrix of rows and classes.</exception>
-    protected override Tensor Computed(Tensor outputs, Tensor answers, ITensorBackend backend)
+    protected override Tensor Computed(Tensor outputs, Tensor answers, Reduction reduction)
     {
+        var backend = reduction.Backend;
         var classes = outputs.Shape.Rank == 2 ? outputs.Shape[1] : 1;
         var compared = Smoothing is 0d
             ? answers
             : backend.Add(backend.Scale(answers, backend.Scalar(1 - Smoothing)), backend.Fill(answers.Shape, (float)(Smoothing / classes)));
 
-        return backend.Scale(backend.Mean(backend.Multiply(compared, backend.LogSoftmax(outputs))), backend.Fill(new Shape(), -outputs.Shape[1]));
+        return backend.Scale(reduction.Mean(backend.Multiply(compared, backend.LogSoftmax(outputs))), backend.Fill(new Shape(), -outputs.Shape[1]));
     }
 
     /// <inheritdoc />
@@ -121,13 +122,14 @@ public sealed class BinaryCrossEntropy : Loss, ISaved<BinaryCrossEntropy>
     public override OutputActivation Activation => OutputActivation.Sigmoid;
 
     /// <inheritdoc />
-    protected override Tensor Computed(Tensor outputs, Tensor answers, ITensorBackend backend)
+    protected override Tensor Computed(Tensor outputs, Tensor answers, Reduction reduction)
     {
+        var backend = reduction.Backend;
         var compared = Smoothing is 0d
             ? answers
             : backend.Add(backend.Scale(answers, backend.Scalar(1 - Smoothing)), backend.Fill(answers.Shape, (float)(Smoothing / 2)));
 
-        return backend.Mean(backend.Subtract(backend.Softplus(outputs), backend.Multiply(outputs, compared)));
+        return reduction.Mean(backend.Subtract(backend.Softplus(outputs), backend.Multiply(outputs, compared)));
     }
 
     /// <inheritdoc />
@@ -256,8 +258,9 @@ public sealed class Focal : Loss, ISaved<Focal>
     public override OutputActivation Activation => OutputActivation.Sigmoid;
 
     /// <inheritdoc />
-    protected override Tensor Computed(Tensor outputs, Tensor answers, ITensorBackend backend)
+    protected override Tensor Computed(Tensor outputs, Tensor answers, Reduction reduction)
     {
+        var backend = reduction.Backend;
         var ones = backend.Fill(answers.Shape, 1f);
         var noughts = backend.Subtract(ones, answers);
         var crossEntropy = backend.Subtract(backend.Softplus(outputs), backend.Multiply(outputs, answers));
@@ -270,8 +273,8 @@ public sealed class Focal : Loss, ISaved<Focal>
         var focused = backend.Multiply(crossEntropy, backend.Exp(backend.Scale(missed, backend.Scalar(Gamma))));
 
         return Alpha is not { } alpha
-            ? backend.Mean(focused)
-            : backend.Mean(backend.Multiply(focused, backend.Add(backend.Scale(answers, backend.Scalar(alpha)), backend.Scale(noughts, backend.Scalar(1 - alpha)))));
+            ? reduction.Mean(focused)
+            : reduction.Mean(backend.Multiply(focused, backend.Add(backend.Scale(answers, backend.Scalar(alpha)), backend.Scale(noughts, backend.Scalar(1 - alpha)))));
     }
 
     /// <inheritdoc />
@@ -306,12 +309,13 @@ public sealed class Hinge : Loss, ISaved<Hinge>
     public override OutputActivation Activation => OutputActivation.Margin;
 
     /// <inheritdoc />
-    protected override Tensor Computed(Tensor outputs, Tensor answers, ITensorBackend backend)
+    protected override Tensor Computed(Tensor outputs, Tensor answers, Reduction reduction)
     {
+        var backend = reduction.Backend;
         var ones = backend.Fill(answers.Shape, 1f);
         var signs = backend.Subtract(backend.Scale(answers, backend.Scalar(2)), ones);
 
-        return backend.Mean(backend.Relu(backend.Subtract(ones, backend.Multiply(signs, outputs))));
+        return reduction.Mean(backend.Relu(backend.Subtract(ones, backend.Multiply(signs, outputs))));
     }
 
     /// <inheritdoc />

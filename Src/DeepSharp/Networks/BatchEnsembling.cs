@@ -279,16 +279,16 @@ internal static class LaidOverVariants
         /// not the loss of their mean, as TabM-mini's own training takes it.
         /// </summary>
         /// <param name="outputs">The network's raw outputs, a batch laid out by its variants, rank for rank.</param>
-        /// <param name="answers">The batch's answers, a row each.</param>
+        /// <param name="rows">The batch's rows: their answers, a row each, and the weight of each when they have one.</param>
         /// <param name="backend">The backend the arithmetic runs on.</param>
-        /// <returns>One value with no axes: the mean over the batch of the mean, over its variants, of the loss.</returns>
-        internal Tensor OfVariants(Tensor outputs, Tensor answers, ITensorBackend backend)
+        /// <returns>One value with no axes: the mean over the batch, each row by its weight, of the mean over its variants of the loss.</returns>
+        internal Tensor OfVariants(Tensor outputs, TrainingData rows, ITensorBackend backend)
         {
             var variants = outputs.Shape[1];
             var flattened = Flattened(outputs, backend);
-            var repeated = backend.MatMul(backend.Transpose(BatchEnsemble.RepeatEachRow(answers.Shape[0], variants)), answers);
+            var repeated = backend.MatMul(backend.Transpose(BatchEnsemble.RepeatEachRow(rows.Count, variants)), rows.Answers);
 
-            return loss.Of(flattened, repeated, backend);
+            return loss.Of(flattened, repeated, new Reduction(backend, rows.Weights).Repeated(variants));
         }
 
         /// <summary>

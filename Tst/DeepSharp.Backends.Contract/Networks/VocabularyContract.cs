@@ -30,6 +30,28 @@ public abstract class VocabularyContract(ITensorBackend engine)
 
     public static TheoryData<string> Losses { get; } = [.. Reference.GetProperty("losses").EnumerateArray().Select(each => each.GetProperty("name").GetString()!)];
 
+    // The losses the reference rows leave out, each read on the rows of one whose answers it could mean.
+    private static readonly string[] Unreferenced = ["meanSquaredError", "crossEntropy", "binaryCrossEntropy", "earthMoversDistance", "earthMoversDistance-remainder"];
+
+    private static readonly string[] LossRows = [.. Reference.GetProperty("losses").EnumerateArray().Select(each => each.GetProperty("name").GetString()!), .. Unreferenced];
+
+    public static TheoryData<string> EveryLoss { get; } = [.. LossRows];
+
+    // Each loss's value on its rows before rows had weights, as the bits of the float, measured engine by engine, in the order
+    // of the rows.
+    private static readonly Dictionary<string, Dictionary<string, uint>> BitsBeforeWeights = new()
+    {
+        ["cpu/cpu"] = BitsOf(
+            0x3FE83500, 0x3FAB4AFC, 0x3F48C33C, 0x3F177E53, 0x3F9C75D6, 0x3EB1B823, 0x3F2BFA21, 0x3F95F66C, 0x4004B951,
+            0x3F47852A, 0x3FE74C11, 0x3F7737F1, 0x409FB1E8, 0x3FE66EA7, 0x3F76DD77, 0x3F14BFC7, 0x3F3538E0),
+        ["nativememory/cpu"] = BitsOf(
+            0x3FE83500, 0x3FAB4AFD, 0x3F48C33D, 0x3F177E54, 0x3F9C75D7, 0x3EB1B824, 0x3F2BFA21, 0x3F95F66D, 0x4004B951,
+            0x3F47852B, 0x3FE74C12, 0x3F7737F1, 0x409FB1E8, 0x3FE66EA8, 0x3F76DD78, 0x3F14BFC7, 0x3F3538E1),
+        ["torch/cpu"] = BitsOf(
+            0x3FE83501, 0x3FAB4AFD, 0x3F48C33C, 0x3F177E54, 0x3F9C75D7, 0x3EB1B824, 0x3F2BFA23, 0x3F95F66C, 0x4004B952,
+            0x3F478529, 0x3FE74C11, 0x3F7737F3, 0x409FB1E9, 0x3FE66EA8, 0x3F76DD78, 0x3F14BFC7, 0x3F3538E1),
+    };
+
     [Theory]
     [MemberData(nameof(Layers), MemberType = typeof(VocabularyContract))]
     public void ALayer_IsPyTorchsForTheSameInput(string name)
@@ -92,6 +114,45 @@ public abstract class VocabularyContract(ITensorBackend engine)
 
         AssertClose([(float)expected.GetProperty("loss").GetDouble()], loss.Values);
         AssertClose(Floats(expected, "gradOutputs"), gradients[outputs].Values);
+    }
+
+    [Fact]
+    public void EveryLossTheLibraryShips_IsReadOnRowsOfAnswersItCouldMean()
+    {
+        var shipped = typeof(Loss).Assembly.GetExportedTypes().Where(type => !type.IsAbstract && type.IsSubclassOf(typeof(Loss))).Select(type => type.Name).Order(StringComparer.Ordinal);
+
+        Assert.Equal(shipped, EveryLoss.Select(row => CaseOf(row.Data).Loss.GetType().Name).Distinct().Order(StringComparer.Ordinal));
+    }
+
+    [Theory]
+    [MemberData(nameof(EveryLoss), MemberType = typeof(VocabularyContract))]
+    public void ALossOfRowsWithNoWeights_IsTheLossItWasBeforeRowsHadWeights_ToTheBit(string name)
+    {
+        var (loss, outputs, answers) = CaseOf(name);
+        var bits = BitConverter.SingleToUInt32Bits(loss.Of(outputs, answers, _backend).Values[0]);
+        var engine = _backend.Name + (_backend is INamesItsVersionAndDevice named ? $"/{named.Device}" : string.Empty);
+
+        Assert.True(
+            BitsBeforeWeights.TryGetValue(engine, out var measured) && measured.ContainsKey(name),
+            $"No bits stand for '{name}' on {engine}; it measures 0x{bits:X8}.");
+        Assert.Equal(measured[name], bits);
+    }
+
+    [Theory]
+    [MemberData(nameof(EveryLoss), MemberType = typeof(VocabularyContract))]
+    public void ARowOfWholeWeightK_CountsAsKCopiesOfIt_AndRowsAllOfWeightTwo_AsRowsAllOfWeightOne_AsRowsOfNoWeight(string name)
+    {
+        var (loss, outputs, answers) = CaseOf(name);
+        int[] copies = [1, 3, 2, 1];
+
+        var weighted = loss.Of(outputs, new TrainingData(outputs, answers) { Weights = [.. copies.Select(copy => (double)copy)] }, _backend).Values[0];
+        var repeated = loss.Of(Repeated(outputs, copies), Repeated(answers, copies), _backend).Values[0];
+        var twos = loss.Of(outputs, new TrainingData(outputs, answers) { Weights = [2, 2, 2, 2] }, _backend).Values[0];
+        var ones = loss.Of(outputs, new TrainingData(outputs, answers) { Weights = [1, 1, 1, 1] }, _backend).Values[0];
+
+        Assert.Equal(repeated, weighted, Math.Max(2e-6, Math.Abs(repeated) * 2e-5));
+        Assert.Equal(BitConverter.SingleToUInt32Bits(ones), BitConverter.SingleToUInt32Bits(twos));
+        Assert.Equal(BitConverter.SingleToUInt32Bits(loss.Of(outputs, answers, _backend).Values[0]), BitConverter.SingleToUInt32Bits(ones));
     }
 
     [Theory]
@@ -407,6 +468,38 @@ public abstract class VocabularyContract(ITensorBackend engine)
             var other => throw new InvalidOperationException($"vocabulary-pytorch.json names a loss '{other}' this contract does not build."),
         };
     }
+
+    // A loss and the rows it is read on: the reference row of its name, or a reference row of answers it could mean.
+    private static LossCase CaseOf(string name) => name switch
+    {
+        "meanSquaredError" => CaseOn("meanAbsoluteError", new MeanSquaredError()),
+        "crossEntropy" => CaseOn("crossEntropy-smoothed", new CrossEntropy()),
+        "binaryCrossEntropy" => CaseOn("binaryCrossEntropy-smoothed", new BinaryCrossEntropy()),
+        "earthMoversDistance" => CaseOn("crossEntropy-smoothed", new EarthMoversDistance()),
+        "earthMoversDistance-remainder" => CaseOn("crossEntropy-smoothed", new EarthMoversDistance(remainder: true)),
+        _ => CaseOn(name, LossOf(Reference.GetProperty("losses").EnumerateArray().Single(each => each.GetProperty("name").GetString() == name))),
+    };
+
+    private static LossCase CaseOn(string row, Loss loss)
+    {
+        var expected = Reference.GetProperty("losses").EnumerateArray().Single(each => each.GetProperty("name").GetString() == row);
+        var shape = ShapeOf(expected, "shape");
+
+        return new LossCase(loss, Tensor.From(shape, Floats(expected, "outputs")), Tensor.From(shape, Floats(expected, "answers")));
+    }
+
+    private readonly record struct LossCase(Loss Loss, Tensor Outputs, Tensor Answers);
+
+    // Each row as many times over as it is told, in its order.
+    private static Tensor Repeated(Tensor rows, int[] copies)
+    {
+        var width = rows.Shape[1];
+        var values = rows.Values.ToArray();
+
+        return Tensor.From(new Shape(copies.Sum(), width), [.. copies.SelectMany((count, row) => Enumerable.Repeat(row, count)).SelectMany(row => values[(row * width)..((row + 1) * width)])]);
+    }
+
+    private static Dictionary<string, uint> BitsOf(params uint[] bits) => LossRows.Zip(bits).ToDictionary(row => row.First, row => row.Second);
 
     // The gradient of a layer's one output at a value of one input.
     private float SlopeAt(Layer layer, Tensor at)
