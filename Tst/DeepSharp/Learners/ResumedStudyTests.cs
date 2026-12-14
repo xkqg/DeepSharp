@@ -17,11 +17,7 @@ public class ResumedStudyTests
     private static readonly SearchSpace Space = new([new LogRange("rate", 1e-3, 1e-1), new WholeRange("units", 2, 8)]);
 
     private static Study Studied(int trials, ISampler? sampler = null) =>
-        new(Space, (candidate, network) => network
-            .Dense(candidate.Whole("units")).Relu().Dense(1)
-            .Adam(candidate.Number("rate"))
-            .BinaryCrossEntropy()
-            .Run(seed: 20260929, epochs: 2))
+        new(Space, (candidate, network) => StudyTests.SmallNetwork(candidate, network))
         {
             Sampler = sampler ?? new RandomSampler(11),
             Trials = trials,

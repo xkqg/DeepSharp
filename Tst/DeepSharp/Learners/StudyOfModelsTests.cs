@@ -175,7 +175,7 @@ public class StudyOfModelsTests
     [Fact]
     public void AListOfTrialsThatDeclareANetwork_IsRefused_ByName()
     {
-        var networked = new DeepSharp.Learners.Networks.Study(Space, (candidate, network) => network.Dense(candidate.Whole("units")).Relu().Dense(1).Adam(candidate.Number("rate")).BinaryCrossEntropy().Run(seed: 1, epochs: 1))
+        var networked = new DeepSharp.Learners.Networks.Study(Space, (candidate, network) => StudyTests.SmallNetwork(candidate, network, seed: 1, epochs: 1))
         {
             Sampler = new RandomSampler(11),
             Trials = 1,

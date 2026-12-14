@@ -16,13 +16,7 @@ public class StudyPruningTests
     private static readonly SearchSpace Space = new([new LogRange("rate", 1e-3, 1e-1), new WholeRange("units", 2, 8)]);
 
     private static Study Studied(int trials = 4, int deals = 1, Func<Progress, bool>? pruner = null, Metric? watching = null) =>
-        new(Space, (candidate, network) => Watching(
-            network
-                .Dense(candidate.Whole("units")).Relu().Dense(1)
-                .Adam(candidate.Number("rate"))
-                .BinaryCrossEntropy()
-                .Run(seed: 20260929, epochs: 3),
-            watching))
+        new(Space, (candidate, network) => Watching(StudyTests.SmallNetwork(candidate, network, epochs: 3), watching))
         {
             Sampler = new RandomSampler(11),
             Trials = trials,

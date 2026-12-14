@@ -35,12 +35,12 @@ public class StudyTests
             .Build();
     }
 
+    // The small network the studies of the passengers declare: as many units as the candidate draws, at the rate it draws.
+    internal static NetworkDeclaration SmallNetwork(Candidate candidate, NetworkDeclaration network, int seed = 20260929, int epochs = 2) =>
+        network.Dense(candidate.Whole("units")).Relu().Dense(1).Adam(candidate.Number("rate")).BinaryCrossEntropy().Run(seed: seed, epochs: epochs);
+
     private static Study Studied(int trials = 4, int deals = 1) =>
-        new(Space, (candidate, network) => network
-            .Dense(candidate.Whole("units")).Relu().Dense(1)
-            .Adam(candidate.Number("rate"))
-            .BinaryCrossEntropy()
-            .Run(seed: 20260929, epochs: 2))
+        new(Space, (candidate, network) => SmallNetwork(candidate, network))
         {
             Sampler = new RandomSampler(11),
             Trials = trials,
@@ -436,11 +436,7 @@ public class StudyTests
     public void AStudyIsToldOfEveryTrialAsItEnds_AndHearingThemChangesNoNumber()
     {
         var heard = new List<Trial>();
-        var listened = new Study(Space, (candidate, network) => network
-            .Dense(candidate.Whole("units")).Relu().Dense(1)
-            .Adam(candidate.Number("rate"))
-            .BinaryCrossEntropy()
-            .Run(seed: 20260929, epochs: 2))
+        var listened = new Study(Space, (candidate, network) => SmallNetwork(candidate, network))
         {
             Sampler = new RandomSampler(11),
             Trials = 3,
