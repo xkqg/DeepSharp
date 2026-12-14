@@ -131,5 +131,9 @@ public static class DealKindExtensions
 
             return reached.Sum(at => kinds[at].Weight * ofAKind(cut[at])) / reached.Sum(at => kinds[at].Weight);
         }
+
+        /// <summary>The number deals judged this way give a trial: each kind's mean score, weighed by the kinds' weights.</summary>
+        /// <param name="scores">The score of every deal judged, in deal order.</param>
+        internal double WeighedMean(IReadOnlyList<double> scores) => kinds.Weighed(scores, values => values.Mean());
     }
 }

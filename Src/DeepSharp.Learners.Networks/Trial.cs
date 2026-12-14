@@ -81,7 +81,7 @@ public sealed record Trial(int Number, Candidate Candidate, LearnNetworkStep? De
     /// several kinds, the mean of each kind weighed by the kind's <see cref="DealKind.Weight"/> — Σ weight × mean ÷ Σ weight —
     /// over the kinds the trial reached, so one kind is judged exactly as plain deals are.
     /// </summary>
-    public double Score => Kinds.Weighed(Scores, scores => scores.Mean());
+    public double Score => Kinds.WeighedMean(Scores);
 
     /// <summary>
     /// How the networks were weighed on every objective: the mean of each over the deals, each kind's means weighed alike where

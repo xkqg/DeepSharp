@@ -67,18 +67,18 @@ internal abstract class DealPreparation
     /// <param name="candidate">The candidate.</param>
     /// <param name="trial">The trial's number.</param>
     /// <param name="deal">The deal, from nought.</param>
-    /// <returns>The prepared rows.</returns>
+    /// <returns>The prepared rows, held by <see cref="Hold"/> in the order the deals are tried.</returns>
     public abstract IReadOnlyList<PreparedData> Of(Candidate candidate, int trial, int deal);
 
-    // A pipeline run to be judged, for what trains behind it, and held to the rows measured and chosen on before it.
-    private protected PreparedData Prepared(Pipeline? pipeline, DealPlace place)
-    {
-        var rows = pipeline.RunToBeJudged(place, _needs);
+    /// <summary>Holds the rows a trial's deal prepared to the rows measured and chosen on before them.</summary>
+    /// <param name="rows">What <see cref="Of"/> prepared for the deal.</param>
+    /// <param name="trial">The trial's number.</param>
+    /// <param name="deal">The deal, from nought.</param>
+    /// <exception cref="InvalidOperationException">They measure on other test rows than their kind, or set other rows aside as validation on their deal.</exception>
+    public abstract void Hold(IReadOnlyList<PreparedData> rows, int trial, int deal);
 
-        _measured.Hold(rows, place);
-
-        return rows;
-    }
+    // A pipeline run to be judged, for what trains behind it.
+    private protected PreparedData Prepared(Pipeline? pipeline, DealPlace place) => pipeline.RunToBeJudged(place, _needs);
 
     // Every deal prepared once, in order, so the first deal of a kind holds the test rows every other deal of it is held to.
     private sealed class OncePerDeal : DealPreparation
@@ -95,10 +95,16 @@ internal abstract class DealPreparation
                 Cancellation.ThrowIfCancellationRequested();
 
                 _prepared[deal] = Prepared(pipelineFor(deal), new DealPlace(deal));
+                _measured.Hold(_prepared[deal], new DealPlace(deal));
             }
         }
 
         public override IReadOnlyList<PreparedData> Of(Candidate candidate, int trial, int deal) => [_prepared[deal]];
+
+        // Held as each deal was prepared, before any trial.
+        public override void Hold(IReadOnlyList<PreparedData> rows, int trial, int deal)
+        {
+        }
     }
 
     // Every trial's pipelines prepared for its deal, each held to what the first trial prepared.
@@ -113,6 +119,14 @@ internal abstract class DealPreparation
             var pipelines = pipelinesFor(candidate, deal) ?? throw new InvalidOperationException($"The pipelines for trial {trial}, deal {deal} are nothing.");
 
             return [.. pipelines.Select(pipeline => Prepared(pipeline, place))];
+        }
+
+        public override void Hold(IReadOnlyList<PreparedData> rows, int trial, int deal)
+        {
+            foreach (var each in rows)
+            {
+                _measured.Hold(each, new DealPlace(deal) { Trial = trial });
+            }
         }
     }
 }

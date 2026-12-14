@@ -37,7 +37,7 @@ public readonly record struct DealsJudged(IReadOnlyList<double> Scores, IReadOnl
     /// The number the trial is judged by so far: the mean of <see cref="Scores"/>, or, with deals of several kinds, each kind's
     /// mean weighed by its weight over the kinds reached — the very <see cref="Trial.Score"/> a trial stopped here keeps.
     /// </summary>
-    public double Score => Kinds.Weighed(Scores, scores => scores.Mean());
+    public double Score => Kinds.WeighedMean(Scores);
 }
 
 /// <summary>

@@ -3976,9 +3976,12 @@ was trained behind with what it needs of its features, blended in the answer's o
 one core. `ModelEnsemble<TModel>` is built by `Study<TModel>.TrainEnsemble`, which hands each candidate the rows a pipeline of
 its own prepared, or every candidate the same rows; its one pipeline, when the members share one, is its `Prepared`.
 
-Three decisions are in its shape. Trials run one after another and share nothing they change: a network is declared afresh
-for every trial and the engines are filled before the study starts, because one optimizer shared by trials running side by
-side had its memory corrupted, measured. Validation chooses between finished networks and may stop a run, and it never
+Three decisions are in its shape. Trials share nothing they change, whether their deals train one at a time or side by side
+(`Parallelism`): a network is declared afresh for every trial and the engines are filled before the study starts, because one
+optimizer shared by trials running side by side had its memory corrupted, measured. Deals trained side by side each write
+only a place of their own; the study's own thread draws the candidates, prepares and holds the rows and takes the deals back
+in the order they are tried, so the trials, their numbers, the best and the first refusal are those of one deal at a time,
+to the bit, whichever ends first, and nothing the deals share takes a lock. Validation chooses between finished networks and may stop a run, and it never
 feeds a gradient. And the test rows are for the winner alone: with more than one deal, deals that do not share their test
 rows are refused, naming `testSeed`, and a trial keeps no network, so the only networks a study returns — the winner's, one
 for each deal — are the only ones whose report of the test rows anything can read. A study can be watched, by `OnTrial`, and
@@ -4008,8 +4011,8 @@ is what shows a feature that knows the future of the rows it is measured on.
 
 The two studies are two faces of one loop. `Study` and `Study<TModel>` differ in what trains a candidate on a deal and how
 that deal is judged, and in nothing else: each hands the loop a trainer of one deal, and the loop itself — the earlier trials
-held to the study, a candidate held to its space, the deals one after another with the pruner and the deal stopper hearing
-them, every trial handed on as it ends, the best kept and, where it was an earlier one, trained again — is written once, so
+held to the study, a candidate held to its space, the deals handed out in order, trained one at a time or side by side and
+taken back in that order, with the pruner and the deal stopper hearing them, every trial handed on as it ends, the best kept and, where it was an earlier one, trained again — is written once, so
 a rule of a study changes for both or for neither. What each face is set by, and the guard on each setting, is said once as
 well. Their pipelines are prepared in one place, once for each deal or for every candidate on every deal, and held there by
 one guard to the rows the first of a kind was measured on and, deal by deal, chosen on; which rows a part holds is read by what

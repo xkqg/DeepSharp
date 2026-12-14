@@ -127,7 +127,7 @@ public sealed class Study<TModel>
     /// What hears a raw loss the trainer reports, once a step, and says whether to stop the deal there; nothing, unless said,
     /// and then the trainer's <see cref="TrainingDeal.Heard"/> is nothing, and no deal is ever stopped this way.
     /// </summary>
-    /// <remarks>It hears the deal, the raw losses so far, and the trials before this one, on the thread the study runs on.</remarks>
+    /// <remarks>It hears the deal, the raw losses so far, and the trials before this one, on the thread that trains the deal.</remarks>
     public Func<Progress, bool>? Pruner
     {
         get => _settings.Pruner;
@@ -142,6 +142,23 @@ public sealed class Study<TModel>
     {
         get => _settings.DealStopper;
         init => _settings = _settings with { DealStopper = value };
+    }
+
+    /// <summary>
+    /// How many deals are trained at once, each on a thread of its own; one, unless said, which trains one deal at a time on
+    /// the thread the study runs on. It works as a <see cref="Study.Parallelism"/> does: the study is the one that trains a
+    /// deal at a time, to the last bit.
+    /// </summary>
+    /// <remarks>
+    /// The trainer and the <see cref="Pruner"/> are called on the thread that trains the deal, several at once where this is
+    /// above one, so each keeps what it changes to itself; <see cref="OnTrial"/> and <see cref="DealStopper"/> are heard on the
+    /// thread the study runs on, in order.
+    /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException">It is below one.</exception>
+    public int Parallelism
+    {
+        get => _settings.Parallelism;
+        init => _settings = _settings with { Parallelism = value };
     }
 
     /// <summary>
@@ -170,12 +187,8 @@ public sealed class Study<TModel>
     /// is not of the space; an earlier trial declares a network, which this study's candidates never do, or was dealt in other
     /// kinds or on another number of deals; or no trial finished.
     /// </exception>
-    public StudyResult<TModel> Run(Func<int, Pipeline> pipelineFor, IReadOnlyList<Trial> earlier, CancellationToken cancellation = default)
-    {
-        ArgumentNullException.ThrowIfNull(pipelineFor);
-
-        return Run(earlier, needs => DealPreparation.PerDeal(pipelineFor, Kinds, needs, cancellation), cancellation);
-    }
+    public StudyResult<TModel> Run(Func<int, Pipeline> pipelineFor, IReadOnlyList<Trial> earlier, CancellationToken cancellation = default) =>
+        Found(Loop.Run(pipelineFor, earlier, cancellation));
 
     /// <summary>Runs the study with a pipeline for each candidate and each deal.</summary>
     /// <param name="pipelineFor">
@@ -207,21 +220,13 @@ public sealed class Study<TModel>
     /// <exception cref="ArgumentNullException">There is no way to make the pipelines, or no earlier trials.</exception>
     /// <exception cref="OperationCanceledException">The token was cancelled: nothing is returned.</exception>
     /// <exception cref="InvalidOperationException">Anything the other forms of <c>Run</c> refuse.</exception>
-    public StudyResult<TModel> Run(Func<Candidate, int, Pipeline> pipelineFor, IReadOnlyList<Trial> earlier, CancellationToken cancellation = default)
-    {
-        ArgumentNullException.ThrowIfNull(pipelineFor);
+    public StudyResult<TModel> Run(Func<Candidate, int, Pipeline> pipelineFor, IReadOnlyList<Trial> earlier, CancellationToken cancellation = default) =>
+        Found(Loop.Run(pipelineFor, earlier, cancellation));
 
-        return Run(earlier, needs => DealPreparation.PerCandidate((candidate, deal) => [pipelineFor(candidate, deal)], Kinds, needs, cancellation), cancellation);
-    }
+    // The one loop every study runs, with the model the caller's trainer gives back for each deal.
+    private StudyLoop<TModel> Loop => new(Space, _settings, new ModelOfADeal(_train, Needs));
 
-    // The study, once it is known how a candidate's pipelines are prepared: the one loop every study runs, with the model the
-    // caller's trainer gives back for each deal.
-    private StudyResult<TModel> Run(IReadOnlyList<Trial> earlier, Func<Needs, DealPreparation> begin, CancellationToken cancellation)
-    {
-        var found = new StudyLoop<TModel>(Space, _settings, new ModelOfADeal(_train, Needs)).Run(earlier, begin, cancellation);
-
-        return new StudyResult<TModel>(found.Trials, found.Best, found.Winner);
-    }
+    private static StudyResult<TModel> Found(StudyOutcome<TModel> found) => new(found.Trials, found.Best, found.Winner);
 
     /// <summary>Trains several candidates on the rows a run of a pipeline prepared, through this study's own trainer, and puts them together as a <see cref="ModelEnsemble{TModel}"/>.</summary>
     /// <param name="rows">The rows every candidate trains on: one fit, so the members answer rows replayed once for all of them.</param>
