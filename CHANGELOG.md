@@ -68,6 +68,15 @@ its newest release. The flock team's eighth letter is answered in the same relea
   trials train beside it too. A deal a pruner or the deal stopper would not have reached may still train, and is passed
   over; a deal whose rows are refused may train before it is refused, in its turn. A study gone on from its earlier trials numbers its new ones as it always did.
 
+- **Successive halving and Hyperband stop a study's trials.** `Pruner = new SuccessiveHalvingPruner(minResource: 1,
+  reduction: 3, rate: 0).Prunes` stops a trial at each rung, here after 1, 3, 9 … epochs of a deal, unless its loss there is
+  among the best third of the losses the trials before it reported at that rung, those stopped there counted too;
+  `DealStopper = pruner.Stops` does the same with deals for rungs and the score so far. `new HyperbandPruner(minResource: 1,
+  maxResource: 27, reduction: 3).Prunes` runs several such halvings side by side, each trial in the bracket its number
+  falls in. A test holds every decision to Optuna 5.0.0's own; Optuna sends a trial to its bracket by a hash of the study's
+  name, which a study here does not have, so here the trial's number decides. A pruner now hears which trial it is judging
+  (`Progress.Trial`).
+
 - **Early stopping watches the number you choose.** `EarlyStopping.Watching` takes an `EpochJudge` — Keras's `monitor` and
   `mode`: the validation loss unless said (`ValidationLossJudge`, the run as it always was, to the bit), a measure a report
   takes of the validation rows in the answer's own units (`new MetricJudge(Metric.Auc, prepared)`), or a judge of your own

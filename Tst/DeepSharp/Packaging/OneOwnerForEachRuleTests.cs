@@ -41,7 +41,16 @@ public sealed class OneOwnerForEachRuleTests
             new(root => root.DescendantNodes().OfType<BinaryExpressionSyntax>().Where(IsPlacePlusOne), ["Src/DeepSharp.Pipelines/RowIdentity.cs"]),
         ["What a study's deals share is written by the study's own thread alone, so the study takes no lock and no concurrent collection"] =
             new(root => Synchronised(root, "StudyLoop", "MeasuredRows", "DealPreparation"), []),
+        ["A median or any other quantile is read off sorted numbers by TrainingValues.Quantile alone"] =
+            new(root => root.DescendantNodes().OfType<ElementAccessExpressionSyntax>().Where(IsHalfway), ["Src/DeepSharp.Pipelines/TrainingValues.cs"]),
+        ["What earlier trials heard at an epoch of a deal is asked of Rung.ReachedAt alone"] =
+            new(root => root.DescendantNodes().OfType<ElementAccessExpressionSyntax>().Where(node => node.Expression is ElementAccessExpressionSyntax inner && inner.Expression.ToString().EndsWith("Heard", StringComparison.Ordinal)),
+                ["Src/DeepSharp.Learners.Networks/Pruning.cs"]),
     };
+
+    // values[values.Length / 2], or [(count - 1) / 2]: the middle of some numbers, read by hand.
+    private static bool IsHalfway(ElementAccessExpressionSyntax node) =>
+        node.ArgumentList.Arguments.Any(argument => argument.DescendantNodes().OfType<BinaryExpressionSyntax>().Any(half => half.IsKind(SyntaxKind.DivideExpression) && half.Right.ToString() == "2"));
 
     // A construction of the named type with nothing handed to it: the default of that type, made again.
     private static IEnumerable<SyntaxNode> Creations(SyntaxNode root, string type) =>

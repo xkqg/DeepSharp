@@ -97,6 +97,21 @@ public class StudyPruningTests
         Assert.Equal([0, 0, 0, 1, 1, 1, 0, 0, 0, 1, 1, 1], heard.Select(progress => progress.Deal));
         Assert.Equal([1, 2, 3, 1, 2, 3, 1, 2, 3, 1, 2, 3], heard.Select(progress => progress.SoFar.Count));
         Assert.Equal([0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1], heard.Select(progress => progress.Earlier.Count));
+        Assert.Equal([0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1], heard.Select(progress => progress.Trial));
+    }
+
+    [Fact]
+    public void ATrialTheMedianKeeps_SuccessiveHalvingPrunesAtItsFirstRung_ForOnlyTheBestThirdGoesOn()
+    {
+        // Trial 2 starts slower than trial 0 and ends better: the median waits an epoch and keeps it; halving cuts it on its first.
+        var median = Studied(pruner: new MedianPruner(startup: 1, warmUp: 1).Prunes).Run(deal => StudyTests.Passengers(deal), TestContext.Current.CancellationToken);
+        var halved = Studied(pruner: new SuccessiveHalvingPruner(minResource: 1, reduction: 3, rate: 0).Prunes)
+            .Run(deal => StudyTests.Passengers(deal), TestContext.Current.CancellationToken);
+
+        var kept = median.Trials.Where(trial => trial.Finished).Select(trial => trial.Number);
+        var cut = halved.Trials.Where(trial => trial.Pruned && trial.Heard.Single().Count == 1).Select(trial => trial.Number);
+
+        Assert.Equal([2], kept.Intersect(cut));
     }
 
     [Fact]

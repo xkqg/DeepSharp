@@ -555,7 +555,7 @@ internal sealed class StudyLoop<TTrained>(SearchSpace space, StudySettings setti
             {
                 _soFar.Add(loss);
 
-                if (pruner!(new Progress(deal, [.. _soFar], [.. trial.Before])))
+                if (pruner!(new Progress(deal, [.. _soFar], [.. trial.Before]) { Trial = trial.Declared.Number }))
                 {
                     Pruned = true;
                     stop.Cancel();

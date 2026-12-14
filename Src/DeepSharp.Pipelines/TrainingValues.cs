@@ -68,17 +68,23 @@ public readonly record struct TrainingValues
     /// <returns>The value.</returns>
     /// <exception cref="ArgumentOutOfRangeException">The share is not one.</exception>
     /// <exception cref="InvalidOperationException">There are no finite values.</exception>
-    public double Quantile(double at)
+    public double Quantile(double at) => Quantile(Measured(), at);
+
+    /// <summary>The value a share of some numbers lies below, read off between the two it falls between: the one reading of a quantile here.</summary>
+    /// <param name="sorted">The numbers, smallest first; one at least.</param>
+    /// <param name="at">The share, from nought to one.</param>
+    /// <returns>The value.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">The share is not one.</exception>
+    internal static double Quantile(IReadOnlyList<double> sorted, double at)
     {
         if (!(at >= 0 && at <= 1))
         {
             throw new ArgumentOutOfRangeException(nameof(at), at, "A quantile is a share, from nought to one.");
         }
 
-        var sorted = Measured();
-        var place = at * (sorted.Length - 1);
+        var place = at * (sorted.Count - 1);
         var below = (int)Math.Floor(place);
-        var above = Math.Min(below + 1, sorted.Length - 1);
+        var above = Math.Min(below + 1, sorted.Count - 1);
 
         return sorted[below] + ((sorted[above] - sorted[below]) * (place - below));
     }
