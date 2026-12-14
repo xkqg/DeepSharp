@@ -2,12 +2,13 @@
 // Licensed under the MIT License. See LICENSE file in the project root for full license information.
 
 using System.Globalization;
+using System.Text.Json;
 
 namespace DeepSharp.Pipelines;
 
 /// <summary>The one key a step that ranks rows takes to say it ranks by the declared id instead of the whole record.</summary>
 /// <remarks>
-/// Shared by every step <see cref="SplitPlacement.Ranked"/> serves, so a file says "by the declared id" once, the same
+/// Shared by every step <see cref="RowGroup.Of"/> serves, so a file says "by the declared id" once, the same
 /// way, wherever it is read. Left out, as every file before this key existed is, a step ranks by the whole record exactly
 /// as it always has — declaring an id changes nothing on its own, until a step is asked to rank by it.
 /// </remarks>
@@ -65,67 +66,176 @@ internal readonly record struct CompositeRank(RowKey Primary, RowKey Tie) : ICom
     }
 }
 
-/// <summary>What group a row belongs to when rows are dealt a group at a time, and the name its value is digested under.</summary>
-/// <param name="Name">The name the group's value is digested under: the id column's name, or what a block of time is called.</param>
-/// <param name="Of">The group's value for a row, as text.</param>
-internal readonly record struct RowGroup(string Name, Func<int, string> Of);
+/// <summary>
+/// What deals together, and so how rows rank by a seed: the rows that say the same thing, or the rows of one group — the
+/// declared id, a block of time.
+/// </summary>
+/// <remarks>
+/// SHA-256 rather than a generator of random numbers: a generator shuffles places, so the same rows in another order were dealt
+/// differently, while a digest of what a row says ranks it the same wherever it stands, on every machine. A group is ranked by
+/// the same digest over its value alone, so adding or dropping a feature column never moves a row to another part, and the
+/// whole record only breaks a tie between two groups.
+/// </remarks>
+internal sealed class RowGroup
+{
+    private readonly Table _table;
+    private readonly string _name;
+    private readonly Func<int, string>? _of;
+
+    private RowGroup(Table table, string name, Func<int, string>? of)
+    {
+        _table = table;
+        _name = name;
+        _of = of;
+    }
+
+    /// <summary>The group a step that ranks rows deals by: the declared id, a gap in it refused, when it ranks by it; the whole record otherwise.</summary>
+    /// <exception cref="InvalidOperationException">The step ranks by the declared id, and no id stands here.</exception>
+    internal static RowGroup Of(Table table, IRanksRows step) =>
+        !step.ById ? new(table, string.Empty, null)
+        : table.IdColumnInForce is { } column ? Named(table, column.Name, row => table.IdAt(column, row))
+        : throw new InvalidOperationException(
+            "This step ranks by the declared id, and no id stands here: a step above it took the id column away. "
+            + "Keep the id above this step, or do not ask to rank by it.");
+
+    /// <summary>The rows of one group dealt together: the rows <paramref name="of"/> gives the same value, digested under <paramref name="name"/>.</summary>
+    internal static RowGroup Named(Table table, string name, Func<int, string> of) => new(table, name, of);
+
+    /// <summary>The rows in the order of a digest of the seed and the group each belongs to, the whole record breaking a tie; one group's rows side by side.</summary>
+    internal int[] Ranked(IEnumerable<int> rows, int seed)
+    {
+        var ranked = rows.ToArray();
+        var ranks = ranked.Select(row => Rank(row, seed)).ToArray();
+
+        Array.Sort(ranks, ranked);
+
+        return ranked;
+    }
+
+    /// <summary>Whether two rows deal together: the same group, or the same record.</summary>
+    internal bool Together(int one, int other) =>
+        _of is null ? _table.Identities[one].Key == _table.Identities[other].Key : _of(one) == _of(other);
+
+    private CompositeRank Rank(int row, int seed)
+    {
+        var record = _table.Identities[row].Key.Ranked(seed);
+
+        return new CompositeRank(_of is null ? record : RowKey.Of([_name], [_of(row)]).Ranked(seed), record);
+    }
+}
 
 /// <summary>
-/// Dealing the rows into parts at random: each ranked by a seeded digest, the shares laid over that order, and a row that
-/// belongs with the one before it kept in its part — then, with a test seed, the rows that learn dealt again by the seed,
-/// and with a fold, cut into slices.
+/// A deal at random: the keys a split writes it under — the seed, the test seed where the split takes one, and the fold — and
+/// the one way the rows are dealt by it: each ranked by a seeded digest, the shares laid over that order, and a row that
+/// belongs with the one before it kept in its part — then, with a test seed, the rows that learn dealt again by the seed, and
+/// with a fold, cut into slices.
 /// </summary>
-/// <param name="ranked">How rows are ranked by a seed: by the whole record, by the declared id, or by a block of time.</param>
-/// <param name="together">Whether a row belongs with the one before it in that order, and so lands in its part.</param>
 /// <remarks>
-/// The one deal a split at random and a split in blocks of time both make, so the two differ only in what holds rows
-/// together; the order of every act is the order a split at random has always dealt in.
+/// The one deal every split at random makes, so the splits differ only in what holds rows together and in the words their keys
+/// are said in; the order of every act is the order a split at random has always dealt in.
 /// </remarks>
-internal sealed class RowDeal(Func<IEnumerable<int>, int, int[]> ranked, Func<int, int, bool> together)
+internal sealed class RowDeal
 {
-    /// <summary>Deals the rows into parts.</summary>
-    /// <param name="rows">How many rows there are.</param>
-    /// <param name="shares">How much goes to each part.</param>
-    /// <param name="seed">The number that deals the rows; the rows that learn, when a test seed is said.</param>
-    /// <param name="locked">The test seed and the fold, either of them nothing.</param>
-    /// <returns>One part per row, in row order.</returns>
-    internal Part[] Dealt(int rows, SplitShares shares, int seed, LockedDeal locked)
+    private static readonly WholeNumberParameter RowSeed = new(
+        "seed", "The number that makes the shuffle repeatable: the same seed deals the same rows the same way.", DeclaredSeeds.Deal);
+
+    private readonly WholeNumberParameter _seed;
+    private readonly WholeNumberParameter? _testSeed;
+
+    // A seed is a whole number, so what leaving the test seed out means is a number no seed can be: below nought.
+    private RowDeal(WholeNumberParameter seed, string? dealt)
     {
-        var all = Enumerable.Range(0, rows).ToArray();
-        var first = ranked(all, locked.TestSeed ?? seed);
-        var parts = shares.Over(rows).Placed(first);
-
-        parts.KeptTogether(first, together);
-
-        if (locked.TestSeed is not null)
+        _seed = seed;
+        _testSeed = dealt is null ? null : new(
+            "testSeed",
+            $"The number that deals the {dealt} to be measured on, none or more. Given, those {dealt} are the same whatever the seed is, and the seed deals the rest. Left out, the seed deals every part.",
+            99)
         {
-            var left = parts.LearningRows(all);
+            AtLeast = 0,
+            LeftOut = -1,
+        };
+    }
+
+    /// <summary>The deal of a split at random: rows, with a test seed.</summary>
+    internal static RowDeal AtRandom { get; } = new(RowSeed, "rows");
+
+    /// <summary>The deal of a split that keeps a mixture: rows, with no test seed.</summary>
+    internal static RowDeal Stratified { get; } = new(RowSeed, null);
+
+    /// <summary>The deal of a split in blocks of time: blocks, with a test seed.</summary>
+    internal static RowDeal Blocked { get; } = new(
+        new("seed", "The number that deals the blocks: the same seed deals the same blocks the same way.", DeclaredSeeds.Deal), "blocks");
+
+    /// <summary>A deal as declared, its shares, its seed and its test seed checked.</summary>
+    /// <exception cref="ArgumentException">The shares do not make a whole.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">A share is not a share, or the test seed is below nought.</exception>
+    internal LockedDeal Required(LockedDeal deal) => deal with
+    {
+        Shares = SplitShares.Key.Require(deal.Shares),
+        Seed = _seed.Require(deal.Seed),
+        TestSeed = deal.TestSeed is { } locked ? _testSeed!.Require(locked) : null,
+    };
+
+    /// <summary>The deal a step's file names beside its shares, not yet checked.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">The file names a fold it does not have.</exception>
+    /// <exception cref="FormatException">The file names one of a fold's two keys without the other.</exception>
+    internal LockedDeal Read(JsonElement step, SplitShares shares) =>
+        new(shares, _seed.Read(step), _testSeed is { } testSeed && step.TryGetProperty(testSeed.Key, out _) ? testSeed.Read(step) : null, Fold.ReadFrom(step));
+
+    /// <summary>The parameters of a step with the deal's keys added: the seed, the test seed where the step takes one, and the fold.</summary>
+    internal StepParameters<TStep> WrittenIn<TStep>(StepParameters<TStep> parameters, Func<TStep, LockedDeal> deal)
+        where TStep : IPipelineStep<TStep>
+    {
+        var seeded = parameters.With(_seed, step => deal(step).Seed);
+
+        return Fold.Cut.WrittenIn(
+            _testSeed is { } testSeed ? seeded.With(testSeed, step => deal(step).TestSeed ?? testSeed.LeftOut!.Value) : seeded,
+            step => deal(step).Fold?.AsWritten);
+    }
+
+    /// <summary>Deals the rows into parts: one part per row, in row order.</summary>
+    internal static Part[] Of(Table table, RowGroup group, LockedDeal deal) =>
+        Into(new Part[table.RowCount], [.. Enumerable.Range(0, table.RowCount)], group, deal);
+
+    /// <summary>Deals some of the rows into parts, apart from the others, writing their parts and handing them back.</summary>
+    internal static Part[] Into(Part[] parts, int[] rows, RowGroup group, LockedDeal deal)
+    {
+        var first = group.Ranked(rows, deal.TestSeed ?? deal.Seed);
+
+        deal.Shares.Over(rows.Length).Placed(first, parts);
+        parts.KeptTogether(first, group.Together);
+
+        if (deal.TestSeed is not null)
+        {
+            var left = parts.LearningRows(rows);
             var training = left.Count(parts.IsTraining);
-            var again = ranked(left, seed);
+            var again = group.Ranked(left, deal.Seed);
 
             for (var at = 0; at < again.Length; at++)
             {
                 parts[again[at]] = at < training ? Part.Train : Part.Validation;
             }
 
-            parts.KeptTogether(again, together);
+            parts.KeptTogether(again, group.Together);
         }
 
         // The rows that learn, dealt again in the order the seed ranks them into slices: the fold's slice is validation and the
         // others are training, and a row that belongs with the one before it stays in its slice.
-        if (locked.Fold is { } slice)
+        if (deal.Fold is { } slice)
         {
-            parts.Sliced(ranked(parts.LearningRows(all), seed), slice, together);
+            parts.Sliced(group.Ranked(parts.LearningRows(rows), deal.Seed), slice, group.Together);
         }
 
         return parts;
     }
 }
 
-/// <summary>What a deal at random keeps apart from its seed: the test seed, and the fold.</summary>
+/// <summary>What a deal at random is declared with: the shares, the seed, the test seed and the fold.</summary>
+/// <param name="Shares">How much goes to each part.</param>
+/// <param name="Seed">The number that deals the rows; the rows that learn, when a test seed is said.</param>
 /// <param name="TestSeed">The number that deals the rows to be measured on, or nothing for the seed to deal every part.</param>
 /// <param name="Fold">Which slice of the rows that learn is validation, or nothing for the rows cut once.</param>
-internal readonly record struct LockedDeal(int? TestSeed, Fold? Fold);
+internal readonly record struct LockedDeal(SplitShares Shares, int Seed, int? TestSeed, Fold? Fold);
 
 /// <summary>
 /// Putting a run of parts back onto the rows they belong to.
@@ -136,17 +246,6 @@ internal static class SplitPlacement
     {
         /// <summary>The column the schema says names each row, when it still stands; nothing when none does, or it was dropped.</summary>
         internal IColumn? IdColumnInForce => table.Id is { } id && table.Has(id) ? table[id] : null;
-
-        /// <summary>The id column, when a step asks to rank by it; nothing when it does not ask.</summary>
-        /// <param name="byId">Whether the step ranks by the declared id.</param>
-        /// <returns>The id column, when <paramref name="byId"/> asks for it; nothing otherwise.</returns>
-        /// <exception cref="InvalidOperationException"><paramref name="byId"/> asks for it, and no id stands here.</exception>
-        internal IColumn? IdColumnFor(bool byId) =>
-            !byId ? null
-            : table.IdColumnInForce is { } column ? column
-            : throw new InvalidOperationException(
-                "This step ranks by the declared id, and no id stands here: a step above it took the id column away. "
-                + "Keep the id above this step, or do not ask to rank by it.");
 
         /// <summary>The text a row holds in the id column, refusing a gap.</summary>
         /// <param name="column">The id column, as read off this table.</param>
@@ -159,59 +258,6 @@ internal static class SplitPlacement
                 string.Create(
                     CultureInfo.InvariantCulture,
                     $"Row {table.Identities[row].Number} has no '{column.Name}': the id names every row it is carried with, so a gap there is refused. Fill it in the rows, or drop the rows without one."));
-
-        /// <summary>Rows in the order of a digest of the seed and what each row says — or, when a step ranks by the declared id, of the seed and the id, with the whole record only to break a tie.</summary>
-        /// <param name="rows">The rows to rank.</param>
-        /// <param name="seed">The number that makes the ranking one of many possible ones, and the same one each time.</param>
-        /// <param name="byId">Whether to rank by the declared id rather than the whole record.</param>
-        /// <returns>The rows, ranked; rows that say the same thing, or share the id a step ranks by, stand side by side.</returns>
-        /// <remarks>
-        /// SHA-256 rather than a generator of random numbers: a generator shuffles places, so the same rows in
-        /// another order were dealt differently, while a digest of what a row says ranks it the same wherever it
-        /// stands, on every machine. Ranking by the id uses the same digest, over the id alone, so adding or
-        /// dropping a feature column never moves a row to another part.
-        /// </remarks>
-        internal int[] Ranked(IEnumerable<int> rows, int seed, bool byId = false)
-        {
-            if (table.IdColumnFor(byId) is { } column)
-            {
-                return table.RankedByGroup(rows, seed, new RowGroup(column.Name, row => table.IdAt(column, row)));
-            }
-
-            var ranked = rows.ToArray();
-            var ranks = ranked.Select(row => table.Identities[row].Key.Ranked(seed)).ToArray();
-
-            Array.Sort(ranks, ranked);
-
-            return ranked;
-        }
-
-        /// <summary>Rows in the order of a digest of the seed and the group each belongs to, with the whole record only to break a tie.</summary>
-        /// <param name="rows">The rows to rank.</param>
-        /// <param name="seed">The number that makes the ranking one of many possible ones, and the same one each time.</param>
-        /// <param name="group">What group a row belongs to, and the name its value is digested under.</param>
-        /// <returns>The rows, ranked; the rows of one group side by side.</returns>
-        /// <remarks>The declared id is one such group, and a block of time is another: both are dealt whole.</remarks>
-        internal int[] RankedByGroup(IEnumerable<int> rows, int seed, RowGroup group)
-        {
-            var ranked = rows.ToArray();
-            var ranks = ranked
-                .Select(row => new CompositeRank(RowKey.Of([group.Name], [group.Of(row)]).Ranked(seed), table.Identities[row].Key.Ranked(seed)))
-                .ToArray();
-
-            Array.Sort(ranks, ranked);
-
-            return ranked;
-        }
-
-        /// <summary>Whether two rows belong together: the same declared id, when a step ranks by it; the same record otherwise.</summary>
-        /// <param name="one">A row.</param>
-        /// <param name="other">Another row.</param>
-        /// <param name="byId">Whether the step ranks by the declared id.</param>
-        internal bool Together(int one, int other, bool byId = false) =>
-            table.IdColumnFor(byId) is { } column
-                ? table.IdAt(column, one) == table.IdAt(column, other)
-                : table.Identities[one].Key == table.Identities[other].Key;
     }
 
     extension(int[] ordered)
@@ -304,11 +350,10 @@ internal static class SplitPlacement
     {
         /// <summary>Lays a run of parts out over the rows in a given order.</summary>
         /// <param name="rows">The rows, in the order the parts should be handed out.</param>
-        /// <returns>One part per row, in row order.</returns>
-        internal Part[] Placed(int[] rows)
+        /// <param name="parts">The part of every row, written for the rows given.</param>
+        /// <returns>The parts.</returns>
+        internal Part[] Placed(int[] rows, Part[] parts)
         {
-            var parts = new Part[inOrder.Length];
-
             for (var at = 0; at < rows.Length; at++)
             {
                 parts[rows[at]] = inOrder[at];

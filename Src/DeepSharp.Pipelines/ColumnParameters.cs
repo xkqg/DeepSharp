@@ -48,6 +48,9 @@ public sealed class ColumnParameter : StringParameter
     /// <summary>The kinds of column the step can work on.</summary>
     public IReadOnlyList<ColumnKind> Accepts { get; }
 
+    /// <summary>The column, under 'column', that says when a row happened: what a split in time divides the rows by.</summary>
+    internal static ColumnParameter When(IReadOnlyList<ColumnKind> accepts) => new("column", "The column that says when a row happened.", "when", accepts);
+
     /// <inheritdoc />
     internal override bool IsLeftToThePerson => true;
 

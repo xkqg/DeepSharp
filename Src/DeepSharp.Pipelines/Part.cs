@@ -125,6 +125,9 @@ internal static class PartFacts
 /// </remarks>
 public readonly record struct SplitShares(double Train, double Validation, double Test, double Predict = 0, double Calibration = 0)
 {
+    /// <summary>The keys every split writes its shares under.</summary>
+    internal static SplitSharesParameter Key { get; } = new();
+
     /// <summary>Shares of four parts: training, validation, test and predict, none of them to calibrate an interval on.</summary>
     /// <param name="train">The share the model learns from.</param>
     /// <param name="validation">The share used while choosing between models.</param>

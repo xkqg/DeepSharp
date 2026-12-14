@@ -30,8 +30,9 @@ public sealed class OneOwnerForEachRuleTests
         ["A run's engines are made where the names are resolved, so a study hands one set of engines to every trial"] =
             new(root => Creations(root, "Engines"), ["Src/DeepSharp.Learners.Networks/DeclaredNetwork.cs"]),
         ["The seed a declaration takes when it names none is DeclaredSeeds.Run alone"] =
-            new(root => root.DescendantTokens().Where(token => token.IsKind(SyntaxKind.NumericLiteralToken) && token.ValueText == "20260929").Select(token => token.Parent!),
-                ["Src/DeepSharp.Pipelines/DeclaredSeeds.cs"]),
+            new(root => Literals(root, "20260929"), ["Src/DeepSharp.Pipelines/DeclaredSeeds.cs"]),
+        ["The seed a split deals by when it names none is DeclaredSeeds.Deal alone"] =
+            new(root => Literals(root, "20260923"), ["Src/DeepSharp.Pipelines/DeclaredSeeds.cs"]),
         ["Which rows a part holds is asked of RowsOf and CountOf alone, however the rows are labelled"] =
             new(HoldsRowsOfAPart, ["Src/DeepSharp.Pipelines/Part.cs"]),
         ["A cell holds a finite number by IsFiniteNumber alone"] =
@@ -44,6 +45,10 @@ public sealed class OneOwnerForEachRuleTests
     private static IEnumerable<SyntaxNode> Creations(SyntaxNode root, string type) =>
         root.DescendantNodes().OfType<ObjectCreationExpressionSyntax>()
             .Where(node => node.Type.ToString() == type && node.ArgumentList?.Arguments.Count == 0 && node.Initializer is null);
+
+    // The number written out, wherever it stands.
+    private static IEnumerable<SyntaxNode> Literals(SyntaxNode root, string number) =>
+        root.DescendantTokens().Where(token => token.IsKind(SyntaxKind.NumericLiteralToken) && token.ValueText == number).Select(token => token.Parent!);
 
     // parts[row] == part, or each == part inside a count of them.
     private static IEnumerable<SyntaxNode> HoldsRowsOfAPart(SyntaxNode root) =>

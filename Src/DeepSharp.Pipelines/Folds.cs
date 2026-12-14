@@ -38,7 +38,7 @@ public readonly record struct Fold
     public int Index { get; }
 
     /// <summary>The words and the keys of this cut: how many slices there are, and which of them is validation.</summary>
-    private static CountedCut Cut { get; } = new()
+    internal static CountedCut Cut { get; } = new()
     {
         Noun = "fold",
         Article = "A",
@@ -65,11 +65,8 @@ public readonly record struct Fold
         },
     };
 
-    /// <summary>The key a file names how many slices there are under.</summary>
-    internal static WholeNumberParameter FoldsKey => Cut.CountKey;
-
-    /// <summary>The key a file names which slice is validation under.</summary>
-    internal static WholeNumberParameter FoldKey => Cut.IndexKey;
+    /// <summary>What a file says of this fold.</summary>
+    internal CutAsWritten AsWritten => new(Folds, Index);
 
     /// <summary>How many slices the rows are dealt into.</summary>
     internal int Pieces => Folds;
@@ -115,7 +112,7 @@ public readonly record struct Origin
     public int Index { get; }
 
     /// <summary>The words and the keys of this cut: how many places there are, and which of them this is.</summary>
-    private static CountedCut Cut { get; } = new()
+    internal static CountedCut Cut { get; } = new()
     {
         Noun = "origin",
         Article = "An",
@@ -142,11 +139,8 @@ public readonly record struct Origin
         },
     };
 
-    /// <summary>The key a file names how many places there are under.</summary>
-    internal static WholeNumberParameter OriginsKey => Cut.CountKey;
-
-    /// <summary>The key a file names which place this is under.</summary>
-    internal static WholeNumberParameter OriginKey => Cut.IndexKey;
+    /// <summary>What a file says of this place.</summary>
+    internal CutAsWritten AsWritten => new(Origins, Index);
 
     /// <summary>How many blocks the rows are dealt into: one more than there are origins.</summary>
     internal int Pieces => Origins + 1;
@@ -205,6 +199,11 @@ internal sealed class CountedCut
             throw new ArgumentOutOfRangeException(nameof(index), index, $"The {Noun} is one of the {count} {Plural}, counted from nought, and {index} is none of them.");
         }
     }
+
+    /// <summary>The parameters of a step with this cut's two keys added, neither written when the step makes no such cut.</summary>
+    internal StepParameters<TStep> WrittenIn<TStep>(StepParameters<TStep> parameters, Func<TStep, CutAsWritten?> cut)
+        where TStep : IPipelineStep<TStep> =>
+        parameters.With(CountKey, step => cut(step)?.Count ?? CountKey.LeftOut!.Value).With(IndexKey, step => cut(step)?.Index ?? IndexKey.LeftOut!.Value);
 
     /// <summary>What a step's file names; nothing when it names neither key.</summary>
     /// <param name="step">The step as the file writes it.</param>

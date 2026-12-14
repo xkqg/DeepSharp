@@ -47,7 +47,7 @@ public sealed partial class PipelineBuilder
     /// The right split for rows that do not depend on one another. The share to be measured on is worked
     /// out rather than written, as it is everywhere here.
     /// </remarks>
-    public FittingBuilder SplitAtRandom(double train, double validation = 0, int seed = 20260923) =>
+    public FittingBuilder SplitAtRandom(double train, double validation = 0, int seed = DeclaredSeeds.Deal) =>
         Divided(new SplitAtRandomStep(_held.Of(train, validation), seed));
 
     /// <summary>Splits the rows at random with the rows to be measured on dealt by a number of their own.</summary>
@@ -72,7 +72,7 @@ public sealed partial class PipelineBuilder
     /// A small table is measured by the luck of one deal; folds measure it by every row being validation once. Every fold is a
     /// pipeline of its own: build one for each index, and the test rows are the same on all of them.
     /// </remarks>
-    public FittingBuilder SplitAtRandom(double train, Fold fold, int seed = 20260923) =>
+    public FittingBuilder SplitAtRandom(double train, Fold fold, int seed = DeclaredSeeds.Deal) =>
         Divided(new SplitAtRandomStep(_held.Of(train), seed, null, fold));
 
     /// <summary>Splits at random into folds, the rows to be measured on dealt by a number of their own.</summary>
@@ -90,7 +90,7 @@ public sealed partial class PipelineBuilder
     /// <param name="fold">Which slice of each group is validation, of how many.</param>
     /// <param name="seed">The number that makes the shuffle repeatable.</param>
     /// <returns>The builder that offers the steps which are fitted on the training rows.</returns>
-    public FittingBuilder SplitStratified(string column, double train, Fold fold, int seed = 20260923) =>
+    public FittingBuilder SplitStratified(string column, double train, Fold fold, int seed = DeclaredSeeds.Deal) =>
         Divided(new SplitStratifiedStep(column, _held.Of(train), seed, fold));
 
     /// <summary>Splits by time so that the cut between training and validation stands at one of several places.</summary>
@@ -114,7 +114,7 @@ public sealed partial class PipelineBuilder
     /// <returns>The builder that offers the steps which are fitted on the training rows.</returns>
     /// <remarks>The right split when an answer is rare enough that a plain shuffle could lose it.</remarks>
     public FittingBuilder SplitStratified(
-        string column, double train, double validation = 0, int seed = 20260923) =>
+        string column, double train, double validation = 0, int seed = DeclaredSeeds.Deal) =>
         Divided(new SplitStratifiedStep(column, _held.Of(train, validation), seed));
 
     /// <summary>Splits the rows in blocks of time dealt at random, leaving the training rows near a measured row out of the training.</summary>

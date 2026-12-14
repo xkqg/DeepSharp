@@ -2,7 +2,6 @@
 // Licensed under the MIT License. See LICENSE file in the project root for full license information.
 
 using System.Text.Json;
-using Slices = DeepSharp.Pipelines.Fold;
 
 namespace DeepSharp.Pipelines;
 
@@ -19,10 +18,7 @@ public sealed record SplitStratifiedStep : ISplitStep, IRanksRows, IPipelineStep
     private static readonly ColumnParameter ColumnKey = new(
         "column", "The column whose mixture of values is kept the same in every part.", "class", ColumnKinds.Any);
 
-    private static readonly SplitSharesParameter SharesKey = new();
-
-    private static readonly WholeNumberParameter SeedKey = new(
-        "seed", "The number that makes the shuffle repeatable: the same seed deals the same rows the same way.", 20260923);
+    private readonly LockedDeal _deal;
 
     /// <summary>Declares a split that keeps the mixture of a column.</summary>
     /// <param name="column">The column whose mixture is kept.</param>
@@ -30,10 +26,8 @@ public sealed record SplitStratifiedStep : ISplitStep, IRanksRows, IPipelineStep
     /// <param name="seed">The number that makes the shuffle repeatable.</param>
     /// <exception cref="ArgumentException">The column has no name.</exception>
     public SplitStratifiedStep(string column, SplitShares shares, int seed)
+        : this(column, new LockedDeal(shares, seed, null, null))
     {
-        Column = ColumnKey.Require(column);
-        Shares = SharesKey.Require(shares);
-        Seed = SeedKey.Require(seed);
     }
 
     /// <summary>Declares a split that keeps the mixture of a column in every part and cuts the learning rows into folds.</summary>
@@ -43,31 +37,32 @@ public sealed record SplitStratifiedStep : ISplitStep, IRanksRows, IPipelineStep
     /// <param name="fold">Which slice of each group is validation.</param>
     /// <exception cref="ArgumentException">The column has no name.</exception>
     public SplitStratifiedStep(string column, SplitShares shares, int seed, Fold fold)
-        : this(column, shares, seed)
+        : this(column, new LockedDeal(shares, seed, null, fold))
     {
-        Fold = fold;
+    }
+
+    private SplitStratifiedStep(string column, LockedDeal deal)
+    {
+        Column = ColumnKey.Require(column);
+        _deal = RowDeal.Stratified.Required(deal);
     }
 
     /// <inheritdoc />
-    public static StepParameters<SplitStratifiedStep> Parameters { get; } = new StepParameters<SplitStratifiedStep>()
-        .With(ColumnKey, step => step.Column)
-        .With(SharesKey, step => step.Shares)
-        .With(SeedKey, step => step.Seed)
-        .With(Slices.FoldsKey, step => step.Fold?.Folds ?? 0)
-        .With(Slices.FoldKey, step => step.Fold?.Index ?? -1)
-        .With(Ranking.ByIdKey, step => step.ById);
+    public static StepParameters<SplitStratifiedStep> Parameters { get; } =
+        RowDeal.Stratified.WrittenIn(new StepParameters<SplitStratifiedStep>().With(ColumnKey, step => step.Column).With(SplitShares.Key, step => step.Shares), step => step._deal)
+            .With(Ranking.ByIdKey, step => step.ById);
 
     /// <summary>The column whose mixture is kept the same in every part.</summary>
     public string Column { get; }
 
     /// <summary>Which slice of each group of the rows that are neither test nor predict is validation; nothing when the rows are cut once.</summary>
-    public Fold? Fold { get; }
+    public Fold? Fold => _deal.Fold;
 
     /// <summary>How much goes to training, validation and test.</summary>
-    public SplitShares Shares { get; }
+    public SplitShares Shares => _deal.Shares;
 
     /// <summary>The number that makes the shuffle repeatable.</summary>
-    public int Seed { get; }
+    public int Seed => _deal.Seed;
 
     /// <summary>Whether this step ranks by the declared id rather than the whole record; set by the builder when the schema names one.</summary>
     public bool ById { get; init; }
@@ -103,27 +98,13 @@ public sealed record SplitStratifiedStep : ISplitStep, IRanksRows, IPipelineStep
         ArgumentNullException.ThrowIfNull(table);
 
         var column = table[Column];
+        var group = RowGroup.Of(table, this);
         var parts = new Part[table.RowCount];
 
-        var groups = Enumerable.Range(0, table.RowCount)
-            .GroupBy(row => column.TextAt(row) ?? "\u0000missing")
-            .OrderBy(group => group.Key, StringComparer.Ordinal);
-
-        foreach (var ranked in groups.Select(group => table.Ranked(group, Seed, ById)))
+        // A gap in the column is a value of its own, its rows dealt apart as every other value's are.
+        foreach (var stratum in Enumerable.Range(0, table.RowCount).GroupBy(row => column.TextAt(row) ?? "\u0000missing").OrderBy(stratum => stratum.Key, StringComparer.Ordinal))
         {
-            var share = Shares.Over(ranked.Length);
-
-            for (var at = 0; at < ranked.Length; at++)
-            {
-                parts[ranked[at]] = share[at];
-            }
-
-            parts.KeptTogether(ranked, (one, other) => table.Together(one, other, ById));
-
-            if (Fold is { } slice)
-            {
-                parts.Sliced(parts.LearningRows(ranked), slice, (one, other) => table.Together(one, other, ById));
-            }
+            RowDeal.Into(parts, [.. stratum], group, _deal);
         }
 
         return parts;
@@ -132,12 +113,6 @@ public sealed record SplitStratifiedStep : ISplitStep, IRanksRows, IPipelineStep
     /// <summary>Reads this step back out of a file.</summary>
     /// <param name="element">The JSON object the step was written as.</param>
     /// <returns>The step the file describes.</returns>
-    public static SplitStratifiedStep ReadFrom(JsonElement element)
-    {
-        var step = Slices.ReadFrom(element) is { } folded
-            ? new SplitStratifiedStep(ColumnKey.Read(element), SharesKey.Read(element), SeedKey.Read(element), folded)
-            : new SplitStratifiedStep(ColumnKey.Read(element), SharesKey.Read(element), SeedKey.Read(element));
-
-        return step with { ById = Ranking.ByIdKey.Read(element) };
-    }
+    public static SplitStratifiedStep ReadFrom(JsonElement element) =>
+        new SplitStratifiedStep(ColumnKey.Read(element), RowDeal.Stratified.Read(element, SplitShares.Key.Read(element))) with { ById = Ranking.ByIdKey.Read(element) };
 }

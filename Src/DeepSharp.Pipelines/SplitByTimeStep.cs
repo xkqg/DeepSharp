@@ -26,10 +26,7 @@ namespace DeepSharp.Pipelines;
 /// </remarks>
 public sealed record SplitByTimeStep : ISplitStep, IDividesInTime, IPipelineStep<SplitByTimeStep>, IDescribesColumns
 {
-    private static readonly ColumnParameter ColumnKey = new(
-        "column", "The column that says when a row happened.", "when", ColumnKinds.Ordered);
-
-    private static readonly SplitSharesParameter SharesKey = new();
+    private static readonly ColumnParameter ColumnKey = ColumnParameter.When(ColumnKinds.Ordered);
 
     private static readonly WholeNumberParameter GapKey = new(
         "gap", "How many of the last moments of every part are kept apart, fitted on by nothing and handed to nothing: at least as many as the rows an answer reads ahead. Left out, none.",
@@ -58,7 +55,7 @@ public sealed record SplitByTimeStep : ISplitStep, IDividesInTime, IPipelineStep
     public SplitByTimeStep(string column, SplitShares shares, int gap)
     {
         Column = ColumnKey.Require(column);
-        Shares = SharesKey.Require(shares);
+        Shares = SplitShares.Key.Require(shares);
         Gap = GapKey.Require(gap);
     }
 
@@ -76,12 +73,9 @@ public sealed record SplitByTimeStep : ISplitStep, IDividesInTime, IPipelineStep
     }
 
     /// <inheritdoc />
-    public static StepParameters<SplitByTimeStep> Parameters { get; } = new StepParameters<SplitByTimeStep>()
-        .With(ColumnKey, step => step.Column)
-        .With(SharesKey, step => step.Shares)
-        .With(GapKey, step => step.Gap)
-        .With(Places.OriginsKey, step => step.Origin?.Origins ?? 0)
-        .With(Places.OriginKey, step => step.Origin?.Index ?? -1);
+    public static StepParameters<SplitByTimeStep> Parameters { get; } = Places.Cut.WrittenIn(
+        new StepParameters<SplitByTimeStep>().With(ColumnKey, step => step.Column).With(SplitShares.Key, step => step.Shares).With(GapKey, step => step.Gap),
+        step => step.Origin?.AsWritten);
 
     /// <summary>The column that says when a row happened.</summary>
     public string Column { get; }
@@ -113,7 +107,7 @@ public sealed record SplitByTimeStep : ISplitStep, IDividesInTime, IPipelineStep
             return compared != 0 ? compared : table.Identities[one].Key.CompareTo(table.Identities[other].Key);
         });
 
-        var parts = Shares.Over(table.RowCount).Placed(order);
+        var parts = Shares.Over(table.RowCount).Placed(order, new Part[table.RowCount]);
 
         bool SameMoment(int one, int other) => when(one, other) == 0;
 
@@ -205,6 +199,6 @@ public sealed record SplitByTimeStep : ISplitStep, IDividesInTime, IPipelineStep
     /// <exception cref="FormatException">A parameter is missing or is of the wrong kind.</exception>
     public static SplitByTimeStep ReadFrom(JsonElement element) =>
         Places.ReadFrom(element) is { } placed
-            ? new(ColumnKey.Read(element), SharesKey.Read(element), GapKey.Read(element), placed)
-            : new(ColumnKey.Read(element), SharesKey.Read(element), GapKey.Read(element));
+            ? new(ColumnKey.Read(element), SplitShares.Key.Read(element), GapKey.Read(element), placed)
+            : new(ColumnKey.Read(element), SplitShares.Key.Read(element), GapKey.Read(element));
 }

@@ -146,4 +146,25 @@ public class SplitKeyTests
         Assert.NotEqual(Split(1).Parts, Split(2).Parts);
         Assert.Equal(Split(1).Parts, Split(1).Parts);
     }
+
+    [Theory]
+    [InlineData("atRandom")]
+    [InlineData("atRandom.fold")]
+    [InlineData("stratified")]
+    [InlineData("stratified.fold")]
+    [InlineData("blocked")]
+    public void ASplitThatNamesNoSeed_DealsByTheSameSeedEveryTime(string split)
+    {
+        var declared = Pdd.Create().ReadCsv(Repository.Data("titanic.csv")).Declare(schema => schema.Timestamp("when").Integer("survived"));
+        var divided = split switch
+        {
+            "atRandom" => declared.SplitAtRandom(0.70, 0.15),
+            "atRandom.fold" => declared.SplitAtRandom(0.80, new Fold(3, 1)),
+            "stratified" => declared.SplitStratified("survived", 0.70, 0.15),
+            "stratified.fold" => declared.SplitStratified("survived", 0.80, new Fold(3, 1)),
+            _ => declared.SplitBlocked("when", 0.70, 0.15, new BlockedDeal(7, 0)),
+        };
+
+        Assert.Contains("20260923", divided.Build().Declaration.ToJson(), StringComparison.Ordinal);
+    }
 }
