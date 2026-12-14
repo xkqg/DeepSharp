@@ -19,6 +19,19 @@ its newest release. The flock team's eighth letter is answered in the same relea
   the newest .NET installed, can, and so can `deepsharp-serve`, DeepSharp's own server on Verso's engine. The browser
   editor loads it once Verso ships a host for .NET 10.
 - **`dotnet run` on a suite no longer needs `-f`**, there being one framework; `-f net10.0` is still accepted.
+- **An engine of your own may be handed to several runs at once.** `ITensorBackend` now says so: an operation changes
+  nothing but the tensor it makes, so each run on a shared engine comes to the very bits it comes to alone. An engine that
+  keeps a buffer of its own between operations needs one per thread. Both engines DeepSharp ships are held to it by a test.
+
+### Fixed
+
+- **The libtorch engine no longer hands libtorch a number it does not hold**, the cause of a `toFloat` error when several
+  networks train at once, as in TorchSharp issue #1583. TorchSharp passes a number (the one an addition scales by, the
+  nought a comparison reads, the value a fill writes) as an object the collector may finalize on any thread while libtorch
+  still reads it. The engine now makes each such number once and keeps it, or holds it until the call is done, and a test
+  reads the engine's compiled code to hold it so. Whether this was the error the flock team saw is not shown: no soak has
+  made that error here, before the change or after. The softplus on libtorch is now worked out as on the light engine; about
+  one value in eighteen comes out a little otherwise, within the float tolerance every engine is held to.
 
 ### Changed
 

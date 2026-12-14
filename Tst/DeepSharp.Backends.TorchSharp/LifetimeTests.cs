@@ -1,6 +1,7 @@
 // Copyright (c) 2026 H.P. Gansevoort. All rights reserved.
 // Licensed under the MIT License. See LICENSE file in the project root for full license information.
 
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using DeepSharp.Backends.TorchSharp;
 using DeepSharp.Learners.Networks;
@@ -132,6 +133,30 @@ public class LifetimeTests
             straight.Slots().Select(named => named.Slot.Value.Values.ToArray()),
             resumed.Slots().Select(named => named.Slot.Value.Values.ToArray()));
     }
+
+    [Fact]
+    public void TheEngine_HandsLibtorchNoNumberItDoesNotHold()
+    {
+        // A number libtorch reads is a Scalar of TorchSharp's, which the collector may finalize, on any thread, the moment nothing
+        // holds it, while libtorch is still reading it. One the engine makes is held for the process's life or by a using around
+        // the call; one an implicit conversion makes, or a TorchSharp method makes for the engine (add's alpha of one), by nobody.
+        var unheld = typeof(TorchBackend).Assembly.GetTypes()
+            .Where(type => !type.IsNested)
+            .SelectMany(CallSites.Within)
+            .SelectMany(site => site.Calls()
+                .Where(call => MakesANumber(call) ? !Holds(site) : call.DeclaringType?.Assembly == typeof(Scalar).Assembly && new CallSites(call) is var inner && inner.Calls().Any(MakesANumber) && !Holds(inner))
+                .Select(call => $"{site} calls {call.DeclaringType?.Name}.{call.Name}({string.Join(", ", call.GetParameters().Select(parameter => parameter.ParameterType.Name))})"))
+            .Distinct()
+            .ToArray();
+
+        Assert.True(unheld.Length == 0, $"{unheld.Length} calls hand libtorch a number nothing holds:{Environment.NewLine}{string.Join(Environment.NewLine, unheld)}");
+    }
+
+    // A call that makes one of TorchSharp's Scalars: a conversion of a number, or its constructor.
+    private static bool MakesANumber(MethodBase call) => call is MethodInfo made ? made.ReturnType == typeof(Scalar) : call.DeclaringType == typeof(Scalar);
+
+    // A method that holds what it makes: a static constructor keeps it for the process's life, a using until the call is done.
+    private static bool Holds(CallSites site) => site.Method is ConstructorInfo { IsStatic: true } || site.Calls().Any(call => call.Name == nameof(IDisposable.Dispose) && (call.DeclaringType == typeof(Scalar) || call.DeclaringType == typeof(IDisposable)));
 
     // Three epochs of the run, in a frame of their own, so nothing but the checkpoints it handed out outlives it.
     [MethodImpl(MethodImplOptions.NoInlining)]
