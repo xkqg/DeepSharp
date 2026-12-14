@@ -82,13 +82,13 @@ internal sealed class FormEdit(string field, FieldValue value, FormScope scope, 
         return Written(parameter.Key, parameter.Optional, names);
     }
 
-    // A number a file may leave out is left out when its field is emptied.
-    public bool Visit(NumberParameter parameter) =>
-        Set(parameter.Key, () => parameter.LeftOut is not null && string.IsNullOrWhiteSpace(value.Text) ? null : Number());
+    public bool Visit(NumberParameter parameter) => Emptied(parameter.Key, parameter.LeftOut);
 
-    // A whole number a file may leave out is left out when its field is emptied.
-    public bool Visit(WholeNumberParameter parameter) =>
-        Set(parameter.Key, () => parameter.LeftOut is not null && string.IsNullOrWhiteSpace(value.Text) ? null : Number());
+    public bool Visit(WholeNumberParameter parameter) => Emptied(parameter.Key, parameter.LeftOut);
+
+    // A number a file may leave out is left out when its field is emptied.
+    private bool Emptied<T>(string key, T? leftOut)
+        where T : struct => Set(key, () => leftOut is not null && string.IsNullOrWhiteSpace(value.Text) ? null : Number());
 
     public bool Visit(TrueOrFalseParameter parameter) => Set(parameter.Key, () => Switch());
 

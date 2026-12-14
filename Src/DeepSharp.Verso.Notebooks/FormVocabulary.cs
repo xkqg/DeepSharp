@@ -63,7 +63,7 @@ internal static class FormVocabulary
             place = -1;
 
             return After(field, $"{parameter.Key}/", out var rest)
-                && int.TryParse(rest, NumberStyles.None, CultureInfo.InvariantCulture, out place);
+                && rest.TryWholeNumber(out place);
         }
 
         /// <summary>One setting of the thing at one place of a list.</summary>
@@ -90,7 +90,7 @@ internal static class FormVocabulary
 
             setting = rest[(at + 1)..];
 
-            return setting.Length > 0 && int.TryParse(rest[..at], NumberStyles.None, CultureInfo.InvariantCulture, out place);
+            return setting.Length > 0 && rest[..at].TryWholeNumber(out place);
         }
 
         /// <summary>The kind a schema gives one column.</summary>

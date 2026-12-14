@@ -24,6 +24,16 @@ public sealed class StepCellType : NotebookExtension, ICellType
     /// <summary>The type a block's cell is saved under.</summary>
     public const string StepType = "deepsharp.step";
 
+    /// <summary>Whether a cell is a block: one step.</summary>
+    /// <param name="cell">The cell, or nothing.</param>
+    /// <returns><see langword="true"/> when it is a block.</returns>
+    public static bool Holds(CellModel? cell) => cell is { Type: StepType };
+
+    /// <summary>A new cell of a block.</summary>
+    /// <param name="source">The step's text.</param>
+    /// <returns>The cell.</returns>
+    public static CellModel NewBlock(string source) => new() { Type = StepType, Language = StepKernel.Language, Source = source };
+
     /// <inheritdoc />
     public override string ExtensionId => Id;
 

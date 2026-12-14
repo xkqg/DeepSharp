@@ -50,7 +50,7 @@ public sealed class FormatGuard : NotebookExtension, INotebookPostProcessor
     {
         ArgumentNullException.ThrowIfNull(notebook);
 
-        return notebook.Cells.Any(cell => cell.Type == StepCellType.StepType)
+        return notebook.Cells.Any(StepCellType.Holds)
             ? throw new InvalidOperationException(
                 "A notebook of pipeline steps is saved as .verso: any other format keeps a cell's text and may lose what kind "
                 + "of cell it is — Jupyter keeps it only for Verso, and every other program shows each block as a raw cell. Save it as .verso, or export the pipeline from the export menu.")

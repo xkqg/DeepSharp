@@ -179,25 +179,9 @@ internal sealed class NotebookSocket(WebSocket socket, NotebookHost host, OpenNo
         {
             told = new Answer("answer", id, await doing);
         }
-        catch (CellGoneException gone)
-        {
-            told = new Refusal("refused", id, StatusCodes.Status409Conflict, GoneSays, gone.Cell, gone.Version);
-        }
-        catch (ArgumentException wrong)
-        {
-            told = new Refusal("refused", id, StatusCodes.Status400BadRequest, wrong.Message, null, null);
-        }
-        catch (ObjectDisposedException)
-        {
-            told = new Refusal("refused", id, StatusCodes.Status422UnprocessableEntity, "The notebook was closed.", null, null);
-        }
-        catch (InvalidOperationException refused)
-        {
-            told = new Refusal("refused", id, StatusCodes.Status422UnprocessableEntity, refused.Message, null, null);
-        }
         catch (Exception failed)
         {
-            told = new Refusal("refused", id, StatusCodes.Status500InternalServerError, failed.Message, null, null);
+            told = Refusal.Of(failed, id);
         }
 
         _answers.Writer.TryWrite(told);
@@ -314,7 +298,19 @@ internal sealed class NotebookSocket(WebSocket socket, NotebookHost host, OpenNo
     private readonly record struct Answer(string Type, long Id, object? Result);
 
     // Why an ask was refused, and the status HTTP names the same refusal with; a cell that went names the version it went at.
-    private readonly record struct Refusal(string Type, long Id, int Status, string Message, Guid? Cell, long? Version);
+    internal readonly record struct Refusal(string Type, long Id, int Status, string Message, Guid? Cell, long? Version)
+    {
+        // The one refusal a kind of failure is: a cell that went 409, an ask that is wrong 400, a notebook that is closed or
+        // a request it cannot do 422, anything else 500.
+        internal static Refusal Of(Exception why, long id = 0) => why switch
+        {
+            CellGoneException gone => new("refused", id, StatusCodes.Status409Conflict, GoneSays, gone.Cell, gone.Version),
+            ArgumentException => new("refused", id, StatusCodes.Status400BadRequest, why.Message, null, null),
+            ObjectDisposedException => new("refused", id, StatusCodes.Status422UnprocessableEntity, "The notebook was closed.", null, null),
+            InvalidOperationException => new("refused", id, StatusCodes.Status422UnprocessableEntity, why.Message, null, null),
+            _ => new("refused", id, StatusCodes.Status500InternalServerError, why.Message, null, null),
+        };
+    }
 
     // A stop's answer: whether it stopped the run it named.
     private readonly record struct StopAnswer(bool Stopped);

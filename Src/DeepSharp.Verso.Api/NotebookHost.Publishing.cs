@@ -68,6 +68,9 @@ public sealed partial class NotebookHost
         }
     }
 
+    // The cell as the notebook publishes it now.
+    private async Task<HostedCell> PublishedCellAsync(Guid cell) => (await PublishedAsync()).Cells.First(each => each.Id == cell);
+
     // Asks the turn under way to publish the notebook at once — a run that waits or starts, a change done — and waits for
     // that version, so what comes next is told after it. Only a turn's own work asks, so a turn is there to answer; two
     // that ask at once are told the same version.

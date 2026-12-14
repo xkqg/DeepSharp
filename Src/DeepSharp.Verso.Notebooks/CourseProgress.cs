@@ -67,7 +67,7 @@ internal sealed class CourseProgress
 
         for (var at = 0; at < cells.Count; at++)
         {
-            if (cells[at].Type != StepCellType.StepType)
+            if (!StepCellType.Holds(cells[at]))
             {
                 continue;
             }
@@ -185,7 +185,7 @@ internal sealed class CourseProgress
     {
         var kinds = new Kinds(catalog);
 
-        foreach (var verb in cells.Where(cell => cell.Type == StepCellType.StepType).Select(cell => StepText.Of(cell.Source).Verb))
+        foreach (var verb in cells.Where(StepCellType.Holds).Select(cell => StepText.Of(cell.Source).Verb))
         {
             var row = verb is not null && catalog.Knows(verb) ? RowOf(course, verb, kinds) : -1;
 

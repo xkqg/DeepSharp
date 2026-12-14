@@ -4,6 +4,7 @@
 using System.Net;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using DeepSharp.Verso.Notebooks;
 using Verso.Abstractions;
 
 namespace DeepSharp.Tests.Notebooks;
@@ -111,6 +112,8 @@ internal static partial class ListHtmlExtensions
     private static DrawnSelect Select(string row)
     {
         var select = SelectTag().Match(row);
+
+        Assert.Contains($"data-extension-id=\"{StepRenderer.Id}\"", select.Groups[1].Value, StringComparison.Ordinal);
         var options = Option().Matches(select.Groups[2].Value).ToArray();
         var selected = options.FirstOrDefault(option => option.Groups[2].Success) ?? options.First();
 

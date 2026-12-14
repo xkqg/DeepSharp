@@ -30,7 +30,7 @@ public sealed partial class NotebookHost
         // The engine is handed the run's token, as Verso's browser editor hands it its own.
         await RunUntilStoppedAsync(run, () => Scaffold.ExecuteCellAsync(running.Id, run.Token));
 
-        return (await PublishedAsync()).Cells.First(each => each.Id == cell);
+        return await PublishedCellAsync(cell);
     });
 
     /// <summary>
@@ -106,7 +106,7 @@ public sealed partial class NotebookHost
         // The engine found the cell a moment ago, and nothing else changes the notebook while a run holds its turn.
         if (_raising.Value is { } run)
         {
-            run.Began(cell, Scaffold.Cells.First(each => each.Id == cell).KernelIn(Scaffold, Extensions));
+            run.Began(cell, Standing(cell).KernelIn(Scaffold, Extensions));
         }
         else
         {

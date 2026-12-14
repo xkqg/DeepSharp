@@ -1,7 +1,6 @@
 // Copyright (c) 2026 H.P. Gansevoort. All rights reserved.
 // Licensed under the MIT License. See LICENSE file in the project root for full license information.
 
-using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
 using DeepSharp.Pipelines;
@@ -67,8 +66,8 @@ internal static class TakeOverCard
 
         foreach (var change in takenOver.Changes)
         {
-            html.Append("<li><code>").Append(Encoded(change.Column)).Append("</code>: ")
-                .Append(Encoded(Stands(change.Before, blocks))).Append(" → ").Append(Encoded(Stands(change.After, after)))
+            html.Append("<li><code>").Append(change.Column.Encoded()).Append("</code>: ")
+                .Append(Stands(change.Before, blocks).Encoded()).Append(" → ").Append(Stands(change.After, after).Encoded())
                 .Append(change.InSource == false ? " — not in the source" : string.Empty).Append("</li>");
         }
 
@@ -79,8 +78,8 @@ internal static class TakeOverCard
 
         if (takenOver.DeclareOrder is { } order)
         {
-            html.Append("<li>the schema's order: ").Append(Encoded(string.Join(", ", order.Before))).Append(" → ")
-                .Append(Encoded(string.Join(", ", order.After))).Append("</li>");
+            html.Append("<li>the schema's order: ").Append(string.Join(", ", order.Before).Encoded()).Append(" → ")
+                .Append(string.Join(", ", order.After).Encoded()).Append("</li>");
         }
 
         if (takenOver.DeclareRemainder is { } rest)
@@ -99,8 +98,7 @@ internal static class TakeOverCard
             [StepRenderer.DrawnKey] = NotebookSession.KeyOf(blocks),
         });
 
-        html.Append("<div class=\"deepsharp-actions\"><label><input type=\"checkbox\" data-action=\"").Append(Encoded(apply))
-            .Append("\" data-extension-id=\"").Append(StepRenderer.Id).Append("\"> Apply</label></div>");
+        html.Append("<div class=\"deepsharp-actions\"><label>").Checkbox(apply).Append(" Apply</label></div>");
 
         return CellOutput.Html(html.Append("</div>").ToString());
     }
@@ -153,25 +151,24 @@ internal static class TakeOverCard
             return;
         }
 
-        html.Append("<div class=\"deepsharp-head\">").Append(Encoded(head)).Append("</div><ul class=\"deepsharp-changes\">");
+        html.Append("<div class=\"deepsharp-head\">").Append(head.Encoded()).Append("</div><ul class=\"deepsharp-changes\">");
 
         foreach (var drop in drops)
         {
-            html.Append("<li><code>").Append(Encoded(drop.Column)).Append("</code>: ").Append(Encoded(WhyNotMade(drop))).Append("</li>");
+            html.Append("<li><code>").Append(drop.Column.Encoded()).Append("</code>: ").Append(WhyNotMade(drop).Encoded()).Append("</li>");
         }
 
         html.Append("</ul>");
     }
 
-    private static string Quoted(INamesTheAnswer? output) => output is null ? "none" : $"<code>{Encoded(output.AsLine())}</code>";
+    private static string Quoted(INamesTheAnswer? output) => output is null ? "none" : $"<code>{output.AsLine().Encoded()}</code>";
 
     private static void NewColumns(StringBuilder html, IReadOnlyList<string>? columns)
     {
         if (columns is { Count: > 0 })
         {
-            html.Append("<div class=\"deepsharp-new\">New in the source: ").Append(Encoded(string.Join(", ", columns))).Append("</div>");
+            html.Append("<div class=\"deepsharp-new\">New in the source: ").Append(string.Join(", ", columns).Encoded()).Append("</div>");
         }
     }
 
-    private static string Encoded(string text) => WebUtility.HtmlEncode(text);
 }

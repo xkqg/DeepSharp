@@ -2,7 +2,6 @@
 // Licensed under the MIT License. See LICENSE file in the project root for full license information.
 
 using System.Globalization;
-using System.Net;
 using System.Text;
 using DeepSharp.Pipelines;
 using Verso.Abstractions;
@@ -36,9 +35,9 @@ internal static class StepCard
         var html = new StringBuilder(Style);
 
         html.Append("<div class=\"deepsharp-block\">")
-            .Append("<div class=\"deepsharp-head\"><span class=\"deepsharp-stage\">").Append(Encoded(step.Stage())).Append("</span>")
-            .Append("<code class=\"deepsharp-verb\">").Append(Encoded(step.Verb)).Append("</code></div>")
-            .Append("<div class=\"deepsharp-purpose\">").Append(Encoded(purpose)).Append("</div>")
+            .Append("<div class=\"deepsharp-head\"><span class=\"deepsharp-stage\">").Append(step.Stage().Encoded()).Append("</span>")
+            .Append("<code class=\"deepsharp-verb\">").Append(step.Verb.Encoded()).Append("</code></div>")
+            .Append("<div class=\"deepsharp-purpose\">").Append(purpose.Encoded()).Append("</div>")
             .Append("<div class=\"deepsharp-actions\">");
 
         Button(html, StepRenderer.Show, "Show the data here");
@@ -68,8 +67,8 @@ internal static class StepCard
 
         foreach (var fault in faults)
         {
-            html.Append("<li><code>").Append(Encoded(string.Create(CultureInfo.InvariantCulture, $"({fault.Line},{fault.Column})"))).Append("</code> ")
-                .Append(Encoded(fault.Message)).Append("</li>");
+            html.Append("<li><code>").Append(string.Create(CultureInfo.InvariantCulture, $"({fault.Line},{fault.Column})").Encoded()).Append("</code> ")
+                .Append(fault.Message.Encoded()).Append("</li>");
         }
 
         html.Append("</ul></div>");
@@ -105,14 +104,14 @@ internal static class StepCard
         var html = new StringBuilder(Style);
 
         html.Append("<div class=\"deepsharp-block deepsharp-report\"><div class=\"deepsharp-head\">This report measures ")
-            .Append(Encoded(Phrase(report.Metrics.Select(metric => metric.Word())))).Append(" on ")
-            .Append(Encoded(Phrase(report.Parts.Select(part => part.Word())))).Append(", shown as ")
-            .Append(Encoded(Phrase(report.Shown.Select(shown => shown.Word())))).Append(".</div>")
+            .Append(Phrase(report.Metrics.Select(metric => metric.Word())).Encoded()).Append(" on ")
+            .Append(Phrase(report.Parts.Select(part => part.Word())).Encoded()).Append(", shown as ")
+            .Append(Phrase(report.Shown.Select(shown => shown.Word())).Encoded()).Append(".</div>")
             .Append("<div class=\"deepsharp-purpose\">It measures a trained model, and the notebook trains none. A C# cell that trains one ")
             .Append("hands its predictions back with <code>")
-            .Append(Encoded($"Variables.Set(\"{StepKernel.HandedBack}\", trained.Measures!.PredictionsToJson())"))
+            .Append($"Variables.Set(\"{StepKernel.HandedBack}\", trained.Measures!.PredictionsToJson())".Encoded())
             .Append("</code>; showing the data here then measures them on this notebook's own rows and draws them below. A cell that ")
-            .Append("ends with <code>").Append(Encoded("trained.Measures!.Report()")).Append("</code> shows the same report where it stands.</div></div>");
+            .Append("ends with <code>").Append("trained.Measures!.Report()".Encoded()).Append("</code> shows the same report where it stands.</div></div>");
 
         return CellOutput.Html(html.ToString());
     }
@@ -146,12 +145,12 @@ internal static class StepCard
         var html = new StringBuilder(Style);
 
         html.Append("<div class=\"deepsharp-block deepsharp-refused\">")
-            .Append("<div class=\"deepsharp-head\">").Append(Encoded(head)).Append("</div>")
+            .Append("<div class=\"deepsharp-head\">").Append(head.Encoded()).Append("</div>")
             .Append("<ul class=\"deepsharp-faults\">");
 
         foreach (var item in items)
         {
-            html.Append("<li>").Append(Encoded(item)).Append("</li>");
+            html.Append("<li>").Append(item.Encoded()).Append("</li>");
         }
 
         html.Append("</ul></div>");
@@ -161,10 +160,8 @@ internal static class StepCard
 
     // A button carries its gesture and nothing else: the block it stands on is what it concerns.
     private static void Button(StringBuilder html, string gesture, string label) =>
-        html.Append("<button type=\"button\" data-action=\"").Append(gesture)
-            .Append("\" data-extension-id=\"").Append(StepRenderer.Id).Append("\">").Append(label).Append("</button>");
+        html.Button(gesture).Append(label).Append("</button>");
 
-    private static string Encoded(string text) => WebUtility.HtmlEncode(text);
 
     // Words as a sentence lists them: "rmse", "rmse and mae", "rmse, mae and r2".
     private static string Phrase(IEnumerable<string> words)

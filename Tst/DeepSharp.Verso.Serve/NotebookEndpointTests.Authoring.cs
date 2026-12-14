@@ -182,6 +182,20 @@ public sealed partial class NotebookEndpointTests
     }
 
     [Fact]
+    public async Task ANewNotebookNamedAfterOneThatIsOpen_IsRefusedAsTheSocketRefusesTheSameKind_NotAsAConflict()
+    {
+        // The save-as ask over the socket, named after another open notebook, is refused 422 for this same reason.
+        await using var served = await StartAsync();
+        await using var socket = await SocketAsync(served);
+
+        await socket.SnapshotAsync();
+
+        var refused = await served.Client.PostAsJsonAsync("/api/notebooks", new { name = "titanic.verso" }, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, refused.StatusCode);
+    }
+
+    [Fact]
     public async Task ThePage_IsToldWhetherTheServerServesAFolder_WhereANotebookCanBeMade()
     {
         await using (var folder = await StartAsync())

@@ -44,7 +44,7 @@ public sealed partial class NotebookHost
         if (answer is not null)
         {
             // As Verso's browser editor shows one: the answer is what the cell shows now, while the cell still stands.
-            foreach (var shown in Scaffold.Cells.Where(each => each.Id == gesture.Cell))
+            if (Scaffold.GetCell(gesture.Cell) is { } shown)
             {
                 shown.Outputs.Clear();
                 shown.Outputs.Add(new CellOutput("text/html", answer));

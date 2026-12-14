@@ -104,9 +104,9 @@ public sealed class OpenNotebooks : IAsyncDisposable
         }
 
         var now = DateTimeOffset.UtcNow;
-        var notebook = new NotebookModel { Title = Path.GetFileNameWithoutExtension(file), DefaultKernelId = "csharp", Created = now, Modified = now };
+        var notebook = new NotebookModel { Title = Path.GetFileNameWithoutExtension(file), DefaultKernelId = EngineExtensions.CSharp, Created = now, Modified = now };
 
-        notebook.Cells.Add(new CellModel { Type = StepCellType.StepType, Language = StepKernel.Language, Source = new StepCellType().GetDefaultContent() });
+        notebook.Cells.Add(StepCellType.NewBlock(new StepCellType().GetDefaultContent()));
 
         // Written whole under a name of its own, then moved into place by the file system in one step that never replaces
         // a file: whoever looks finds no notebook, or the whole of it.

@@ -50,7 +50,7 @@ public sealed class StepForm : NotebookExtension, ICellPropertyProvider
     {
         ArgumentNullException.ThrowIfNull(cell);
 
-        return cell.Type == StepCellType.StepType;
+        return StepCellType.Holds(cell);
     }
 
     /// <inheritdoc />
