@@ -111,6 +111,25 @@ public class TrainingTests
             tree.Prepared.Batch(Part.Test, global::DeepSharp.Learners.ML.LearnMLStep.FeatureNeeds).Keys);
     }
 
+    [Fact]
+    public void AReportThatNamesAPartTwice_MeasuresTheTreeOnThatPartOnce_AsItDoesANetwork()
+    {
+        var tree = Pdd.Create()
+            .ReadCsv(Repository.Data("titanic.csv"))
+            .Declare(schema => schema.Integer("survived", "sibsp").Category("sex").Optional("age", ColumnKind.Number).Number("fare"))
+            .SplitStratified("survived", train: 0.70, validation: 0.15)
+            .FillMissing(fill => fill.Median("age"))
+            .EncodeCategories()
+            .Normalise("age", "fare")
+            .Target("survived")
+            .Report(report => report.Measure(Metric.Accuracy).On(Part.Test, Part.Test).As(Shown.Numbers))
+            .WithML(trainer => trainer.FastTree(trees: 10))
+            .Build()
+            .TrainWithML();
+
+        Assert.All(tree.Measures!.Parts, part => Assert.Equal(Part.Test, part.Part));
+    }
+
     // The same passengers with a report declared, for a tree or for a network: the two differ in one line.
     private static Pipeline Reported(bool forTree)
     {

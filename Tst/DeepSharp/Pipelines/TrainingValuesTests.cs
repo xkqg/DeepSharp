@@ -195,4 +195,16 @@ public class TrainingValuesTests
         Assert.Equal([3.0, null, 5.0], table.NumbersOf("count"));
         Assert.Throws<InvalidOperationException>(() => table.NumbersOf("word"));
     }
+
+    [Fact]
+    public void ASpread_IsOfTheWholeOfTheNumbers_OrOfASampleOfMore_AndASampleOfOneSpreadsByNothing()
+    {
+        double[] values = [1, 2, 3, 4];
+
+        Assert.Equal(1.25, new Spread(values).Variance, 12);
+        Assert.Equal(Math.Sqrt(1.25), new Spread(values).Population, 12);
+        Assert.Equal(Math.Sqrt(5.0 / 3), new Spread(values).Sample, 12);
+        Assert.Equal(0, new Spread([7.0]).Sample);
+        Assert.Throws<InvalidOperationException>(() => new Spread([]).Population);
+    }
 }

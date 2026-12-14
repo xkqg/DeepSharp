@@ -55,12 +55,7 @@ public readonly record struct TrainingValues
     /// <exception cref="InvalidOperationException">There are none.</exception>
     public double StandardDeviation
     {
-        get
-        {
-            var mean = Mean;
-
-            return Math.Sqrt(_finite.Average(value => (value - mean) * (value - mean)));
-        }
+        get => new Spread(_finite).Population;
     }
 
     /// <summary>The value a share of the finite values lies below, read off between the two it falls between.</summary>
@@ -232,6 +227,43 @@ public static class TableExtensions
                     .Distinct(StringComparer.Ordinal)
                     .Order(StringComparer.Ordinal),
             ];
+        }
+    }
+}
+
+/// <summary>How far some numbers spread around their average, said as the whole of them or as a sample of more.</summary>
+/// <param name="values">The numbers.</param>
+internal readonly struct Spread(IReadOnlyList<double> values)
+{
+    /// <summary>The mean squared distance from the average, the numbers being all there are.</summary>
+    /// <exception cref="InvalidOperationException">There are no numbers.</exception>
+    public double Variance
+    {
+        get
+        {
+            var mean = values.Average();
+
+            return values.Average(value => (value - mean) * (value - mean));
+        }
+    }
+
+    /// <summary>The square root of <see cref="Variance"/>.</summary>
+    /// <exception cref="InvalidOperationException">There are no numbers.</exception>
+    public double Population => Math.Sqrt(Variance);
+
+    /// <summary>The square root of the squared distances from the average over one fewer than there are, the numbers being a sample; nought where there are fewer than two.</summary>
+    public double Sample
+    {
+        get
+        {
+            if (values.Count < 2)
+            {
+                return 0;
+            }
+
+            var mean = values.Average();
+
+            return Math.Sqrt(values.Sum(value => (value - mean) * (value - mean)) / (values.Count - 1));
         }
     }
 }

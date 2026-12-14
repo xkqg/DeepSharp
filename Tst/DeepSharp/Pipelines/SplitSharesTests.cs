@@ -187,7 +187,7 @@ public class SplitSharesTests
         var refused = Assert.Throws<InvalidOperationException>(
             () => Pdd.Create().ReadCsv("x.csv").Predict(10).Predict(20));
 
-        Assert.Contains("already", refused.Message, StringComparison.Ordinal);
+        Assert.Contains("already holds 10 back to predict on", refused.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -197,7 +197,7 @@ public class SplitSharesTests
         var refused = Assert.Throws<InvalidOperationException>(
             () => Pdd.Create().ReadCsv("x.csv").Predict(10).Build());
 
-        Assert.Contains("split", refused.Message, StringComparison.Ordinal);
+        Assert.Contains("holds 10 back to predict on but never splits", refused.Message, StringComparison.Ordinal);
     }
 
     [Fact]

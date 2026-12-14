@@ -1,9 +1,7 @@
 // Copyright (c) 2026 H.P. Gansevoort. All rights reserved.
 // Licensed under the MIT License. See LICENSE file in the project root for full license information.
 
-using System.Buffers;
 using System.Globalization;
-using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 
@@ -49,7 +47,7 @@ public sealed class PipelineText
     private PipelineText(JsonElement pipeline)
     {
         Text = Written(pipeline, withVersion: true);
-        _fitDigest = Hex(Written(pipeline, withVersion: false));
+        _fitDigest = Written(pipeline, withVersion: false).Fingerprint();
         Version = pipeline.TryGetProperty(VersionKey, out var named)
                   && int.TryParse(named.GetRawText(), NumberStyles.None, CultureInfo.InvariantCulture, out var version)
             ? version
@@ -66,7 +64,7 @@ public sealed class PipelineText
     /// The SHA-256 of the text, in lowercase hexadecimal: the digest a network records of the fit it was trained behind, which
     /// holds the network to the pipeline its own file carries.
     /// </summary>
-    public string Digest => Hex(Text);
+    public string Digest => Text.Fingerprint();
 
     /// <summary>
     /// The SHA-256, in lowercase hexadecimal, of the text with the version of the pipeline file it names left out: what two
@@ -128,14 +126,10 @@ public sealed class PipelineText
         return string.Equals(FitDigest, other.FitDigest, StringComparison.Ordinal);
     }
 
-    private static string Hex(string text) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text))).ToLowerInvariant();
-
     // The one writer: the pipeline's members as they stand — all of them, or all but its version — as a pipeline file is laid out.
     private static string Written(JsonElement pipeline, bool withVersion)
     {
-        var buffer = new ArrayBufferWriter<byte>();
-
-        using (var writer = new Utf8JsonWriter(buffer, new JsonWriterOptions { Indented = true }))
+        return JsonText.Written(writer =>
         {
             writer.WriteStartObject();
 
@@ -145,9 +139,6 @@ public sealed class PipelineText
             }
 
             writer.WriteEndObject();
-        }
-
-        // A writer ends its lines the way the machine does on some runtimes; the text is the same text everywhere.
-        return Encoding.UTF8.GetString(buffer.WrittenSpan).ReplaceLineEndings("\n");
+        });
     }
 }

@@ -132,7 +132,7 @@ public sealed class TrainedNetwork
     // The report measured again, with the interval's margins, when it names the coverage or the width of one; as it was otherwise.
     private Measures? Report(Chunking chunking, ConformalInterval interval) =>
         Prepared.Declaration.Report is { } report && report.NamesAnInterval()
-            ? Prepared.Measure([.. report.Parts.Distinct().Select(part => Predicted(Prepared.Batch(part, FeatureNeeds), chunking) with { Margins = interval.Margins })])
+            ? Prepared.MeasureEach(part => Predicted(Prepared.Batch(part, FeatureNeeds), chunking) with { Margins = interval.Margins })
             : Measures;
 
     /// <summary>What the network predicts for rows that arrived after training, in the answer's own units, on a light engine of its own.</summary>

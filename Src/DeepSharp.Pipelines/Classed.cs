@@ -29,6 +29,37 @@ internal sealed class Classed(bool[][] held, bool[][] predicted, RowReduction ro
         return column >= 0;
     }
 
+    /// <summary>Whether an answer as held is a class held.</summary>
+    /// <param name="answer">The answer.</param>
+    /// <returns><see langword="true"/> above a half.</returns>
+    internal static bool IsHeld(double answer) => answer > 0.5;
+
+    /// <summary>Whether a chance predicted names its class.</summary>
+    /// <param name="chance">The chance.</param>
+    /// <returns><see langword="true"/> at a half or more.</returns>
+    internal static bool IsNamed(double chance) => chance >= 0.5;
+
+    /// <summary>The classes a row of predictions names: each answer at a half or more when a row holds any number of them; the ones likeliest when it holds so many, an earlier answer first among equals.</summary>
+    /// <param name="predicted">A row's predictions.</param>
+    /// <param name="ones">How many answers a row holds as one; nought for any number.</param>
+    /// <returns>For each answer, whether the row's predictions name it.</returns>
+    internal static bool[] Named(double[] predicted, int ones)
+    {
+        if (ones == 0)
+        {
+            return [.. predicted.Select(IsNamed)];
+        }
+
+        var named = new bool[predicted.Length];
+
+        foreach (var column in Enumerable.Range(0, predicted.Length).OrderByDescending(column => predicted[column]).Take(ones))
+        {
+            named[column] = true;
+        }
+
+        return named;
+    }
+
     /// <summary>A measure that counts classes.</summary>
     /// <param name="metric">Accuracy, precision or recall.</param>
     /// <returns>Its value.</returns>

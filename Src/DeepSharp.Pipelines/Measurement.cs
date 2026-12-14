@@ -56,7 +56,7 @@ internal sealed class Measurement
             new ReportedAs(measurement.Metrics, report.Shown),
             prepared,
             [.. report.Parts.Select(part => measurement.On(part, given[part]))],
-            [.. report.Parts.Distinct().Select(part => WrittenPart.Of(part, given[part]))]);
+            [.. prepared.ReportedParts().Select(part => WrittenPart.Of(part, given[part]))]);
     }
 
     /// <summary>One measure of what a model predicted for one part, as a report that names that measure on that part alone takes it.</summary>
@@ -354,7 +354,7 @@ internal sealed class Measurement
         if (_report.Metrics.Contains(Metric.Auc) && Enumerable.Range(0, _output.Answers.Count).FirstOrDefault(model.OneClassIn, -1) is var alike and >= 0)
         {
             throw new InvalidOperationException(
-                $"In '{Word(part)}', every row holds '{_output.Answers[alike]}' as {(model.Actual[0][alike] > 0.5 ? "one" : "nought")}, and auc compares the chances given to rows "
+                $"In '{Word(part)}', every row holds '{_output.Answers[alike]}' as {(Classed.IsHeld(model.Actual[0][alike]) ? "one" : "nought")}, and auc compares the chances given to rows "
                 + "that hold a class with those given to rows that do not: with one class there is no curve to sweep, as scikit-learn says. Measure the part with more rows, or by f1.");
         }
 
@@ -445,7 +445,7 @@ internal sealed class Measurement
                     $"Row {RowIdentity.NumberAt(readAt[row])} of '{_output.Answers[column]}' is {actual[row][column]}, and the report counts classes, each nought or one, with {_report.Metrics.Where(MetricExtensions.CountsClasses).Listed()}: an amount is measured with rmse, mae or r2."));
             }
 
-            var held = actual[row].Count(value => value > 0.5);
+            var held = actual[row].Count(Classed.IsHeld);
 
             if (_output.Ones > 0 && held != _output.Ones)
             {

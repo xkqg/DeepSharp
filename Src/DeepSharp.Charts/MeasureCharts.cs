@@ -228,7 +228,7 @@ public static class MeasureCharts
             var rows = order[start..(start + length)];
 
             said[bin] = rows.Average(row => part.Predicted[row][answer]);
-            held[bin] = rows.Average(row => part.Actual[row][answer] > 0.5 ? 1.0 : 0.0);
+            held[bin] = rows.Average(row => Classed.IsHeld(part.Actual[row][answer]) ? 1.0 : 0.0);
             start += length;
         }
 

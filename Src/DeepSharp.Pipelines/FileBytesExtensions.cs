@@ -16,6 +16,20 @@ namespace DeepSharp.Pipelines;
 /// </remarks>
 public static class FileBytesExtensions
 {
+    extension(string text)
+    {
+        /// <summary>The fingerprint of a text: that of its UTF-8 bytes.</summary>
+        /// <returns>Sixty-four characters, as <see cref="Fingerprint(byte[])"/> writes them.</returns>
+        internal string Fingerprint() => Encoding.UTF8.GetBytes(text).Fingerprint();
+    }
+
+    extension(ReadOnlySpan<byte> digest)
+    {
+        /// <summary>A digest as lower-case hexadecimal.</summary>
+        /// <returns>Two characters for each byte.</returns>
+        internal string AsHex() => Convert.ToHexString(digest).ToLowerInvariant();
+    }
+
     extension(byte[] bytes)
     {
         /// <summary>
@@ -45,7 +59,7 @@ public static class FileBytesExtensions
         {
             ArgumentNullException.ThrowIfNull(bytes);
 
-            return Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
+            return SHA256.HashData(bytes).AsHex();
         }
 
         /// <summary>Writes the bytes as a file, whole, replacing what stands at the path.</summary>

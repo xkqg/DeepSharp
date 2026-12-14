@@ -78,7 +78,7 @@ public sealed class MeasuresAcross
         return new MeasuredAcross(
             metric,
             mean,
-            Math.Sqrt(values.Sum(value => (value - mean) * (value - mean)) / (values.Length - 1)),
+            new Spread(values).Sample,
             each.Average(measured => measured.Baseline),
             values);
     }

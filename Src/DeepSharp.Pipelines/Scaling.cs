@@ -419,9 +419,8 @@ public sealed record NormaliseStep : IFittedStep, IUndoesItself, IPipelineStep<N
                 var lambda = YeoJohnson.Lambda([.. training.Finite]);
                 learned.Learned("lambda", lambda);
                 var shaped = training.Finite.Select(value => YeoJohnson.Of(value, lambda)).ToArray();
-                var middle = shaped.Average();
-                learned.Learned("centre", middle);
-                learned.Learned("spread", Spread(Math.Sqrt(shaped.Average(value => (value - middle) * (value - middle))), shaped));
+                learned.Learned("centre", shaped.Average());
+                learned.Learned("spread", Spread(new Spread(shaped).Population, shaped));
                 break;
         }
 
@@ -708,8 +707,7 @@ internal static class YeoJohnson
             return double.NegativeInfinity;
         }
 
-        var mean = shaped.Average();
-        var variance = shaped.Average(value => (value - mean) * (value - mean));
+        var variance = new Spread(shaped).Variance;
 
         if (variance <= 0)
         {

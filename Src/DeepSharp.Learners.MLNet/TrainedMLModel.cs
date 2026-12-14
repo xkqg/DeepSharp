@@ -61,8 +61,8 @@ public sealed class TrainedMLModel
     /// them reads its logarithm in base two, which would be a different number under the same name.
     /// </remarks>
     public Measures? Measures =>
-        Prepared.Declaration.Report is { } report
-            ? Prepared.Measure([.. report.Parts.Select(part => PredictedFor(part) with { Margins = Interval?.Margins })])
+        Prepared.Declaration.Report is not null
+            ? Prepared.MeasureEach(part => PredictedFor(part) with { Margins = Interval?.Margins })
             : null;
 
     /// <summary>The same model with the width its answers are worth, worked out on the rows the pipeline set aside to calibrate on.</summary>

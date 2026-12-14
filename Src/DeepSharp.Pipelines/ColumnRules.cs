@@ -19,7 +19,7 @@ internal sealed class ColumnsAreDeclaredFirst : IDeclarationRule
         for (var at = 0; at < steps.Count; at++)
         {
             // Sources are the rule above's to place, and a second schema is a fault of its own.
-            if (steps[at] is IOpensRows or IBindsColumns || (declared >= 0 && at > declared))
+            if (steps[at] is IOpensRows or IBindsColumns || at.StandsBelow(declared))
             {
                 continue;
             }
@@ -97,7 +97,7 @@ internal sealed class NothingLearnsBeforeTheSplit : IDeclarationRule
 
         for (var at = 0; at < steps.Count; at++)
         {
-            if (steps[at] is not IFittedStep || (split >= 0 && split < at))
+            if (steps[at] is not IFittedStep || at.StandsBelow(split))
             {
                 continue;
             }

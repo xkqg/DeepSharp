@@ -167,7 +167,7 @@ public static class WhyExtensions
                     moves[repeat] = Enumerable.Range(0, base0.Count).Average(row => Enumerable.Range(0, base0[row].Length).Average(answer => Math.Abs(shuffled[row][answer] - base0[row][answer])));
                 }
 
-                columns.Add(new ColumnReliance(column, moves.Average(), Spread(moves)));
+                columns.Add(new ColumnReliance(column, moves.Average(), new Spread(moves).Sample));
             }
 
             return new Reliance(asked.AnswerNames, draws.Seed, draws.Repeats, [.. columns.OrderByDescending(column => column.Mean)]);
@@ -372,18 +372,6 @@ public static class WhyExtensions
         }
 
         return order;
-    }
-
-    private static double Spread(double[] values)
-    {
-        if (values.Length < 2)
-        {
-            return 0;
-        }
-
-        var mean = values.Average();
-
-        return Math.Sqrt(values.Sum(value => (value - mean) * (value - mean)) / (values.Length - 1));
     }
 
     // Every value the training rows held of a category column, as the encoders that learned them say; nothing when none did.

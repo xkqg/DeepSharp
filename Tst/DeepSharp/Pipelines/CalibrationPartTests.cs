@@ -128,15 +128,21 @@ public class CalibrationPartTests
     {
         Assert.Throws<ArgumentException>(() => SplitShares.Of(0.6, 0.2, 0, calibration: 0.2));
         Assert.Throws<ArgumentOutOfRangeException>(() => SplitShares.Of(0.6, 0.1, 0, calibration: double.NaN));
-        Assert.Throws<InvalidOperationException>(() => Pdd.Create().ReadCsv(Repository.Data("titanic.csv")).Calibrate(0.1).Build());
+        var never = Assert.Throws<InvalidOperationException>(() => Pdd.Create().ReadCsv(Repository.Data("titanic.csv")).Calibrate(0.1).Build());
         Assert.Throws<ArgumentOutOfRangeException>(() => Pdd.Create().Calibrate(0));
-        Assert.Throws<InvalidOperationException>(() => Pdd.Create().Calibrate(0.1).Calibrate(0.1));
+        var twice = Assert.Throws<InvalidOperationException>(() => Pdd.Create().Calibrate(0.1).Calibrate(0.1));
+
+        Assert.Contains($"sets {0.1} aside to calibrate on but never splits", never.Message, StringComparison.Ordinal);
+        Assert.Contains($"already sets {0.1} aside to calibrate on", twice.Message, StringComparison.Ordinal);
     }
 
     [Fact]
     public void EveryPartHasAStandingOfTheSameName_SoTheNotebookAndTheEvidenceNeverForgetOne()
     {
-        Assert.All(Enum.GetNames<Part>(), name => Assert.True(Enum.IsDefined(typeof(Standing), name), $"no standing '{name}'"));
+        Assert.All(Enum.GetValues<Part>(), part => Assert.Equal(part.ToString(), part.AsStanding().ToString()));
+        Assert.All(Enum.GetValues<Part>(), part => Assert.Equal(part, part.AsStanding().AsPart()));
+        Assert.Equal(Part.Undivided, Standing.Dropped.AsPart());
+        Assert.Equal(Enum.GetValues<Part>().Length + 1, Enum.GetValues<Standing>().Length);
         Assert.Equal("calibration", Part.Calibration.Word());
     }
 

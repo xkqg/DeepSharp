@@ -153,12 +153,12 @@ internal sealed class Ensemble
     /// <exception cref="InvalidOperationException">Members set the rows a part the report measures apart, or as their reports refuse.</exception>
     internal EnsembleMeasures? Measured(Func<int, Chunking> chunking, ConformalInterval? interval)
     {
-        if (First.Declaration.Report is not { } report)
+        if (First.Declaration.Report is null)
         {
             return null;
         }
 
-        var parts = report.Parts.Distinct().ToArray();
+        var parts = First.ReportedParts();
         IReadOnlyList<MemberPredictions> said =
         [
             .. Members.Select((member, at) => new MemberPredictions(
