@@ -32,6 +32,10 @@ its newest release. The flock team's eighth letter is answered in the same relea
   reads the engine's compiled code to hold it so. Whether this was the error the flock team saw is not shown: no soak has
   made that error here, before the change or after. The softplus on libtorch is now worked out as on the light engine; about
   one value in eighteen comes out a little otherwise, within the float tolerance every engine is held to.
+- **`read.images` refuses two channels where the step is declared.** Its `channels` is one of 1, 3 or 4, and the schema
+  now says so; two passed the declaration and failed only when the images were read.
+- **An indicator no row describes is refused** with `ArgumentOutOfRangeException`, where a number cast to `Indicator`
+  was read as the volume-weighted average price.
 
 ### Changed
 
@@ -56,6 +60,13 @@ its newest release. The flock team's eighth letter is answered in the same relea
 - **A chart drawn twice writes other ids into its SVG each time.** MatPlotLibNet hashes the ids of every figure with a
   salt of its own, so several charts share one page without one taking another's clip or title. For the same bytes on every
   run, fix the salt: `RcParams.Default.Set(RcParamKeys.SvgHashSalt, "any text")`, matplotlib's `svg.hashsalt`.
+- **A chart with nothing to draw says so in one form**: "There is no … to draw.", naming what is missing.
+- **A step package of your own registers through `StepContribution<TStep>`**: one line, `public sealed class
+  MySteps : StepContribution<MyStep>;`, in place of a class that calls the catalog itself. `IStepContribution` stays.
+- **A whole-number parameter can name the only values it takes**, `WholeNumberParameter.OneOf`, and the schema and the
+  verb reference list them.
+- **Optional text and optional columns share one parameter base, `StringParameter`**: left out, either is the empty
+  text, neither written nor required. `TextParameter` and `ColumnParameter` keep their constructors and members.
 - **Package validation compares against 0.19.0.** Dropping the .NET 8 build is the one meant break, written once, in the
   suppression file every package shares.
 
