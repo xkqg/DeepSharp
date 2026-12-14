@@ -16,15 +16,8 @@ namespace DeepSharp.Tests.Learners;
 /// </summary>
 public class DeclaredTrainingControlsTests
 {
-    private static FittingBuilder Passengers() => Pdd.Create()
-        .ReadCsv(Repository.Data("titanic.csv"))
-        .Declare(schema => schema.Integer("survived", "sibsp", "parch").Category("sex").Optional("age", ColumnKind.Number).Number("fare"))
-        .SplitStratified("survived", 0.70, 0.15)
-        .Prepared(With.Median)
-        .Target("survived");
-
     private static LearnNetworkStep Learner(Func<NetworkDeclaration, NetworkDeclaration> run) =>
-        Assert.IsType<LearnNetworkStep>(Passengers()
+        Assert.IsType<LearnNetworkStep>(DeclaredNetworkTests.Passengers()
             .WithTorch(network => run(network.Dense(1).Adam(0.01).BinaryCrossEntropy().Run(seed: 20260929, epochs: 3)))
             .Build().Declaration.Learner);
 
@@ -32,7 +25,7 @@ public class DeclaredTrainingControlsTests
     public void ADeclarationThatSaysNoScheduleAndNoClip_WritesNeitherKey_AndReadsAsTheOptimizersRateUnclipped()
     {
         var step = Learner(network => network);
-        var written = JsonNode.Parse(Passengers().WithTorch(network => network.Dense(1).Adam(0.01).BinaryCrossEntropy().Run(1)).Build().Declaration.ToJson())!;
+        var written = JsonNode.Parse(DeclaredNetworkTests.Passengers().WithTorch(network => network.Dense(1).Adam(0.01).BinaryCrossEntropy().Run(1)).Build().Declaration.ToJson())!;
         var learner = written["declaration"]!.AsArray().Single(each => (string)each!["step"]! == "learn.network")!.AsObject();
 
         Assert.Equal("constant", step.Schedule.Kind);
@@ -45,7 +38,7 @@ public class DeclaredTrainingControlsTests
     [Fact]
     public void AScheduleAndAClip_AreWrittenUnderTheirKeys_AndReadBackTheSame()
     {
-        var declaration = Passengers()
+        var declaration = DeclaredNetworkTests.Passengers()
             .WithTorch(network => network.Dense(1).Adam(0.01).BinaryCrossEntropy().Run(1).WarmUp(epochs: 4, start: 0.25).ClipGradients(0.5))
             .Build().Declaration;
         var learner = JsonNode.Parse(declaration.ToJson())!["declaration"]!.AsArray().Single(each => (string)each!["step"]! == "learn.network")!.AsObject();
@@ -98,7 +91,7 @@ public class DeclaredTrainingControlsTests
     [Fact]
     public void BothVocabularies_DeclareTheSchedulesAndTheClip_WithTheNumbersACallerNames()
     {
-        var keras = Assert.IsType<LearnNetworkStep>(Passengers()
+        var keras = Assert.IsType<LearnNetworkStep>(DeclaredNetworkTests.Passengers()
             .WithTensorflow(network => network.Dense(1).Adam().BinaryCrossEntropy().Run(1).CosineDecay(epochs: 10).ClipGradients(1))
             .Build().Declaration.Learner);
 
@@ -129,7 +122,7 @@ public class DeclaredTrainingControlsTests
     [Fact]
     public void TrainingADeclaredRun_WarmsItsRateUpAndClipsItsGradients_AsTheSameWordsWrittenAsCodeDo_NumberForNumber()
     {
-        var declared = Passengers()
+        var declared = DeclaredNetworkTests.Passengers()
             .WithTorch(network => network
                 .Dense(4).Relu().Dense(1)
                 .Adam(0.01)
@@ -141,10 +134,10 @@ public class DeclaredTrainingControlsTests
             .Train();
         var written = new Sequential().Dense(4).Relu().Dense(1)
             .Compile(new Adam(0.01), new BinaryCrossEntropy(), new LinearWarmup(2, 0.5))
-            .Fit(Passengers().Build().RunFor(Needs.OneScale), new FitOptions(20260929) { Epochs = 4, GradientClip = new GradientClip(0.1) });
+            .Fit(DeclaredNetworkTests.Passengers().Build().RunFor(Needs.OneScale), new FitOptions(20260929) { Epochs = 4, GradientClip = new GradientClip(0.1) });
         var unclipped = new Sequential().Dense(4).Relu().Dense(1)
             .Compile(new Adam(0.01), new BinaryCrossEntropy(), new LinearWarmup(2, 0.5))
-            .Fit(Passengers().Build().RunFor(Needs.OneScale), new FitOptions(20260929) { Epochs = 4 });
+            .Fit(DeclaredNetworkTests.Passengers().Build().RunFor(Needs.OneScale), new FitOptions(20260929) { Epochs = 4 });
 
         Assert.Equal([0.005, 0.0075, 0.01, 0.01], declared.History!.Epochs.Select(epoch => epoch.LearningRate), new Near());
         Assert.Equal(written.History!.Epochs, declared.History.Epochs);
@@ -158,7 +151,7 @@ public class DeclaredTrainingControlsTests
     public void TheOptionsOfARun_AreWrittenUnderTheirKeys_AfterTheClip_ReadBackTheSame_AndLeftOutMeanWhatTheyAlwaysMeant()
     {
         var plain = Learner(network => network);
-        var declaration = Passengers()
+        var declaration = DeclaredNetworkTests.Passengers()
             .WithTorch(network => network.Dense(1).Adam(0.01).BinaryCrossEntropy().Run(1).ClipGradients(0.5).ClipValue(0.02).StepEvery(2).Average(0.9))
             .Build().Declaration;
         var learner = JsonNode.Parse(declaration.ToJson())!["declaration"]!.AsArray().Single(each => (string)each!["step"]! == "learn.network")!.AsObject();
@@ -178,7 +171,7 @@ public class DeclaredTrainingControlsTests
     [Fact]
     public void BothVocabularies_DeclareTheOptionsOfARun()
     {
-        var keras = Assert.IsType<LearnNetworkStep>(Passengers()
+        var keras = Assert.IsType<LearnNetworkStep>(DeclaredNetworkTests.Passengers()
             .WithTensorflow(network => network.Dense(1).Adam().BinaryCrossEntropy().Run(1).ClipValue(0.5).StepEvery(4).Average(0.99))
             .Build().Declaration.Learner);
 
@@ -212,7 +205,7 @@ public class DeclaredTrainingControlsTests
     [Fact]
     public void TrainingADeclaredRun_ClippingValuesStepping1InTwoAndKeepingAnAverage_IsTheSameWordsWrittenAsCodeNumberForNumber()
     {
-        var declared = Passengers()
+        var declared = DeclaredNetworkTests.Passengers()
             .WithTorch(network => network
                 .Dense(4).Relu().Dense(1)
                 .Adam(0.01)
@@ -225,10 +218,10 @@ public class DeclaredTrainingControlsTests
             .Train();
         var written = new Sequential().Dense(4).Relu().Dense(1)
             .Compile(new Adam(0.01), new BinaryCrossEntropy())
-            .Fit(Passengers().Build().RunFor(Needs.OneScale), new FitOptions(20260929) { Epochs = 3, ClipValue = 0.05, StepEvery = 2, Average = 0.9 });
+            .Fit(DeclaredNetworkTests.Passengers().Build().RunFor(Needs.OneScale), new FitOptions(20260929) { Epochs = 3, ClipValue = 0.05, StepEvery = 2, Average = 0.9 });
         var without = new Sequential().Dense(4).Relu().Dense(1)
             .Compile(new Adam(0.01), new BinaryCrossEntropy())
-            .Fit(Passengers().Build().RunFor(Needs.OneScale), new FitOptions(20260929) { Epochs = 3 });
+            .Fit(DeclaredNetworkTests.Passengers().Build().RunFor(Needs.OneScale), new FitOptions(20260929) { Epochs = 3 });
 
         Assert.Equal(written.History!.Epochs, declared.History!.Epochs);
         Assert.Equal(
@@ -243,14 +236,14 @@ public class DeclaredTrainingControlsTests
     public void EpochsJudgedByTheAverage_AreWrittenAfterTheAverage_OnlyWhenSaid_AndReadBackTheSame()
     {
         var plain = Learner(network => network.Average(0.9));
-        var declaration = Passengers()
+        var declaration = DeclaredNetworkTests.Passengers()
             .WithTorch(network => network.Dense(1).Adam(0.01).BinaryCrossEntropy().Run(1).Average(0.9).JudgedByAverage())
             .Build().Declaration;
         var learner = JsonNode.Parse(declaration.ToJson())!["declaration"]!.AsArray().Single(each => (string)each!["step"]! == "learn.network")!.AsObject();
         var again = PipelineDeclaration.FromJson(declaration.ToJson(), StepCatalog.BuiltIn().WithNetworks());
 
         Assert.False(plain.JudgedByAverage);
-        Assert.DoesNotContain("judgedByAverage", Passengers().WithTorch(network => network.Dense(1).Adam(0.01).BinaryCrossEntropy().Run(1).Average(0.9)).Build().Declaration.ToJson(), StringComparison.Ordinal);
+        Assert.DoesNotContain("judgedByAverage", DeclaredNetworkTests.Passengers().WithTorch(network => network.Dense(1).Adam(0.01).BinaryCrossEntropy().Run(1).Average(0.9)).Build().Declaration.ToJson(), StringComparison.Ordinal);
         Assert.Equal(["step", "layers", "optimizer", "average", "judgedByAverage", "loss", "stopping", "engine", "seed", "epochs", "batch"], learner.Select(key => key.Key));
         Assert.True((bool)learner["judgedByAverage"]!);
         Assert.Equal(declaration, again);
@@ -269,7 +262,7 @@ public class DeclaredTrainingControlsTests
     [Fact]
     public void TrainingADeclaredRunJudgedByItsAverage_RestoringTheBest_IsTheSameWordsWrittenAsCodeNumberForNumber()
     {
-        var declared = Passengers()
+        var declared = DeclaredNetworkTests.Passengers()
             .WithTorch(network => network
                 .Dense(4).Relu().Dense(1)
                 .Adam(0.01)
@@ -282,7 +275,7 @@ public class DeclaredTrainingControlsTests
             .Train();
         var written = new Sequential().Dense(4).Relu().Dense(1)
             .Compile(new Adam(0.01), new BinaryCrossEntropy())
-            .Fit(Passengers().Build().RunFor(Needs.OneScale), new FitOptions(20260929)
+            .Fit(DeclaredNetworkTests.Passengers().Build().RunFor(Needs.OneScale), new FitOptions(20260929)
             {
                 Epochs = 4, Average = 0.8, JudgedByAverage = true, EarlyStopping = new EarlyStopping { Patience = 2, RestoreBest = true },
             });
@@ -301,7 +294,7 @@ public class DeclaredTrainingControlsTests
         // The area under the curve is better higher: the best epoch is the one whose validation rows it is largest on, and the run
         // ends holding that epoch's network — the average of its weights, where every epoch is judged by the average — which the
         // report then measures to the number the epoch was judged by.
-        var trained = Passengers()
+        var trained = DeclaredNetworkTests.Passengers()
             .Report(report => report.Measure(Metric.Auc).On(Part.Validation).As(Shown.Numbers))
             .WithTorch(network =>
             {
@@ -323,12 +316,12 @@ public class DeclaredTrainingControlsTests
     [Fact]
     public void AWatchedMeasure_IsWrittenOnItsStopping_ReadBackTheSame_AndRefusedWhereItCannotBeTaken()
     {
-        var declaration = Passengers()
+        var declaration = DeclaredNetworkTests.Passengers()
             .WithTorch(network => network.Dense(1).Adam(0.01).BinaryCrossEntropy().Run(1).StoppingAfter(2, Metric.R2))
             .Build().Declaration;
         var again = PipelineDeclaration.FromJson(declaration.ToJson(), StepCatalog.BuiltIn().WithNetworks());
         var stopping = Assert.IsType<LearnNetworkStep>(again.Learner).Stopping;
-        var prepared = Passengers().Build().Run();
+        var prepared = DeclaredNetworkTests.Passengers().Build().Run();
 
         Assert.Equal(declaration.ToJson(), again.ToJson());
         Assert.Equal("r2", stopping.Text("watch"));
@@ -342,7 +335,7 @@ public class DeclaredTrainingControlsTests
     [Fact]
     public void TheTrainDoorWithACallbackAndAToken_HandsOverEveryEpochInOrder_AndTrainsTheNetworkTheDoorWithoutTrains()
     {
-        var pipeline = Passengers().WithTorch(network => network.Dense(4).Relu().Dense(1).Adam(0.01).BinaryCrossEntropy().Run(seed: 20260929, epochs: 3)).Build();
+        var pipeline = DeclaredNetworkTests.Passengers().WithTorch(network => network.Dense(4).Relu().Dense(1).Adam(0.01).BinaryCrossEntropy().Run(seed: 20260929, epochs: 3)).Build();
         var handed = new List<Epoch>();
         var prepared = new List<Epoch>();
 
@@ -363,7 +356,7 @@ public class DeclaredTrainingControlsTests
     [Fact]
     public void ACancelledTrain_ThrowsTheTokensCancel_ThroughEitherDoor_AndReturnsNothing()
     {
-        var pipeline = Passengers().WithTorch(network => network.Dense(4).Relu().Dense(1).Adam(0.01).BinaryCrossEntropy().Run(seed: 20260929, epochs: 5)).Build();
+        var pipeline = DeclaredNetworkTests.Passengers().WithTorch(network => network.Dense(4).Relu().Dense(1).Adam(0.01).BinaryCrossEntropy().Run(seed: 20260929, epochs: 5)).Build();
         using var fromPipeline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         using var fromPrepared = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         var handed = 0;

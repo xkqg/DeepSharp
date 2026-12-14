@@ -15,17 +15,10 @@ namespace DeepSharp.Tests.Learners;
 /// </summary>
 public class DeclaredRecomputeTests
 {
-    private static FittingBuilder Passengers() => Pdd.Create()
-        .ReadCsv(Repository.Data("titanic.csv"))
-        .Declare(schema => schema.Integer("survived", "sibsp", "parch").Category("sex").Optional("age", ColumnKind.Number).Number("fare"))
-        .SplitStratified("survived", 0.70, 0.15)
-        .Prepared(With.Median)
-        .Target("survived");
-
     [Fact]
     public void ADeclarationThatSaysNothingOfIt_WritesNoKey()
     {
-        var written = JsonNode.Parse(Passengers().WithTorch(network => network.Dense(1).Adam(0.01).BinaryCrossEntropy().Run(1)).Build().Declaration.ToJson())!;
+        var written = JsonNode.Parse(DeclaredNetworkTests.Passengers().WithTorch(network => network.Dense(1).Adam(0.01).BinaryCrossEntropy().Run(1)).Build().Declaration.ToJson())!;
         var learner = written["declaration"]!.AsArray().Single(each => (string)each!["step"]! == "learn.network")!.AsObject();
 
         Assert.False(learner.ContainsKey("recompute"));
@@ -34,7 +27,7 @@ public class DeclaredRecomputeTests
     [Fact]
     public void ARecomputeThatIsSaid_IsWrittenUnderItsKey_ReadBack_AndWrittenAgainAsItWas()
     {
-        var declaration = Passengers().WithTorch(network => network.Dense(4).Relu().Dense(1).Adam(0.01).BinaryCrossEntropy().Recompute().Run(1)).Build().Declaration;
+        var declaration = DeclaredNetworkTests.Passengers().WithTorch(network => network.Dense(4).Relu().Dense(1).Adam(0.01).BinaryCrossEntropy().Recompute().Run(1)).Build().Declaration;
         var learner = JsonNode.Parse(declaration.ToJson())!["declaration"]!.AsArray().Single(each => (string)each!["step"]! == "learn.network")!.AsObject();
         var again = PipelineDeclaration.FromJson(declaration.ToJson(), StepCatalog.BuiltIn().WithNetworks());
 
@@ -47,8 +40,8 @@ public class DeclaredRecomputeTests
     [Fact]
     public void ARecomputedDeclaredRun_TrainsToTheBit_WhatTheSameRunKeepingItsWorkingsTrains()
     {
-        var kept = Passengers().WithTorch(network => network.Dense(8).Relu().Dense(1).Adam(0.01).BinaryCrossEntropy().Run(7, epochs: 4)).Build().Train(new Engines());
-        var again = Passengers().WithTorch(network => network.Dense(8).Relu().Dense(1).Adam(0.01).BinaryCrossEntropy().Recompute().Run(7, epochs: 4)).Build().Train(new Engines());
+        var kept = DeclaredNetworkTests.Passengers().WithTorch(network => network.Dense(8).Relu().Dense(1).Adam(0.01).BinaryCrossEntropy().Run(7, epochs: 4)).Build().Train(new Engines());
+        var again = DeclaredNetworkTests.Passengers().WithTorch(network => network.Dense(8).Relu().Dense(1).Adam(0.01).BinaryCrossEntropy().Recompute().Run(7, epochs: 4)).Build().Train(new Engines());
 
         Assert.Equal(
             kept.Network.Slots().Select(slot => slot.Slot.Value.Values.ToArray().Select(BitConverter.SingleToInt32Bits)),
