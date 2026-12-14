@@ -295,7 +295,7 @@ public class DeclaredTrainingControlsTests
 
         Assert.Equal(declaration.ToJson(), again.ToJson());
         Assert.Equal("r2", stopping.Text("watch"));
-        Assert.IsType<ValidationLossJudge>(Learner(network => network.StoppingAfter(2)).Stopping.Stops()!.Watching);
+        Assert.Equal("the validation loss", Assert.IsType<ValidationLossJudge>(Learner(network => network.StoppingAfter(2)).Stopping.Stops()!.Watching).Name);
         Assert.Contains("watches r2", Assert.Throws<InvalidOperationException>(() => stopping.Stops()).Message, StringComparison.Ordinal);
         Assert.Throws<ArgumentOutOfRangeException>(() => new MetricJudge(Metric.ConfusionMatrix, prepared));
         Assert.Throws<ArgumentOutOfRangeException>(() => new MetricJudge(Metric.Width, prepared));

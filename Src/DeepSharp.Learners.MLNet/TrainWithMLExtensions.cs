@@ -47,11 +47,12 @@ public static class TrainWithMLExtensions
             var step = Declared(prepared.Declaration);
             var train = prepared.Batch(Part.Train, step.Needs);
 
-            if (train.AnswerNames is not { Count: 1 })
+            // A learner stands below the output it learns to answer, so the batch it trains on always names its answers.
+            if (train.AnswerNames!.Count != 1)
             {
                 throw new InvalidOperationException(
                     "A trainer from ML.NET learns one answer, and this pipeline names "
-                    + $"{train.AnswerNames?.Count ?? 0}. Name one with Target or Ahead, or train what names several through a learner that takes several.");
+                    + $"{train.AnswerNames.Count}. Name one with Target or Ahead, or train what names several through a learner that takes several.");
             }
 
             var fitted = FittedMLModel.Fit(step.Trainer, step.Seed, Carried(train));

@@ -208,8 +208,8 @@ internal static class EarlierFit
         }
 
         // Each row as a history reads it — its place, its value or its histogram's mean and shares, and where it lies in the
-        // near column — or nothing where it has no key, no finite value, or a histogram with a gap, a share below nothing, or
-        // nothing at all in it.
+        // near column — or nothing where it has no key, no finite value, no place in the near column, or a histogram with a
+        // gap, a share below nothing, or nothing at all in it.
         internal Held?[] HeldRows(EarlierColumns columns, double[][] order)
         {
             var keys = table[columns.Key];
@@ -222,7 +222,7 @@ internal static class EarlierFit
                 var shares = bins.Select(bin => bin[row] ?? double.NaN).ToArray();
                 var whole = shares.Sum();
 
-                if (keys.IsMissing(row) || !double.IsFinite(whole) || (columns.Bins is not null && (whole <= 0 || shares.Any(share => share < 0))))
+                if (keys.IsMissing(row) || !double.IsFinite(whole) || (near is not null && !double.IsFinite(near[row])) || (columns.Bins is not null && (whole <= 0 || shares.Any(share => share < 0))))
                 {
                     continue;
                 }

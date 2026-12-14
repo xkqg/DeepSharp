@@ -383,6 +383,32 @@ public class HistoryTests
     }
 
     [Theory]
+    [InlineData(ColumnKind.Integer, "20", "21", "22")]
+    [InlineData(ColumnKind.Timestamp, "2025-03-20", "2025-03-21", "2025-03-22")]
+    public void ARowWithNoValueInTheNearColumn_ReadsNoEarlierRow_AndIsReadByNone(ColumnKind kind, string first, string third, string fourth)
+    {
+        // Rows 1 to 3 are training rows; rows 2 and 5 have no value in n. Row 3 reads row 1 alone, row 4 rows 1 and 3, and
+        // row 5 none, whether n holds whole numbers or dates: a date lies as many days from another as it is apart.
+        var step = new HistoryStep("key", "v", ["date"], new HistoryReach(0, 0)
+        {
+            Near = new HistoryNear("n", 2),
+            Summaries = [HistorySummary.Mean, HistorySummary.Count],
+            Least = 1,
+        });
+        var prepared = Pdd.Create()
+            .Read(CsvRowSource.FromText($"t,date,n,key,v\n1,2025-01-01,{first},A,10\n2,2025-01-02,,A,30\n3,2025-01-03,{third},A,50\n4,2025-01-04,{fourth},A,70\n5,2025-01-05,,A,90\n"), "rows")
+            .Declare(schema => schema.Id("t", ColumnKind.Integer).Timestamp("date").Optional("n", kind).Category("key").Number("v"))
+            .SplitByTime("t", 0.6, 0.2)
+            .Add(step)
+            .Build()
+            .Run();
+        var read = Written(prepared.Table, step);
+
+        Assert.Equal<double?>([null, null, 10, 30, null], read[0]);
+        Assert.Equal<double?>([0, 0, 1, 2, 0], read[1]);
+    }
+
+    [Theory]
     [InlineData("shrink")]
     [InlineData("quantiles")]
     [InlineData("shares")]

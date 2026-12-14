@@ -140,7 +140,7 @@ its newest release. The flock team's eighth letter is answered in the same relea
   (`weight_history_farm.median`, `.count`; a quantile by its share, `.q90`). The summaries are the mean (the default, pulled
   towards the training rows' mean by `shrink`, which beside any other summary is refused by name), the median, the spread
   between the quartiles, quantiles at the `Shares` said, and the count; fewer rows than `Least` read a gap, but for their
-  count. A value held as a histogram, `Bins = new HistoryBins(["w1", "w2", "w3"], [1.5, 2.5, 3.5])`, the value's column first
+  count. A row with no value in the near column reads no earlier row, and no row reads it. A value held as a histogram, `Bins = new HistoryBins(["w1", "w2", "w3"], [1.5, 2.5, 3.5])`, the value's column first
   and a centre each, is read inside the step, and a bin that is an answer made from rows ahead is refused as the value is.
   A row costs one walk over the rows of its key. A file that says none of it is read and written as it was and reads the very
   bits it read; the new keys (`near`, `width`, `curve`, `summaries`, `shares`, `least`, `values`, `centres`) are written

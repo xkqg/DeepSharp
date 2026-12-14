@@ -198,7 +198,7 @@ public interface IStepParameterVisitor<out TResult>
     /// <exception cref="NotSupportedException">The visitor was written before this kind, and says nothing of it.</exception>
     /// <remarks>A kind that came after the others: a visitor written before it refuses it by name where it meets it.</remarks>
     TResult Visit(NumbersParameter parameter) =>
-        throw new NotSupportedException($"'{parameter?.Key}' holds several numbers, a kind of parameter this was written before.");
+        throw new NotSupportedException($"'{parameter.Key}' holds several numbers, a kind of parameter this was written before.");
 
     /// <summary>A whole number.</summary>
     /// <param name="parameter">The parameter.</param>

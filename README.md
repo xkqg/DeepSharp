@@ -18,8 +18,17 @@ engine: getting your data in, the layers, the training loop, the checkpoints and
 learns better than a network does not have to become a network: the same prepared data is meant for ML.NET's trainers
 too.
 
-**1.0.0 is built for .NET 10 alone**, on the newest release of every library it uses: an application on .NET 8 stays
-on 0.19.0, and Verso's browser editor loads it once Verso ships a host for .NET 10.
+**1.0.0 answers the flock team's eighth letter, and is built for .NET 10 alone.** A row may carry a weight — how many
+birds it stands for — counted in every loss, in the trees ML.NET grows and in every measure, and never learned from.
+`SplitAtRandom` can deal a whole group into one part, so a model is measured on groups it never learned from. A study
+trains its deals side by side (`Parallelism`), stops weak trials with successive halving or Hyperband, and with
+`ForestSampler` learns from the trials so far where to look next. Early stopping watches the number you choose, not only
+the validation loss. `TrainedEnsemble.AcrossFolds` keeps the networks of a cross-validation as one ensemble, measured out
+of fold. A history reads the rows near a row, weighs them by a curve and writes their median, quantiles or count as well
+as their mean. And `correct` moves each answer by the errors the model made on the earlier rows of its key, read from rows
+it did not learn from, before the interval is worked out. An application on .NET 8 stays on 0.19.0, and Verso's browser
+editor loads 1.0.0 once Verso ships a host for .NET 10. It is built on MatPlotLibNet 1.32.0 and Microsoft.ML 6.0.0, and
+the pipeline file is at version 18.
 
 **0.19.0 answers the flock team's seventh letter.** `SplitBlocked` deals whole blocks of time at random — a week, say —
 and leaves every training row within an embargo of a row a model is measured on out of the training, so the many deals a
