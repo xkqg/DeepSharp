@@ -49,11 +49,9 @@ public readonly record struct Window1D(int Length)
     /// <inheritdoc />
     public override string ToString()
     {
-        var dilated = Dilation == 1 ? string.Empty : $", dilated by {Dilation}";
-        var rounding = RoundsUp ? ", rounding up" : string.Empty;
         var border = Border is { } sides ? $"{sides.Before} before, {sides.After} after" : PaddingMode.Said(Padding);
 
-        return $"window {Length} (stride {Stride}{dilated}{rounding}, padding {border})";
+        return $"window {Length} (stride {Stride}{Window.Described(Dilation != 1, Dilation, RoundsUp)}, padding {border})";
     }
 
     /// <summary>Refuses a window that cannot stand anywhere, in the words the two-dimensional window refuses with.</summary>
@@ -61,28 +59,8 @@ public readonly record struct Window1D(int Length)
     /// The length or the stride is below one, the dilation below one, the border below nothing, or a border is given besides
     /// one worked out from the series.
     /// </exception>
-    internal void RequireStanding()
-    {
-        if (Length < 1 || Stride < 1 || Padding < 0 || (Border is { } sides && (sides.Before < 0 || sides.After < 0)))
-        {
-            throw new ArgumentException($"A {this} cannot stand anywhere: its length and its stride are at least one, and its border at least nothing.", "window");
-        }
-
-        if (Dilation < 1)
-        {
-            throw new ArgumentException($"A {this} cannot stand anywhere: its dilation is at least one.", "window");
-        }
-
-        if (Border is not null && (Padding != 0 || PaddingMode != PaddingMode.Stated))
-        {
-            throw new ArgumentException($"A {this} states its border at each end, and cannot be given a padding or a way to work one out besides.", "window");
-        }
-
-        if (PaddingMode != PaddingMode.Stated && Padding != 0)
-        {
-            throw new ArgumentException($"A {this} works its border out from each series it stands on, and cannot be given one of {Padding} besides.", "window");
-        }
-    }
+    internal void RequireStanding() =>
+        new WindowRefusals(this, "length", "at each end", "series").RequireStanding([new WindowAxis(Length, Stride, Dilation, Border)], Padding, PaddingMode);
 
     /// <summary>
     /// The window as the engine's two-dimensional unfolding walks it over a series laid out one row tall: one row of patches,
