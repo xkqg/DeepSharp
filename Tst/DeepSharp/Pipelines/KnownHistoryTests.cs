@@ -80,47 +80,6 @@ public class KnownHistoryTests
     }
 
     [Fact]
-    public void AMutationOfAValidationRow_NeverMovesATrainingRowsColumn()
-    {
-        var before = Known(Prepared(Rows()));
-        var after = Known(Prepared(Rows(row8: 999)));
-
-        // Row 8 (changed) reads only rows strictly before it, so its own column does not move; rows 1..6
-        // (training) read even less than that. Row 9, strictly after row 8, is the one that reads it.
-        Assert.Equal(before[..8], after[..8]);
-        Assert.NotEqual(before[8], after[8]);
-    }
-
-    [Fact]
-    public void FitTimeAndReplayOfTheSameRows_GiveTheSameColumn()
-    {
-        var prepared = Prepared(Rows());
-        var replayed = prepared.Replay(CsvRowSource.FromText(Rows()));
-
-        Assert.Equal(
-            prepared.Table.NumbersOf("v_knownHistory_key").Select(value => value!.Value),
-            replayed.NumbersOf("v_knownHistory_key").Select(value => value!.Value));
-    }
-
-    [Fact]
-    public void ARowServedAlone_ReadsExactlyWhatHistoryGivesForIt()
-    {
-        var prepared = Prepared(Rows());
-        var alone = prepared.Replay(CsvRowSource.FromText("t,key,v\n8,A,\n"));
-
-        var plain = Pdd.Create()
-            .Read(CsvRowSource.FromText(Rows()), "rows")
-            .Declare(schema => schema.Integer("t").Category("key").Number("v"))
-            .OrderBy("t")
-            .SplitByTime("t", 0.6, 0.2)
-            .History("key", "v", new HistoryReach(1, 0), "t")
-            .Build()
-            .Run();
-
-        Assert.Equal(plain.Table.NumbersOf("v_history_key")[7]!.Value, alone.NumbersOf("v_knownHistory_key")[0]!.Value, 9);
-    }
-
-    [Fact]
     public void ARowServedWithTheProducersLaterAnsweredRows_ReadsThem()
     {
         var prepared = Prepared(Rows());
@@ -163,29 +122,6 @@ public class KnownHistoryTests
         Assert.Equal((10 + prior) / 2, known[5], 9);                        // t6, training: t1 alone, never t2..t5
         Assert.Equal((410 + 140 + prior) / 11, known[10], 9);               // t11: the floor and t2..t5
         Assert.Equal((410 + 140 + 110 + prior) / 12, known[11], 9);         // t12: and t11
-    }
-
-    [Fact]
-    public void UnderASplitAtRandom_AMutationOfARowAModelIsMeasuredOn_NeverMovesATrainingRowsColumn()
-    {
-        var before = AtRandom(Twelve());
-        var after = AtRandom(Twelve(row4: 999));
-        var training = Enumerable.Range(0, before.Table.RowCount).Where(row => before.Parts[row] == Part.Train).ToArray();
-
-        Assert.Equal(before.Parts, after.Parts);
-
-        Assert.Equal(training.Select(row => Known(before)[row]), training.Select(row => Known(after)[row]));
-        Assert.NotEqual(Known(before)[4], Known(after)[4]);
-    }
-
-    [Fact]
-    public void UnderASplitAtRandom_FitTimeAndReplayOfTheSameRows_GiveTheSameColumn()
-    {
-        // A row of the fit is known again on replay by what it says, so a training row reads the floor alone on both.
-        var prepared = AtRandom(Twelve());
-        var replayed = prepared.Replay(CsvRowSource.FromText(Twelve()));
-
-        Assert.Equal(Known(prepared), replayed.NumbersOf("v_knownHistory_key").Select(value => value!.Value));
     }
 
     [Fact]

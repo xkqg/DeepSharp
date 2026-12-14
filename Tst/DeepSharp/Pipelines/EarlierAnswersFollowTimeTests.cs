@@ -80,9 +80,15 @@ public class EarlierAnswersFollowTimeTests
         Assert.Contains("order them by 'b'", fault.Message, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void AHistoryThatReadsAValueAnOutputMadeFromRowsAhead_IsRefused()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AHistoryThatReadsAValueAnOutputMadeFromRowsAhead_IsRefused_AsTheValueOrABinOfItsHistogram(bool binned)
     {
+        var history = binned
+            ? new HistoryStep("key", "v", ["date"], new HistoryReach(2, 0) { Bins = new HistoryBins(["v", "v.ahead2"], [1, 2]) })
+            : new HistoryStep("key", "v.ahead2", ["date"], 2);
+
         var fault = Assert.Single(Assert.Throws<DeclarationException>(() =>
             Pdd.Create()
                 .Read(CsvRowSource.FromText(
@@ -97,10 +103,11 @@ public class EarlierAnswersFollowTimeTests
                 .OrderBy("t")
                 .SplitByTime("t", 0.6, 0.2, 2)
                 .Ahead("v", 2)
-                .History("key", "v.ahead2", 2, "date")
+                .Add(history)
                 .Build()).Faults);
 
         Assert.Equal("history", fault.Verb);
+        Assert.Contains("'v.ahead2'", fault.Message, StringComparison.Ordinal);
         Assert.Contains("later than the row", fault.Message, StringComparison.Ordinal);
     }
 

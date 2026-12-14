@@ -74,6 +74,10 @@ internal sealed class FormFields(JsonElement step, FormScope scope) : IStepParam
 
     public IEnumerable<PropertyField> Visit(WholeNumberParameter parameter) => Leaving(parameter, parameter.LeftOut);
 
+    // Several numbers are typed as a pipeline file writes them, as a list; a list left out shows empty.
+    public IEnumerable<PropertyField> Visit(NumbersParameter parameter) =>
+        [Text(parameter, step.TryGetProperty(parameter.Key, out var written) ? $"[{string.Join(", ", written.EnumerateArray().Select(number => number.GetDouble().Invariant()))}]" : string.Empty)];
+
     // A number a file may leave out shows the value leaving it out means.
     private PropertyField[] Leaving<T>(StepParameter parameter, T? leftOut)
         where T : struct, IFormattable => [Text(parameter, step.TryGetProperty(parameter.Key, out var written) ? written.GetRawText() : leftOut?.Invariant())];
@@ -95,7 +99,9 @@ internal sealed class FormFields(JsonElement step, FormScope scope) : IStepParam
         where TEnum : struct, Enum =>
         [new(
             parameter.Key, parameter.Key, PropertyFieldType.MultiSelect,
-            string.Join(',', step.GetProperty(parameter.Key).EnumerateArray().Select(item => item.GetString())),
+            parameter.LeftOut is { } left && !step.TryGetProperty(parameter.Key, out _)
+                ? string.Join(',', left.Select(word => word.Word()))
+                : string.Join(',', step.GetProperty(parameter.Key).EnumerateArray().Select(item => item.GetString())),
             parameter.Description,
             Options(parameter.Choices))];
 

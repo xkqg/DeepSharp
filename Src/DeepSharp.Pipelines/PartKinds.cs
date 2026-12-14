@@ -543,6 +543,8 @@ public sealed class PartsParameter : StepParameter<IReadOnlyList<PartDeclaration
 
         public PartValue Visit(NumberParameter parameter) => PartValue.Of(parameter.Read(part));
 
+        public PartValue Visit(NumbersParameter parameter) => throw Several(parameter);
+
         public PartValue Visit(WholeNumberParameter parameter) => PartValue.Of(parameter.Read(part));
 
         public PartValue Visit(TrueOrFalseParameter parameter) => PartValue.Of(parameter.Read(part));

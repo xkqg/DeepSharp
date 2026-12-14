@@ -1162,6 +1162,22 @@ They order by their own columns, so neither reads the rows in the order they sta
 split in time. Nor may the value of either be an answer an output already made from rows ahead: that value already holds a
 weighing from later than the row it stands on, and reading it back in would be the leak in a second disguise.
 
+What a history reads of those rows is one more thing both say alike, and one `EarlierReading` reads it. Of the rows a row
+may read — before it, on the window's last places where a window is said — a `near` column keeps those within a width of
+the row's own value, the flocks of a farm at the same age, and a curve weighs each by how far it lies. What is read is a
+column each: the mean, pulled towards the training rows' mean as it always was, or the median, the spread between the
+quartiles, quantiles at the shares said, and the count. `shrink` pulls a mean and nothing else, so beside any other summary
+it is refused rather than quietly ignored, and fewer rows than `least` read a gap, since a median of two flocks says too
+little to be a number. A median and a quantile are read off as every quantile in the library is, by `TrainingValues`; with
+weights, each value stands at the middle of its weight laid end to end, which equal weights turn back into the same
+quantile. A value held as a histogram, a column a bin with a centre each, is read inside the step rather than as a mean
+written beside the row first: a mean of the bins is a number made from the row itself, which an answer made from rows ahead
+could be, and the rule that refuses such an answer as the value refuses it as any bin. The step keeps each training row's
+place, value, nearness and shares, so a replay reads them as the fit did. A row costs one walk over the rows of its key: the
+rows are kept in the order of their values once a key, so no row sorts them again, and a test holds twice the rows of a key
+to twice the memory to read them. A step that says none of this reads the mean as it did, to the bit, and writes the file
+it wrote.
+
 ### Normalising is a family, and two of its choices are declared
 
 Standard, min-max, max-abs, robust, quantile, power and midrange each learn something different — a mean

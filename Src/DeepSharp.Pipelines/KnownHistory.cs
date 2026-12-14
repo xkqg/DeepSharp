@@ -35,7 +35,7 @@ namespace DeepSharp.Pipelines;
 /// stands on.
 /// </para>
 /// </remarks>
-public sealed record KnownHistoryStep : EarlierRowsStep<KnownHistoryStep>, IFittedStep, IPipelineStep<KnownHistoryStep>, IDescribesColumns, IReadsAnEarlierValue
+public sealed record KnownHistoryStep : EarlierRowsStep<KnownHistoryStep>, IFittedStep, IPipelineStep<KnownHistoryStep>, IDescribesColumns, IReadsEarlierValues
 {
     private const string Members = "members";
 
@@ -55,13 +55,7 @@ public sealed record KnownHistoryStep : EarlierRowsStep<KnownHistoryStep>, IFitt
     }
 
     /// <inheritdoc />
-    public static StepParameters<KnownHistoryStep> Parameters { get; } = new StepParameters<KnownHistoryStep>()
-        .With(KeyKey, step => step.Key)
-        .With(ValueKey, step => step.Value)
-        .With(OrderByKey, step => step.OrderBy)
-        .With(ShrinkKey, step => step.Shrink)
-        .With(WindowKey, step => step.Window)
-        .With(IntoParameter, step => step.Written);
+    public static StepParameters<KnownHistoryStep> Parameters { get; } = Declared<KnownHistoryStep>(IntoParameter);
 
     /// <inheritdoc />
     public static string Name => "history.known";
@@ -84,8 +78,7 @@ public sealed record KnownHistoryStep : EarlierRowsStep<KnownHistoryStep>, IFitt
     /// <summary>Reads this step back out of a file.</summary>
     /// <param name="element">The JSON object the step was written as.</param>
     /// <returns>The step the file describes.</returns>
-    public static KnownHistoryStep ReadFrom(JsonElement element) =>
-        new(KeyKey.Read(element), ValueKey.Read(element), OrderByKey.Read(element), new HistoryReach(ShrinkKey.Read(element), WindowKey.Read(element))) { Written = IntoParameter.Read(element) };
+    public static KnownHistoryStep ReadFrom(JsonElement element) => Read(element, IntoParameter, (key, value, orderBy, reach) => new KnownHistoryStep(key, value, orderBy, reach));
 
     /// <inheritdoc />
     /// <remarks>Every training row, gaps in the value included, by what it says in the step's own columns.</remarks>
@@ -95,9 +88,6 @@ public sealed record KnownHistoryStep : EarlierRowsStep<KnownHistoryStep>, IFitt
     /// <inheritdoc />
     private protected override KnownRows Known(Table table, FittedStepValues fitted, IReadOnlyDictionary<string, Held[]> floor, double[][] order)
     {
-        var keys = table[Key];
-        var values = table.NumbersOf(Value);
-
         if (!fitted.Lists.TryGetValue(Members, out var kept))
         {
             return AfterTheFloor(table, floor, order);
@@ -105,12 +95,8 @@ public sealed record KnownHistoryStep : EarlierRowsStep<KnownHistoryStep>, IFitt
 
         var members = kept.ToHashSet(StringComparer.Ordinal);
         var isMember = Enumerable.Range(0, table.RowCount).Select(row => members.Contains(MemberOf(table, row))).ToArray();
-        var context = Enumerable.Range(0, table.RowCount)
-            .Where(row => !isMember[row] && !keys.IsMissing(row) && values[row].IsFiniteNumber)
-            .GroupBy(row => keys.TextAt(row)!, StringComparer.Ordinal)
-            .ToDictionary(group => group.Key, group => group.Select(row => new Held(order[row], values[row]!.Value)).ToArray(), StringComparer.Ordinal);
 
-        return new KnownRows(row => isMember[row], context);
+        return new KnownRows(row => isMember[row], table.ReadableRowsByKey(Columns, order, row => !isMember[row]));
     }
 
     // A fit an earlier release wrote kept no members: every row read the floor and the rows of its key after the key's last
@@ -118,23 +104,16 @@ public sealed record KnownHistoryStep : EarlierRowsStep<KnownHistoryStep>, IFitt
     private KnownRows AfterTheFloor(Table table, IReadOnlyDictionary<string, Held[]> floor, double[][] order)
     {
         var keys = table[Key];
-        var values = table.NumbersOf(Value);
         var horizon = floor.ToDictionary(group => group.Key, group => group.Value.Select(row => row.Place).Aggregate((latest, place) => Earlier.Compared(place, latest) > 0 ? place : latest), StringComparer.Ordinal);
-        var context = Enumerable.Range(0, table.RowCount)
-            .Where(row => !keys.IsMissing(row) && values[row].IsFiniteNumber)
-            .GroupBy(row => keys.TextAt(row)!, StringComparer.Ordinal)
-            .ToDictionary(
-                group => group.Key,
-                group => group.Where(row => !horizon.TryGetValue(group.Key, out var last) || Earlier.Compared(order[row], last) > 0).Select(row => new Held(order[row], values[row]!.Value)).ToArray(),
-                StringComparer.Ordinal);
 
-        return new KnownRows(_ => false, context);
+        return new KnownRows(_ => false, table.ReadableRowsByKey(Columns, order, row => !horizon.TryGetValue(keys.TextAt(row)!, out var last) || Earlier.Compared(order[row], last) > 0));
     }
 
     // A row as the step knows it again: what it says in the step's own columns, and the declared id where one stands.
     private string MemberOf(Table table, int row)
     {
-        string[] names = table.IdColumnInForce is { } id ? [Key, .. OrderBy, Value, id.Name] : [Key, .. OrderBy, Value];
+        string[] said = [Key, .. OrderBy, .. Values, .. Near is { } near ? [near.Column] : Array.Empty<string>()];
+        string[] names = table.IdColumnInForce is { } id ? [.. said, id.Name] : said;
 
         return RowKey.Of(names, [.. names.Select(name => table[name].TextAt(row))]).ToString();
     }

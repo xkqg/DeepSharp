@@ -86,6 +86,10 @@ internal sealed class FormEdit(string field, FieldValue value, FormScope scope, 
 
     public bool Visit(WholeNumberParameter parameter) => Emptied(parameter.Key, parameter.LeftOut);
 
+    // Several numbers are written as a list; a list a file may leave out is left out when its field is emptied.
+    public bool Visit(NumbersParameter parameter) =>
+        Set(parameter.Key, () => parameter.Optional && string.IsNullOrWhiteSpace(value.Text) ? null : Numbers());
+
     // A number a file may leave out is left out when its field is emptied.
     private bool Emptied<T>(string key, T? leftOut)
         where T : struct => Set(key, () => leftOut is not null && string.IsNullOrWhiteSpace(value.Text) ? null : Number());
@@ -102,7 +106,10 @@ internal sealed class FormEdit(string field, FieldValue value, FormScope scope, 
         Set(parameter.Key, () => parameter.LeftOut is { } left && string.Equals(Words(), left.Word(), StringComparison.OrdinalIgnoreCase) ? null : Words());
 
     public bool Visit<TEnum>(SeveralOfParameter<TEnum> parameter)
-        where TEnum : struct, Enum => Set(parameter.Key, () => new JsonArray([.. value.Picked.Select(item => (JsonNode?)item)]));
+        where TEnum : struct, Enum =>
+        Set(parameter.Key, () => parameter.LeftOut is { } left && value.Picked.SequenceEqual(left.Select(word => word.Word()), StringComparer.OrdinalIgnoreCase)
+            ? null
+            : new JsonArray([.. value.Picked.Select(item => (JsonNode?)item)]));
 
     // A way of filling that takes a number is written with one, starting at nought; its number is set on its own.
     public bool Visit(FillStrategyParameter parameter)
@@ -380,6 +387,19 @@ internal sealed class FormEdit(string field, FieldValue value, FormScope scope, 
         catch (JsonException)
         {
             throw new FormatException($"'{value.Text}' is not a list of names written as JSON, as [\"a\", \"b\"].");
+        }
+    }
+
+    // Several numbers, written as JSON, as a pipeline file writes them.
+    private JsonArray Numbers()
+    {
+        try
+        {
+            return new JsonArray([.. (JsonSerializer.Deserialize<List<double>>(Words()) ?? []).Select(number => (JsonNode?)number)]);
+        }
+        catch (JsonException)
+        {
+            throw new FormatException($"'{value.Text}' is not a list of numbers written as JSON, as [1, 0.5].");
         }
     }
 
