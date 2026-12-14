@@ -83,6 +83,6 @@ public sealed record ShuffleStep : IPipelineStep<ShuffleStep>, IOrdersRows, IRan
     {
         ArgumentNullException.ThrowIfNull(table);
 
-        return table.Ranked(Enumerable.Range(0, table.RowCount), Seed, ById);
+        return RowGroup.Of(table, this).Ranked(Enumerable.Range(0, table.RowCount), Seed);
     }
 }

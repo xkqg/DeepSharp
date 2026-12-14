@@ -8,4 +8,7 @@ public static class DeclaredSeeds
 {
     /// <summary>The number the random draws of a run are worked out from, so the same declaration gives the same run.</summary>
     public const int Run = 20260929;
+
+    /// <summary>The number a split deals the rows by, so the same declaration deals the same rows the same way.</summary>
+    internal const int Deal = 20260923;
 }

@@ -3,7 +3,6 @@
 
 using System.Globalization;
 using System.Text.Json;
-using Slices = DeepSharp.Pipelines.Fold;
 
 namespace DeepSharp.Pipelines;
 
@@ -18,7 +17,7 @@ namespace DeepSharp.Pipelines;
 public readonly record struct BlockedDeal(int Days, int EmbargoDays)
 {
     /// <summary>The number that deals the blocks; the blocks that learn, when a test seed is said.</summary>
-    public int Seed { get; init; } = 20260923;
+    public int Seed { get; init; } = DeclaredSeeds.Deal;
 
     /// <summary>The number that deals the blocks to be measured on, so they are the same whatever the seed is; nothing, for the seed to deal every part.</summary>
     public int? TestSeed { get; init; }
@@ -51,10 +50,7 @@ public readonly record struct BlockedDeal(int Days, int EmbargoDays)
 /// </remarks>
 public sealed record SplitBlockedStep : ISplitStep, IDividesByAColumn, IPipelineStep<SplitBlockedStep>, IDescribesColumns
 {
-    private static readonly ColumnParameter ColumnKey = new(
-        "column", "The column that says when a row happened.", "when", ColumnKinds.Moments);
-
-    private static readonly SplitSharesParameter SharesKey = new();
+    private static readonly ColumnParameter ColumnKey = ColumnParameter.When(ColumnKinds.Moments);
 
     private static readonly WholeNumberParameter DaysKey = new(
         "days", "How many days one block holds, counted from the start of the Unix epoch: seven for a week.", 7)
@@ -69,17 +65,7 @@ public sealed record SplitBlockedStep : ISplitStep, IDividesByAColumn, IPipeline
         LeftOut = 0,
     };
 
-    private static readonly WholeNumberParameter SeedKey = new(
-        "seed", "The number that deals the blocks: the same seed deals the same blocks the same way.", 20260923);
-
-    private static readonly WholeNumberParameter TestSeedKey = new(
-        "testSeed",
-        "The number that deals the blocks to be measured on, none or more. Given, those blocks are the same whatever the seed is, and the seed deals the rest. Left out, the seed deals every part.",
-        99)
-    {
-        AtLeast = 0,
-        LeftOut = -1,
-    };
+    private readonly LockedDeal _deal;
 
     /// <summary>Declares a split in blocks of time.</summary>
     /// <param name="column">The column that says when a row happened.</param>
@@ -90,30 +76,28 @@ public sealed record SplitBlockedStep : ISplitStep, IDividesByAColumn, IPipeline
     public SplitBlockedStep(string column, SplitShares shares, BlockedDeal deal)
     {
         Column = ColumnKey.Require(column);
-        Shares = SharesKey.Require(shares);
+
+        var checkedShares = SplitShares.Key.Require(shares);
+
         Days = DaysKey.Require(deal.Days);
         EmbargoDays = EmbargoDaysKey.Require(deal.EmbargoDays);
-        Seed = SeedKey.Require(deal.Seed);
-        TestSeed = deal.TestSeed is { } locked ? TestSeedKey.Require(locked) : null;
-        Fold = deal.Fold;
+        _deal = RowDeal.Blocked.Required(new LockedDeal(checkedShares, deal.Seed, deal.TestSeed, deal.Fold));
     }
 
     /// <inheritdoc />
-    public static StepParameters<SplitBlockedStep> Parameters { get; } = new StepParameters<SplitBlockedStep>()
-        .With(ColumnKey, step => step.Column)
-        .With(SharesKey, step => step.Shares)
-        .With(DaysKey, step => step.Days)
-        .With(EmbargoDaysKey, step => step.EmbargoDays)
-        .With(SeedKey, step => step.Seed)
-        .With(TestSeedKey, step => step.TestSeed ?? TestSeedKey.LeftOut!.Value)
-        .With(Slices.FoldsKey, step => step.Fold?.Folds ?? 0)
-        .With(Slices.FoldKey, step => step.Fold?.Index ?? -1);
+    public static StepParameters<SplitBlockedStep> Parameters { get; } = RowDeal.Blocked.WrittenIn(
+        new StepParameters<SplitBlockedStep>()
+            .With(ColumnKey, step => step.Column)
+            .With(SplitShares.Key, step => step.Shares)
+            .With(DaysKey, step => step.Days)
+            .With(EmbargoDaysKey, step => step.EmbargoDays),
+        step => step._deal);
 
     /// <summary>The column that says when a row happened.</summary>
     public string Column { get; }
 
     /// <summary>How much goes to training, validation and test, counted in rows.</summary>
-    public SplitShares Shares { get; }
+    public SplitShares Shares => _deal.Shares;
 
     /// <summary>How many days one block holds.</summary>
     public int Days { get; }
@@ -122,13 +106,13 @@ public sealed record SplitBlockedStep : ISplitStep, IDividesByAColumn, IPipeline
     public int EmbargoDays { get; }
 
     /// <summary>The number that deals the blocks.</summary>
-    public int Seed { get; }
+    public int Seed => _deal.Seed;
 
     /// <summary>The number that deals the blocks to be measured on, or nothing when the seed deals every part.</summary>
-    public int? TestSeed { get; }
+    public int? TestSeed => _deal.TestSeed;
 
     /// <summary>Which slice of the blocks that learn is validation; nothing when they are cut once.</summary>
-    public Fold? Fold { get; }
+    public Fold? Fold => _deal.Fold;
 
     /// <summary>The deal this split makes, as it was declared.</summary>
     public BlockedDeal Deal => new(Days, EmbargoDays) { Seed = Seed, TestSeed = TestSeed, Fold = Fold };
@@ -156,9 +140,7 @@ public sealed record SplitBlockedStep : ISplitStep, IDividesByAColumn, IPipeline
         ArgumentNullException.ThrowIfNull(table);
 
         var blocks = BlocksOf(table);
-        var block = new RowGroup("block", row => blocks[row].ToString(CultureInfo.InvariantCulture));
-        var parts = new RowDeal((rows, seed) => table.RankedByGroup(rows, seed, block), (one, other) => blocks[one] == blocks[other])
-            .Dealt(table.RowCount, Shares, Seed, new LockedDeal(TestSeed, Fold));
+        var parts = RowDeal.Of(table, RowGroup.Named(table, "block", row => blocks[row].ToString(CultureInfo.InvariantCulture)), _deal);
 
         Embargoed(table, parts);
 
@@ -185,13 +167,15 @@ public sealed record SplitBlockedStep : ISplitStep, IDividesByAColumn, IPipeline
     /// <param name="element">The JSON object the step was written as.</param>
     /// <returns>The step the file describes.</returns>
     /// <exception cref="FormatException">A parameter is missing or is of the wrong kind, or the file names one of a fold's two keys without the other.</exception>
-    public static SplitBlockedStep ReadFrom(JsonElement element) =>
-        new(ColumnKey.Read(element), SharesKey.Read(element), new BlockedDeal(DaysKey.Read(element), EmbargoDaysKey.Read(element))
-        {
-            Seed = SeedKey.Read(element),
-            TestSeed = element.TryGetProperty(TestSeedKey.Key, out _) ? TestSeedKey.Read(element) : null,
-            Fold = Slices.ReadFrom(element),
-        });
+    public static SplitBlockedStep ReadFrom(JsonElement element)
+    {
+        var column = ColumnKey.Read(element);
+        var shares = SplitShares.Key.Read(element);
+        var blocks = new BlockedDeal(DaysKey.Read(element), EmbargoDaysKey.Read(element));
+        var deal = RowDeal.Blocked.Read(element, shares);
+
+        return new(column, shares, blocks with { Seed = deal.Seed, TestSeed = deal.TestSeed, Fold = deal.Fold });
+    }
 
     // The block every row falls in: whole days from the start of the Unix epoch, divided into blocks of so many, rounded down,
     // so a moment before the epoch falls in a block below nought and the same day always falls in the same block.

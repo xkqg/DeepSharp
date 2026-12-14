@@ -2,7 +2,6 @@
 // Licensed under the MIT License. See LICENSE file in the project root for full license information.
 
 using System.Text.Json;
-using Slices = DeepSharp.Pipelines.Fold;
 
 namespace DeepSharp.Pipelines;
 
@@ -16,28 +15,14 @@ namespace DeepSharp.Pipelines;
 /// </remarks>
 public sealed record SplitAtRandomStep : ISplitStep, IRanksRows, IPipelineStep<SplitAtRandomStep>, IDescribesColumns
 {
-    private static readonly SplitSharesParameter SharesKey = new();
-
-    private static readonly WholeNumberParameter SeedKey = new(
-        "seed", "The number that makes the shuffle repeatable: the same seed deals the same rows the same way.", 20260923);
-
-    // A seed is a whole number, so what leaving the key out means is a number no seed can be: below nought.
-    private static readonly WholeNumberParameter TestSeedKey = new(
-        "testSeed",
-        "The number that deals the rows to be measured on, none or more. Given, those rows are the same whatever the seed is, and the seed deals the rest. Left out, the seed deals every part.",
-        99)
-    {
-        AtLeast = 0,
-        LeftOut = -1,
-    };
+    private readonly LockedDeal _deal;
 
     /// <summary>Declares a split at random.</summary>
     /// <param name="shares">How much goes to training, validation and test.</param>
     /// <param name="seed">The number that makes the shuffle repeatable.</param>
     public SplitAtRandomStep(SplitShares shares, int seed)
+        : this(new LockedDeal(shares, seed, null, null))
     {
-        Shares = SharesKey.Require(shares);
-        Seed = SeedKey.Require(seed);
     }
 
     /// <summary>Declares a split at random whose rows to be measured on are dealt by a number of their own.</summary>
@@ -46,9 +31,8 @@ public sealed record SplitAtRandomStep : ISplitStep, IRanksRows, IPipelineStep<S
     /// <param name="testSeed">The number that deals the rows to be measured on, none or more.</param>
     /// <exception cref="ArgumentOutOfRangeException">The test seed is below nought.</exception>
     public SplitAtRandomStep(SplitShares shares, int seed, int testSeed)
-        : this(shares, seed)
+        : this(new LockedDeal(shares, seed, testSeed, null))
     {
-        TestSeed = TestSeedKey.Require(testSeed);
     }
 
     /// <summary>Declares a split at random that cuts the rows that are neither test nor predict into folds, one of them validation.</summary>
@@ -58,36 +42,32 @@ public sealed record SplitAtRandomStep : ISplitStep, IRanksRows, IPipelineStep<S
     /// <param name="fold">Which slice is validation.</param>
     /// <exception cref="ArgumentOutOfRangeException">The test seed is below nought.</exception>
     public SplitAtRandomStep(SplitShares shares, int seed, int? testSeed, Fold fold)
-        : this(shares, seed)
+        : this(new LockedDeal(shares, seed, testSeed, fold))
     {
-        TestSeed = testSeed is { } locked ? TestSeedKey.Require(locked) : null;
-        Fold = fold;
     }
 
+    private SplitAtRandomStep(LockedDeal deal) => _deal = RowDeal.AtRandom.Required(deal);
+
     /// <inheritdoc />
-    public static StepParameters<SplitAtRandomStep> Parameters { get; } = new StepParameters<SplitAtRandomStep>()
-        .With(SharesKey, step => step.Shares)
-        .With(SeedKey, step => step.Seed)
-        .With(TestSeedKey, step => step.TestSeed ?? TestSeedKey.LeftOut!.Value)
-        .With(Slices.FoldsKey, step => step.Fold?.Folds ?? 0)
-        .With(Slices.FoldKey, step => step.Fold?.Index ?? -1)
-        .With(Ranking.ByIdKey, step => step.ById);
+    public static StepParameters<SplitAtRandomStep> Parameters { get; } =
+        RowDeal.AtRandom.WrittenIn(new StepParameters<SplitAtRandomStep>().With(SplitShares.Key, step => step.Shares), step => step._deal)
+            .With(Ranking.ByIdKey, step => step.ById);
 
     /// <summary>How much goes to training, validation and test.</summary>
-    public SplitShares Shares { get; }
+    public SplitShares Shares => _deal.Shares;
 
     /// <summary>The number that makes the shuffle repeatable.</summary>
-    public int Seed { get; }
+    public int Seed => _deal.Seed;
 
     /// <summary>The number that deals the rows to be measured on, or nothing when the seed deals every part.</summary>
     /// <remarks>
     /// Given, the rows to be measured on and the rows kept for predicting are the same whatever <see cref="Seed"/> is, and
     /// the seed deals what is left into training and validation.
     /// </remarks>
-    public int? TestSeed { get; }
+    public int? TestSeed => _deal.TestSeed;
 
     /// <summary>Which slice of the rows that are neither test nor predict is validation; nothing when the rows are cut once, as the shares say.</summary>
-    public Fold? Fold { get; }
+    public Fold? Fold => _deal.Fold;
 
     /// <summary>Whether this step ranks by the declared id rather than the whole record; set by the builder when the schema names one.</summary>
     public bool ById { get; init; }
@@ -127,8 +107,7 @@ public sealed record SplitAtRandomStep : ISplitStep, IRanksRows, IPipelineStep<S
         ArgumentNullException.ThrowIfNull(table);
 
         // A repeated record, or a repeated id when this step ranks by one, lands where its first copy does, in a part and in a slice.
-        return new RowDeal((rows, seed) => table.Ranked(rows, seed, ById), (one, other) => table.Together(one, other, ById))
-            .Dealt(table.RowCount, Shares, Seed, new LockedDeal(TestSeed, Fold));
+        return RowDeal.Of(table, RowGroup.Of(table, this), _deal);
     }
 
     /// <summary>Reads this step back out of a file.</summary>
@@ -136,14 +115,6 @@ public sealed record SplitAtRandomStep : ISplitStep, IRanksRows, IPipelineStep<S
     /// <returns>The step the file describes.</returns>
     /// <exception cref="ArgumentOutOfRangeException">The file gives a test seed below nought, or a fold it does not have.</exception>
     /// <exception cref="FormatException">The file names one of a fold's two keys without the other.</exception>
-    public static SplitAtRandomStep ReadFrom(JsonElement element)
-    {
-        var step = Slices.ReadFrom(element) is { } folded
-            ? new SplitAtRandomStep(SharesKey.Read(element), SeedKey.Read(element), element.TryGetProperty(TestSeedKey.Key, out _) ? TestSeedKey.Read(element) : null, folded)
-            : element.TryGetProperty(TestSeedKey.Key, out _)
-                ? new SplitAtRandomStep(SharesKey.Read(element), SeedKey.Read(element), TestSeedKey.Read(element))
-                : new SplitAtRandomStep(SharesKey.Read(element), SeedKey.Read(element));
-
-        return step with { ById = Ranking.ByIdKey.Read(element) };
-    }
+    public static SplitAtRandomStep ReadFrom(JsonElement element) =>
+        new SplitAtRandomStep(RowDeal.AtRandom.Read(element, SplitShares.Key.Read(element))) with { ById = Ranking.ByIdKey.Read(element) };
 }

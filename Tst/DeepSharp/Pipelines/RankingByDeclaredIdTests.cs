@@ -25,7 +25,7 @@ public class RankingByDeclaredIdTests
                     ? [flock.ToString(), (flock * 100 + delivery).ToString(), (flock + delivery).ToString()]
                     : [flock.ToString(), (flock * 100 + delivery).ToString()])))]);
 
-    private static PreparedData Split(bool withSensor, bool declareId, int seed = 7) =>
+    private static PreparedData Split(bool withSensor, bool declareId, int seed = 7, double train = 0.6) =>
         Pdd.Create()
             .Read(Flocks(withSensor), "flocks")
             .Declare(schema =>
@@ -46,7 +46,7 @@ public class RankingByDeclaredIdTests
                     schema.Number("sensor");
                 }
             })
-            .SplitAtRandom(0.6, 0.2, seed)
+            .SplitAtRandom(train, 0.2, seed)
             .Build()
             .Run();
 
@@ -72,10 +72,13 @@ public class RankingByDeclaredIdTests
         Assert.Contains(true, moved);
     }
 
-    [Fact]
-    public void WithAnIdDeclared_EveryRowOfOneId_LandsInOnePart()
+    // A training share of 0.55 cuts the twenty rows after the eleventh: between the two rows of one flock, wherever it ranks.
+    [Theory]
+    [InlineData(0.6)]
+    [InlineData(0.55)]
+    public void WithAnIdDeclared_EveryRowOfOneId_LandsInOnePart(double train)
     {
-        var prepared = Split(withSensor: true, declareId: true);
+        var prepared = Split(withSensor: true, declareId: true, train: train);
 
         var byFlock = Enumerable.Range(0, prepared.Table.RowCount).GroupBy(row => prepared.Table["flock"].TextAt(row));
 
