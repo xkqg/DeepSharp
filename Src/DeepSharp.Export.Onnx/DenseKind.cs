@@ -32,10 +32,10 @@ internal sealed class DenseKind : ExportKind<Dense>
         var first = graph.Number(at.Number(dense.A!.Name), [dense.Inputs, pair.Rank], at.Input.Ordered(dense.A.Value.Values));
         var second = graph.Number(at.Number(dense.B!.Name), [pair.Rank, dense.Outputs], dense.B.Value.Values);
         var scale = graph.Number(at.Number("scale"), [1], [(float)pair.Scale]);
-        var kernel = graph.Node(at.Node(OnnxOps.MatMul, 1), [rows, weight], $"{at.Path}/MatMul");
-        var through = graph.Node(at.Node(OnnxOps.MatMul, 1, "MatMul.a"), [rows, first], $"{at.Path}/MatMul.a");
-        var back = graph.Node(at.Node(OnnxOps.MatMul, 1, "MatMul.b"), [through, second], $"{at.Path}/MatMul.b");
-        var scaled = graph.Node(at.Node(OnnxOps.Mul, 7), [back, scale], $"{at.Path}/Mul");
+        var kernel = graph.Node(at.Node(OnnxOps.MatMul, 1), [rows, weight]);
+        var through = graph.Node(at.Node(OnnxOps.MatMul, 1, "MatMul.a"), [rows, first]);
+        var back = graph.Node(at.Node(OnnxOps.MatMul, 1, "MatMul.b"), [through, second]);
+        var scaled = graph.Node(at.Node(OnnxOps.Mul, 7), [back, scale]);
         var sum = graph.Node(at.Node(OnnxOps.Add, 7, "Add.pair"), [kernel, scaled], hasBias ? $"{at.Path}/Add.pair" : result);
 
         return Returned(at, spatial, Biased(at, dense, sum, result));

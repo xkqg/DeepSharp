@@ -28,7 +28,7 @@ internal sealed class LayerNormKind : ExportKind<LayerNorm>
                 Attributes = node =>
                 {
                     node.State("axis", -1L);
-                    node.State("epsilon", layer.Epsilon);
+                    node.StateEpsilon(layer);
                 },
             },
             inputs,
@@ -69,7 +69,7 @@ internal sealed class RmsNormKind : ExportKind<RmsNorm>
                 Attributes = node =>
                 {
                     node.State("axis", -1L);
-                    node.State("epsilon", layer.Epsilon);
+                    node.StateEpsilon(layer);
                 },
             },
             [at.Input.Name, LayerNormKind.Scale(at, layer)],
@@ -99,7 +99,7 @@ internal sealed class BatchNormKind : ExportKind<BatchNorm>
             {
                 Attributes = node =>
                 {
-                    node.State("epsilon", layer.Epsilon);
+                    node.StateEpsilon(layer);
                     node.State("momentum", layer.Momentum);
                 },
             },

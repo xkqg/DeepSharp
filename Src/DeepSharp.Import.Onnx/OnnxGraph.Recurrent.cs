@@ -9,9 +9,6 @@ namespace DeepSharp.Import.Onnx;
 /// <summary>The part of reading a graph that follows a recurrent operator: the state it starts from, and the nodes that put what it gave in order.</summary>
 internal sealed partial class OnnxGraph
 {
-    // The operators that make each number from the number at its place, so that the layout of the value they work on does not matter.
-    private static readonly HashSet<string> Pointwise = new([OnnxOps.Relu, OnnxOps.Tanh, OnnxOps.Sigmoid, OnnxOps.Gelu, OnnxOps.LeakyRelu, OnnxOps.Elu, OnnxOps.Selu, OnnxOps.Mish], StringComparer.Ordinal);
-
     // The places of the nodes that work out the nought a recurrent node starts from, and the node that makes each value of the graph.
     private HashSet<int> _started = [];
     private readonly Dictionary<string, int> _makers = new(StringComparer.Ordinal);
@@ -206,7 +203,7 @@ internal sealed partial class OnnxGraph
         var steps = reaching.Flow == Flow.DirectedByBatch;
         var width = made.Width is { } hidden ? hidden * reaching.Directions : (int?)null;
         var target = _numbers.Wholes(node.Input(1));
-        var copies = node.Whole("allowzero", 0) == 0;
+        var copies = !node.AllowsZero;
 
         if (target.Values is not { } lengths)
         {

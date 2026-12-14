@@ -53,6 +53,12 @@ internal sealed class KerasSettings
     /// <summary>A setting Keras may leave out, which then means what it means when left out; its fault noted when it cannot be read.</summary>
     public T Setting<T>(string key, T otherwise) => Said(key) is { } value ? Read(key, value, otherwise) : otherwise;
 
+    /// <summary>The class a description names: what Keras calls the kind of a layer, a penalty, a constraint or a loss; nothing when it names none.</summary>
+    public string ClassName => Setting("class_name", string.Empty);
+
+    /// <summary>The settings of the class a description names, as the file writes them.</summary>
+    public JsonElement Config => Setting("config", default(JsonElement));
+
     /// <summary>Whether a setting says something: it is written, and written as more than nothing.</summary>
     public bool Says(string key) => Said(key) is not null;
 

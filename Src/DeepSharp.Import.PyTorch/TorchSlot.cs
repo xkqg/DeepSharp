@@ -17,6 +17,24 @@ internal abstract class TorchSlot(string path)
     /// <summary>What the file's tensor for the slot comes to: the number to put into the slot, or why it cannot go in.</summary>
     public abstract Reading Read(StoredTensor tensor);
 
+    /// <summary>The slot of a linear layer: its weights in PyTorch's layout, its bias as it is, or the reason the layout is not told.</summary>
+    public static TorchSlot Of(Dense dense, NamedSlot named, ChannelOrder? order, string? untold) =>
+        !ReferenceEquals(named.Slot, dense.Weight) ? new VectorSlot(named.Path, dense.Outputs, null)
+            : untold is null ? new LinearSlot(named.Path, dense, order) : new UntoldSlot(named.Path, untold);
+
+    /// <summary>The slot of a normalisation: a vector of its features, or the reason the order of its features is not told.</summary>
+    public static TorchSlot Of(Normalisation norm, NamedSlot named, ChannelOrder? order, string? untold) =>
+        untold is null ? new VectorSlot(named.Path, norm.Features, order) : new UntoldSlot(named.Path, untold);
+
+    /// <summary>The slot of a recurrent layer or an attention layer: a matrix of gates' weights, or a vector of its biases.</summary>
+    public static TorchSlot OfGates(NamedSlot named) =>
+        named.Slot.Value.Shape is { Rank: 2 } kept ? new GatesSlot(named.Path, kept[0], kept[1]) : new VectorSlot(named.Path, named.Slot.Value.Shape[0], null);
+
+    /// <summary>The slot of a convolution: its kernel, a transposed one holding its channels in first as PyTorch does, or its bias.</summary>
+    public static TorchSlot Of(Convolution convolution, NamedSlot named) =>
+        !ReferenceEquals(named.Slot, convolution.Weight) ? new VectorSlot(named.Path, convolution.OutChannels, null)
+            : convolution is TransposedConvolution transposed ? new TransposedKernelSlot(named.Path, transposed) : new KernelSlot(named.Path, convolution);
+
     /// <summary>The fault of the file's tensor for the slot, placed at its name.</summary>
     protected Reading Refused(StoredTensor tensor, string message) => new(null, new SlotLoadFault(tensor.Name, path, $"'{path}' {message}"));
 }

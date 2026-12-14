@@ -56,7 +56,7 @@ internal sealed class KerasModel
 
         var model = new KerasSettings(saved.Model, saved.Where, _faults);
         var loss = KerasLoss.Read(saved.Loss, saved.LossWhere, _faults);
-        var className = model.Setting("class_name", string.Empty);
+        var className = model.ClassName;
 
         if (className is not (Sequential or Functional))
         {
@@ -67,7 +67,7 @@ internal sealed class KerasModel
         }
 
         var functional = className == Functional;
-        var config = new KerasSettings(model.Setting("config", default(JsonElement)), saved.Where, _faults);
+        var config = new KerasSettings(model.Config, saved.Where, _faults);
         var entries = config.Setting("layers", default(JsonElement));
         var described = entries.ValueKind == JsonValueKind.Array ? entries.EnumerateArray().Select(entry => Describe(entry, functional)).ToList() : [];
         var inputs = new List<ModelInput>();
@@ -142,7 +142,7 @@ internal sealed class KerasModel
                 {
                     entries.Add(new SlotEntry(
                         path,
-                        Tensor.From(placed.Layer.LaidOut(number.Lengths, slot), placed.Layer.Turned(values, number.Lengths, slot)),
+                        Tensor.From(placed.Layer.LaidOut(number.Ints, slot), placed.Layer.Turned(values, number.Ints, slot)),
                         number.Source));
                 }
                 else
@@ -190,8 +190,8 @@ internal sealed class KerasModel
     private Described Describe(JsonElement entry, bool functional)
     {
         var listed = new KerasSettings(entry, _where, _faults);
-        var className = listed.Setting("class_name", string.Empty);
-        var config = listed.Setting("config", default(JsonElement));
+        var className = listed.ClassName;
+        var config = listed.Config;
         var name = new KerasSettings(config, _where, _faults).Setting("name", string.Empty);
         var settings = new KerasSettings(config, $"{_where}, layer '{name}' ({className})", _faults);
 
@@ -386,7 +386,7 @@ internal sealed class KerasModel
             if (shapes[at].Length != 1)
             {
                 layers.First(each => each.Name == names[at]).Settings.Refuse(
-                    $"it is an input of {string.Join('x', shapes[at])} values, and a model of several inputs is read here when each is a row of numbers, handed to the network side by side as the columns of one row.");
+                    $"it is an input of {new Shape(shapes[at])} values, and a model of several inputs is read here when each is a row of numbers, handed to the network side by side as the columns of one row.");
 
                 return null;
             }

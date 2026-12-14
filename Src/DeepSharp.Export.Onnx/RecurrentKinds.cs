@@ -25,7 +25,7 @@ internal sealed class RecurrentKind<TLayer>(string op, int[] order) : ExportKind
         var graph = at.Graph;
         var build = layer.Recurrence;
         var both = build.BothWays;
-        var current = graph.Node(at.Node(OnnxOps.Transpose, 1, "Transpose.in") with { Attributes = node => node.States("perm", 2L, 0L, 1L) }, [at.Input.Name], $"{at.Path}/Transpose.in");
+        var current = at.Transposed(at.Input.Name, [2, 0, 1], "Transpose.in");
         var lengths = at.Inputs.Count == 2 ? Lengths(at, at.Inputs[1]) : string.Empty;
         string last = string.Empty;
 
@@ -70,7 +70,7 @@ internal sealed class RecurrentKind<TLayer>(string op, int[] order) : ExportKind
             return at.Giving(Final(at, last));
         }
 
-        return at.Giving(graph.Node(at.Node(OnnxOps.Transpose, 1, "Transpose.out") with { Attributes = node => node.States("perm", 1L, 2L, 0L) }, [current], at.Path));
+        return at.Giving(at.Transposed(current, [1, 2, 0], "Transpose.out", at.Path));
     }
 
     // The lengths of the series: how many steps of each are steps, counted from the mask.
@@ -85,10 +85,9 @@ internal sealed class RecurrentKind<TLayer>(string op, int[] order) : ExportKind
                     node.State("keepdims", 0L);
                 },
             },
-            [mask.Name],
-            $"{at.Path}/ReduceSum.lengths");
+            [mask.Name]);
 
-        return at.Graph.Node(at.Node(OnnxOps.Cast, 6, "Cast.lengths") with { Attributes = node => node.State("to", 6L) }, [counted], $"{at.Path}/Cast.lengths");
+        return at.Graph.Node(at.Node(OnnxOps.Cast, 6, "Cast.lengths") with { Attributes = node => node.State("to", 6L) }, [counted]);
     }
 
     // What a layer made at every step, as the next layer takes it, or the answer is taken from it: step by batch by the states of every direction.
@@ -99,12 +98,12 @@ internal sealed class RecurrentKind<TLayer>(string op, int[] order) : ExportKind
 
         if (!layer.Recurrence.BothWays)
         {
-            return graph.Node(at.Node(OnnxOps.Squeeze, 1, $"Squeeze.l{depth}") with { Attributes = node => node.States("axes", 1L) }, [made], $"{at.Path}/Squeeze.l{depth}");
+            return graph.Node(at.Node(OnnxOps.Squeeze, 1, $"Squeeze.l{depth}") with { Attributes = node => node.States("axes", 1L) }, [made]);
         }
 
-        var turned = graph.Node(at.Node(OnnxOps.Transpose, 1, $"Transpose.l{depth}") with { Attributes = node => node.States("perm", 0L, 2L, 1L, 3L) }, [made], $"{at.Path}/Transpose.l{depth}");
+        var turned = at.Transposed(made, [0, 2, 1, 3], $"Transpose.l{depth}");
 
-        return graph.Node(at.Node(OnnxOps.Reshape, 5, $"Reshape.l{depth}"), [turned, graph.Wholes(at.Number($"steps.l{depth}"), 0, 0, 2L * layer.Recurrence.Hidden)], $"{at.Path}/Reshape.l{depth}");
+        return at.Reshaped(turned, graph.Wholes(at.Number($"steps.l{depth}"), 0, 0, 2L * layer.Recurrence.Hidden), $"Reshape.l{depth}");
     }
 
     // The last state of every series: one row of the state of each direction, laid side by side.
@@ -118,9 +117,9 @@ internal sealed class RecurrentKind<TLayer>(string op, int[] order) : ExportKind
             return graph.Node(at.Node(OnnxOps.Squeeze, 1) with { Attributes = node => node.States("axes", 0L) }, [states], at.Path);
         }
 
-        var turned = graph.Node(at.Node(OnnxOps.Transpose, 1, "Transpose.states") with { Attributes = node => node.States("perm", 1L, 0L, 2L) }, [states], $"{at.Path}/Transpose.states");
+        var turned = at.Transposed(states, [1, 0, 2], "Transpose.states");
 
-        return graph.Node(at.Node(OnnxOps.Reshape, 5), [turned, graph.Wholes(at.Number("states"), 0, 2L * layer.Recurrence.Hidden)], at.Path);
+        return at.Reshaped(turned, graph.Wholes(at.Number("states"), 0, 2L * layer.Recurrence.Hidden), null, at.Path);
     }
 
     // The input weights or the recurrent weights of one layer: for each direction, the gates one block of rows after another, in ONNX's order,
@@ -189,8 +188,8 @@ internal sealed class EveryStepKind : ExportKind<EveryStep>
         var graph = at.Graph;
         var steps = at.Input.Each[0];
         var channels = at.Input.Each[at.Input.Each.Rank - 1];
-        var turned = graph.Node(at.Node(OnnxOps.Transpose, 1, "Transpose.in") with { Attributes = node => node.States("perm", 0L, 2L, 1L) }, [at.Input.Name], $"{at.Path}/Transpose.in");
-        var rows = graph.Node(at.Node(OnnxOps.Reshape, 5, "Reshape.in"), [turned, graph.Wholes(at.Number("rows"), -1, channels)], $"{at.Path}/Reshape.in");
+        var turned = at.Transposed(at.Input.Name, [0, 2, 1], "Transpose.in");
+        var rows = at.Reshaped(turned, graph.Wholes(at.Number("rows"), -1, channels), "Reshape.in");
         var each = new Shape(at.Made.Axes[1..].ToArray());
 
         if (each.Rank != 1)
@@ -202,8 +201,8 @@ internal sealed class EveryStepKind : ExportKind<EveryStep>
         var made = layer.Layer is LayerStack stack
             ? new StackWriting(graph).Write(stack, [new Value(rows, new Shape(channels))], inside)
             : ExportKinds.For(layer.Layer).Write(new Writing(graph, layer.Layer, inside, [new Value(rows, new Shape(channels))], each));
-        var back = graph.Node(at.Node(OnnxOps.Reshape, 5, "Reshape.out"), [made.Name, graph.Wholes(at.Number("series"), -1, steps, each[0])], $"{at.Path}/Reshape.out");
+        var back = at.Reshaped(made.Name, graph.Wholes(at.Number("series"), -1, steps, each[0]), "Reshape.out");
 
-        return at.Giving(graph.Node(at.Node(OnnxOps.Transpose, 1, "Transpose.out") with { Attributes = node => node.States("perm", 0L, 2L, 1L) }, [back], at.Path));
+        return at.Giving(at.Transposed(back, [0, 2, 1], "Transpose.out", at.Path));
     }
 }

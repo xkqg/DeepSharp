@@ -1,6 +1,7 @@
 // Copyright (c) 2026 H.P. Gansevoort. All rights reserved.
 // Licensed under the MIT License. See LICENSE file in the project root for full license information.
 
+using DeepSharp.Tensors;
 using System.Globalization;
 using DeepSharp.Networks;
 
@@ -153,7 +154,7 @@ internal abstract class RecurrentOnnxKind : OnnxKind
     {
         if (held.Values is not null && !held.Lengths.AsSpan().SequenceEqual(lengths))
         {
-            node.Refuse($"its {what}, '{held.Source.Quoted()}', are written as {Written(held.Lengths)}, and the operator takes {Written(lengths)}.");
+            node.Refuse($"its {what}, '{held.Source.Quoted()}', are written as {new Shape(held.Lengths)}, and the operator takes {new Shape(lengths)}.");
         }
     }
 
@@ -220,7 +221,7 @@ internal sealed class LstmKind : RecurrentOnnxKind
     protected override int Gates => 4;
 
     /// <inheritdoc />
-    protected override int[] Order => [0, 3, 1, 2];
+    protected override int[] Order => OnnxLayouts.LstmGates;
 
     /// <inheritdoc />
     protected override void Write(Sequential description, int hidden, Ways ways) => description.Lstm(hidden, ways.Both, 1, ways.Steps);
@@ -236,7 +237,7 @@ internal sealed class GruKind : RecurrentOnnxKind
     protected override int Gates => 3;
 
     /// <inheritdoc />
-    protected override int[] Order => [1, 0, 2];
+    protected override int[] Order => OnnxLayouts.GruGates;
 
     /// <inheritdoc />
     protected override void Write(Sequential description, int hidden, Ways ways) => description.Gru(hidden, ways.Both, 1, ways.Steps);

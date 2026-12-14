@@ -81,6 +81,16 @@ public class OnnxExportTests
         Assert.InRange(here.Zip(there, (one, other) => Math.Abs(one - other)).Max(), 0, 1e-5);
     }
 
+    [Theory]
+    [MemberData(nameof(EveryNetwork))]
+    public void AWrittenNode_GivesTheValueOfItsOwnNameOrOfItsStepsPath(string name)
+    {
+        var network = Runtime.Filled(Networks[name]());
+        var model = Parsed(new OnnxExport(new Shape(Width(name))).ToBytes(network, new MeanSquaredError()));
+
+        Assert.All(model.Graph.Node, node => Assert.True(node.Output[0] == node.Name || node.Name.StartsWith(node.Output[0] + "/", StringComparison.Ordinal), $"{node.Name} gives {node.Output[0]}"));
+    }
+
     [Fact]
     public void ADenseNetwork_IsWrittenAsMatMulAndAdd_InTheOldestOperatorSetThatHoldsThem()
     {

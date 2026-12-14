@@ -85,10 +85,7 @@ internal sealed class RecurrentKind(string name) : KerasKind
             layer.Refuse($"its recurrent_activation, '{gates.Quoted()}', and a recurrent layer here works with the hyperbolic tangent and a sigmoid for its gates.");
         }
 
-        if (!layer.Setting("use_bias", true))
-        {
-            layer.Refuse("it keeps no bias, use_bias false, and a recurrent layer here keeps its biases.");
-        }
+        KerasKind.RequireBias(layer, "a recurrent layer");
 
         if (kind == "GRU" && !layer.Setting("reset_after", true))
         {
@@ -141,22 +138,12 @@ internal sealed class RecurrentKind(string name) : KerasKind
     // A kernel or a recurrent kernel, inputs by the gates' outputs: Keras's gate order for a GRU is update, reset, new, and here reset, update, new.
     private static RemadeNumber Matrix(string slot, HeldNumber number, bool gru, int gates)
     {
-        var lengths = number.Lengths.Select(length => checked((int)length)).ToArray();
+        var lengths = number.Ints;
         var values = number.Values!;
 
         if (gru && lengths is [var rows, var wide] && wide % gates == 0)
         {
-            var one = wide / gates;
-            var turned = new float[values.Length];
-
-            for (var row = 0; row < rows; row++)
-            {
-                values.AsSpan(row * wide, one).CopyTo(turned.AsSpan((row * wide) + one, one));
-                values.AsSpan((row * wide) + one, one).CopyTo(turned.AsSpan(row * wide, one));
-                values.AsSpan((row * wide) + (2 * one), one).CopyTo(turned.AsSpan((row * wide) + (2 * one), one));
-            }
-
-            values = turned;
+            values = ResetFirst(values, rows, gates);
         }
 
         return new RemadeNumber(slot, new Shape(lengths), values, number.Source);
@@ -168,16 +155,25 @@ internal sealed class RecurrentKind(string name) : KerasKind
     // A bias, the gates one after another: put in the order a GRU's gates stand in here.
     private static RemadeNumber Vector(string slot, ReadOnlySpan<float> values, HeldNumber number, Gating gating)
     {
-        var one = values.Length / gating.Count;
-        var made = values.ToArray();
-
-        if (gating.Gru && values.Length % gating.Count == 0)
-        {
-            values[..one].CopyTo(made.AsSpan(one, one));
-            values[one..(2 * one)].CopyTo(made.AsSpan(0, one));
-        }
+        var made = gating.Gru && values.Length % gating.Count == 0 ? ResetFirst(values, 1, gating.Count) : values.ToArray();
 
         return new RemadeNumber(slot, new Shape(made.Length), made, number.Source);
+    }
+
+    // Rows of gates, each row the gates' blocks one after another: the first two blocks exchange their places.
+    private static float[] ResetFirst(ReadOnlySpan<float> values, int rows, int gates)
+    {
+        var wide = values.Length / rows;
+        var one = wide / gates;
+        var turned = values.ToArray();
+
+        for (var row = 0; row < rows; row++)
+        {
+            values.Slice(row * wide, one).CopyTo(turned.AsSpan((row * wide) + one, one));
+            values.Slice((row * wide) + one, one).CopyTo(turned.AsSpan(row * wide, one));
+        }
+
+        return turned;
     }
 }
 
@@ -194,7 +190,7 @@ internal sealed class BidirectionalKind : KerasKind
     public override KerasLayer Read(KerasSettings layer)
     {
         var inner = layer.Within("layer");
-        var kind = inner.Setting("class_name", string.Empty);
+        var kind = inner.ClassName;
 
         if (layer.Setting("merge_mode", "concat") is var merge and not "concat")
         {
@@ -222,7 +218,7 @@ internal sealed class BidirectionalKind : KerasKind
     {
         var (copy, own) = (backward.Within("config"), forward.Within("config"));
 
-        return backward.Setting("class_name", string.Empty) == kind
+        return backward.ClassName == kind
             && copy.Setting("go_backwards", false)
             && copy.Setting<int>("units") == own.Setting<int>("units")
             && copy.Setting("return_sequences", false) == own.Setting("return_sequences", false);

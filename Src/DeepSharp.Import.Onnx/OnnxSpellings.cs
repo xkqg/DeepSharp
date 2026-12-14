@@ -105,7 +105,7 @@ internal static class OnnxSpellings
             return null;
         }
 
-        var epsilon = cursor.Number("epsilon", 1e-5);
+        var epsilon = cursor.Number("epsilon", OnnxNode.DefaultEpsilon);
 
         if (!(asTorchScript ? cursor.Aside(OnnxOps.Shape) && cursor.Ordered(OnnxOps.Reshape, Operand.Aside) : cursor.Ordered(OnnxOps.Reshape, Operand.Wholes("back", _ => true)))
             || !cursor.Step(OnnxOps.Mul, Operand.Held("weight"))

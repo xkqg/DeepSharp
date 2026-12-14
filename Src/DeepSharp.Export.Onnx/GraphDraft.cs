@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE file in the project root for full license information.
 
 using DeepSharp.Import.Onnx;
+using DeepSharp.Networks;
 using Google.Protobuf;
 using Onnx;
 
@@ -110,10 +111,12 @@ internal sealed class GraphDraft
     /// <summary>Adds a node.</summary>
     /// <param name="at">What the node is: its operator, the operator set it first appeared in, and its name.</param>
     /// <param name="inputs">The names of the values it takes.</param>
-    /// <param name="output">The name of the value it gives.</param>
+    /// <param name="output">The name of the value it gives; the node's own name where none is said.</param>
     /// <returns>The name of the value it gives.</returns>
-    public string Node(NodeOf at, string[] inputs, string output)
+    public string Node(NodeOf at, string[] inputs, string? output = null)
     {
+        output ??= at.Name;
+
         var node = new NodeProto { OpType = at.Operator, Name = at.Name };
 
         node.Input.AddRange(inputs);
@@ -194,6 +197,9 @@ internal static class NodeAttributes
         /// <summary>States a number, as the single-precision number ONNX keeps it as.</summary>
         public void State(string name, double value) =>
             node.Attribute.Add(new AttributeProto { Name = name, Type = AttributeProto.Types.AttributeType.Float, F = (float)value });
+
+        /// <summary>States what is added to a normalisation's variance.</summary>
+        public void StateEpsilon(Normalisation layer) => node.State("epsilon", layer.Epsilon);
 
         /// <summary>States a word.</summary>
         public void State(string name, string value) =>

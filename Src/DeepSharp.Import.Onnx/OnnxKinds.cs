@@ -1,6 +1,7 @@
 // Copyright (c) 2026 H.P. Gansevoort. All rights reserved.
 // Licensed under the MIT License. See LICENSE file in the project root for full license information.
 
+using DeepSharp.Tensors;
 using System.Globalization;
 using DeepSharp.Networks;
 
@@ -211,9 +212,6 @@ internal abstract class OnnxKind
     /// <returns>The kernel's number, and the bias's when there is one.</returns>
     protected static IReadOnlyList<LayerNumber> WithBias(OnnxNode node, GraphNumbers numbers, LayerNumber kernel) =>
         node.Input(2).Length == 0 ? [kernel] : [kernel, new LayerNumber("bias", numbers.Floats(node.Input(2)), Laying.AsWritten)];
-
-    /// <summary>A shape as a fault names it: <c>16x14</c>, or <c>scalar</c>.</summary>
-    internal static string Written(int[] lengths) => lengths.Length == 0 ? "scalar" : string.Join('x', lengths);
 }
 
 /// <summary>ONNX's <c>Gemm</c>: a dense layer, its weights turned round when the node says they are written outputs by inputs.</summary>
@@ -242,7 +240,7 @@ internal sealed class GemmKind : OnnxKind
 
         if (weights.Lengths is not [var first, var second])
         {
-            node.Refuse($"its weights, '{node.Input(1).Quoted()}', are written as {Written(weights.Lengths)}, and a dense layer's are a matrix.");
+            node.Refuse($"its weights, '{node.Input(1).Quoted()}', are written as {new Shape(weights.Lengths)}, and a dense layer's are a matrix.");
 
             return new OnnxLayer(null, Flow.Rows);
         }
@@ -286,7 +284,7 @@ internal sealed class MatMulKind : OnnxKind
 
         if (weights.Lengths is not [_, var units])
         {
-            node.Refuse($"its weights, '{node.Input(1).Quoted()}', are written as {Written(weights.Lengths)}, and a dense layer's are a matrix.");
+            node.Refuse($"its weights, '{node.Input(1).Quoted()}', are written as {new Shape(weights.Lengths)}, and a dense layer's are a matrix.");
 
             return new OnnxLayer(null, Flow.Rows);
         }
@@ -346,7 +344,7 @@ internal sealed class BatchNormalizationKind : OnnxKind
         }
 
         var momentum = node.Number("momentum", 0.9);
-        var epsilon = node.Number("epsilon", 1e-5);
+        var epsilon = node.Number("epsilon", OnnxNode.DefaultEpsilon);
 
         return new OnnxLayer(description => description.BatchNorm(momentum, epsilon), reaching.Flow)
         {
@@ -378,7 +376,7 @@ internal sealed class LayerNormalizationKind : OnnxKind
             node.Refuse(string.Create(CultureInfo.InvariantCulture, $"it normalises from axis {axis}, and a layer normalisation here normalises over the last axis of a row."));
         }
 
-        var epsilon = node.Number("epsilon", 1e-5);
+        var epsilon = node.Number("epsilon", OnnxNode.DefaultEpsilon);
 
         // The shift is the node's third input, which ONNX lets a node leave out.
         var shifted = node.Input(2).Length > 0;
@@ -433,7 +431,7 @@ internal sealed class ReshapeKind : OnnxKind
             return new OnnxLayer(null, reaching.Flow);
         }
 
-        var copies = node.Whole("allowzero", 0) == 0;
+        var copies = !node.AllowsZero;
 
         if (lengths is not [var batch, var row] || !KeepsTheBatch(batch) || !MakesARow(row, batch))
         {

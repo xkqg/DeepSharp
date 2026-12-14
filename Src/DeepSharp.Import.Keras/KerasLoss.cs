@@ -73,7 +73,7 @@ internal readonly record struct KerasLoss(Loss Loss, bool FromLogits)
             return null;
         }
 
-        var settings = new KerasSettings(said.Setting("config", default(JsonElement)), where, faults);
+        var settings = new KerasSettings(said.Config, where, faults);
         var reduction = settings.Setting("reduction", Kept);
 
         if (reduction != Kept)
