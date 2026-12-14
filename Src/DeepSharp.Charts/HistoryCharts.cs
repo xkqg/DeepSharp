@@ -34,7 +34,7 @@ public static class HistoryCharts
         var numbers = Numbers(epochs);
 
         return new FigureBuilder()
-            .WithSize(640, 400)
+            .WithSingleSize()
             .AddSubPlot(1, 1, 1, axes =>
             {
                 axes.WithTitle("loss").SetXLabel("epoch").SetYLabel("loss")
@@ -56,7 +56,7 @@ public static class HistoryCharts
         var epochs = Epochs(history);
 
         return new FigureBuilder()
-            .WithSize(640, 400)
+            .WithSingleSize()
             .AddSubPlot(1, 1, 1, axes => axes
                 .WithTitle("learning rate").SetXLabel("epoch").SetYLabel("learning rate")
                 .Plot(Numbers(epochs), [.. epochs.Select(epoch => epoch.LearningRate)], line => line.Label = "learning rate"))
@@ -68,9 +68,9 @@ public static class HistoryCharts
     {
         ArgumentNullException.ThrowIfNull(history);
 
-        return history.Epochs.Count > 0
-            ? history.Epochs
-            : throw new ArgumentException("A history of no epochs has nothing to draw.", nameof(history));
+        Drawing.Require(history.Epochs.Count, "epoch", nameof(history));
+
+        return history.Epochs;
     }
 
     // Each epoch as a person counts it, from one.

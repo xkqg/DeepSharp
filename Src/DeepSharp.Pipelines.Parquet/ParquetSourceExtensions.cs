@@ -48,8 +48,4 @@ public static class ParquetSourceExtensions
 /// <summary>
 /// The Parquet reader's verb, offered to whichever catalog an application builds.
 /// </summary>
-public sealed class ParquetSteps : IStepContribution
-{
-    /// <inheritdoc />
-    public void AddTo(StepCatalog catalog) => catalog.WithParquet();
-}
+public sealed class ParquetSteps : StepContribution<ReadParquetStep>;

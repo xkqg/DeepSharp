@@ -16,19 +16,13 @@ namespace DeepSharp.Pipelines;
 public readonly record struct ImageShape(int Width, int Height, int Channels)
 {
     /// <summary>How many pixels across.</summary>
-    public int Width { get; } = Width >= 1
-        ? Width
-        : throw new ArgumentOutOfRangeException(nameof(Width), Width, "A picture is at least one pixel across.");
+    public int Width { get; } = ReadImagesStep.WidthKey.Require(Width);
 
     /// <summary>How many pixels down.</summary>
-    public int Height { get; } = Height >= 1
-        ? Height
-        : throw new ArgumentOutOfRangeException(nameof(Height), Height, "A picture is at least one pixel down.");
+    public int Height { get; } = ReadImagesStep.HeightKey.Require(Height);
 
     /// <summary>How many numbers each pixel is: one, three or four.</summary>
-    public int Channels { get; } = Channels is 1 or 3 or 4
-        ? Channels
-        : throw new ArgumentOutOfRangeException(nameof(Channels), Channels, "A pixel is one number for grey, three for red green blue, or four with how much shows through.");
+    public int Channels { get; } = ReadImagesStep.ChannelsKey.Require(Channels);
 }
 
 /// <summary>
@@ -51,11 +45,11 @@ public sealed record ReadImagesStep : IPipelineStep<ReadImagesStep>, IOpensRows,
     private static readonly FilePathParameter PathKey = new(
         "path", "The folder the pictures will be in, when the pipeline runs: a folder to each class, pictures of .png, .jpg, .bmp, .gif or .tga in each.", "pictures");
 
-    private static readonly WholeNumberParameter WidthKey = new("width", "How many pixels across every picture is; one that is not is refused, never resized.", 28) { AtLeast = 1 };
+    internal static readonly WholeNumberParameter WidthKey = new("width", "How many pixels across every picture is; one that is not is refused, never resized.", 28) { AtLeast = 1 };
 
-    private static readonly WholeNumberParameter HeightKey = new("height", "How many pixels down every picture is; one that is not is refused, never resized.", 28) { AtLeast = 1 };
+    internal static readonly WholeNumberParameter HeightKey = new("height", "How many pixels down every picture is; one that is not is refused, never resized.", 28) { AtLeast = 1 };
 
-    private static readonly WholeNumberParameter ChannelsKey = new("channels", "How many numbers each pixel is: 1 for grey, 3 for red green blue, 4 with how much shows through.", 3) { AtLeast = 1 };
+    internal static readonly WholeNumberParameter ChannelsKey = new("channels", "How many numbers each pixel is: 1 for grey, 3 for red green blue, 4 with how much shows through.", 3) { OneOf = [1, 3, 4] };
 
     /// <summary>Declares that the rows come from the pictures of this folder.</summary>
     /// <param name="path">Where the folder will be, when the pipeline runs.</param>
@@ -183,8 +177,4 @@ public static class ImagesSourceExtensions
 }
 
 /// <summary>The picture reader's verb, offered to whichever catalog an application builds.</summary>
-public sealed class ImagesSteps : IStepContribution
-{
-    /// <inheritdoc />
-    public void AddTo(StepCatalog catalog) => catalog.WithImages();
-}
+public sealed class ImagesSteps : StepContribution<ReadImagesStep>;

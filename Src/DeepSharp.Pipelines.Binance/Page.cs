@@ -25,14 +25,14 @@ namespace DeepSharp.Pipelines;
 internal readonly record struct PageAsk(string Symbol, CandleInterval Interval, DateTime From, DateTime To, long Cursor, long? Previous)
 {
     /// <summary>The last moment a candle may open at: a millisecond before the window ends, for the venue's end is inclusive.</summary>
-    public long End => new DateTimeOffset(To).ToUnixTimeMilliseconds() - 1;
+    public long End => To.AsMilliseconds() - 1;
 
     /// <summary>Judges the candles of a page against what was asked.</summary>
     /// <param name="candles">The candles the page holds.</param>
     /// <exception cref="PageFormatException">One is outside the window, off the grid, or not after the one before it.</exception>
     public void Check(IReadOnlyList<Candle> candles)
     {
-        var start = new DateTimeOffset(From).ToUnixTimeMilliseconds();
+        var start = From.AsMilliseconds();
         var before = Previous;
 
         foreach (var candle in candles)
@@ -40,26 +40,25 @@ internal readonly record struct PageAsk(string Symbol, CandleInterval Interval, 
             if (candle.OpenTime < start || candle.OpenTime > End)
             {
                 throw new PageFormatException(
-                    $"the candle that opens at {candle.OpenTime.ToString(CultureInfo.InvariantCulture)} milliseconds is outside the window {Spell(From)} to {Spell(To)} that Binance was asked about");
+                    $"the candle that opens at {candle.OpenTime.ToString(CultureInfo.InvariantCulture)} milliseconds is outside the window {From.Spelled()} to {To.Spelled()} that Binance was asked about");
             }
 
-            var opens = DateTimeOffset.FromUnixTimeMilliseconds(candle.OpenTime).UtcDateTime;
+            var opens = candle.Opens;
 
             if (before is { } last && candle.OpenTime <= last)
             {
-                throw new PageFormatException($"candles are not in order: the one that opens at {Spell(opens)} follows the one that opens at {Spell(DateTimeOffset.FromUnixTimeMilliseconds(last).UtcDateTime)}");
+                throw new PageFormatException($"candles are not in order: the one that opens at {opens.Spelled()} follows the one that opens at {last.AsMoment().Spelled()}");
             }
 
             if (!Interval.Opens(opens))
             {
-                throw new PageFormatException($"a candle of {Interval.Venue} does not open at {Spell(opens)}");
+                throw new PageFormatException($"a candle of {Interval.Venue} does not open at {opens.Spelled()}");
             }
 
             before = candle.OpenTime;
         }
     }
 
-    private static string Spell(DateTime moment) => moment.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture);
 }
 
 /// <summary>A page that was taken: its candles, and what the venue said of the answer that held them.</summary>

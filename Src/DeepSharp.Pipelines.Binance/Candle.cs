@@ -32,4 +32,8 @@ internal readonly record struct Candle(
     string QuoteVolume,
     string Trades,
     string TakerBuyVolume,
-    string TakerBuyQuoteVolume);
+    string TakerBuyQuoteVolume)
+{
+    /// <summary>When the candle opens, universal.</summary>
+    public DateTime Opens => OpenTime.AsMoment();
+}

@@ -28,8 +28,4 @@ public static class MLStepExtensions
 }
 
 /// <summary>The verb this package brings, for a host that assembles its catalog from what it finds.</summary>
-public sealed class MLSteps : IStepContribution
-{
-    /// <inheritdoc />
-    public void AddTo(StepCatalog catalog) => catalog.WithML();
-}
+public sealed class MLSteps : StepContribution<LearnMLStep>;

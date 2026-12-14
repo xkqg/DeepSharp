@@ -28,6 +28,8 @@ public class HistoryChartsTests
         Assert.Equal(history.Epochs.Select(epoch => epoch.ValidationLoss!.Value), lines[1].YData);
         Assert.Equal("epoch", axes.XAxis.Label);
         Assert.Equal("loss", axes.YAxis.Label);
+        Assert.Equal(640, HistoryCharts.LossFigure(history).Width);
+        Assert.Equal(400, HistoryCharts.LossFigure(history).Height);
         Assert.Equal(HistoryCharts.LossFigure(history).ToSvg(), history.LossCurve());
         Assert.StartsWith("<svg", history.LossCurve(), StringComparison.Ordinal);
     }

@@ -140,7 +140,7 @@ public sealed class MeasuresReport
     // One confusion matrix: a class held to a row, a class predicted to a column, each count beside the average's.
     private static void Matrix(StringBuilder html, Part part, Confusion confusion)
     {
-        html.Append("<div>").Append(part.Word()).Append(confusion.Answer is { } answer ? $": {Encoded(answer)}" : string.Empty)
+        html.Append("<div>").Append(Encoded(part.Titled(confusion.Answer)))
             .Append("</div><table><thead><tr><th>held \\ predicted</th>");
 
         foreach (var name in confusion.Classes)

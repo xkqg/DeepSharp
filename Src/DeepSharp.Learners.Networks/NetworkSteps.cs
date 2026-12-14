@@ -28,8 +28,4 @@ public static class NetworkStepExtensions
 }
 
 /// <summary>The verb this package brings, for a host that assembles its catalog from what it finds.</summary>
-public sealed class NetworkSteps : IStepContribution
-{
-    /// <inheritdoc />
-    public void AddTo(StepCatalog catalog) => catalog.WithNetworks();
-}
+public sealed class NetworkSteps : StepContribution<LearnNetworkStep>;

@@ -61,8 +61,4 @@ public static class ExcelSourceExtensions
 /// <summary>
 /// The Excel reader's verb, offered to whichever catalog an application builds.
 /// </summary>
-public sealed class ExcelSteps : IStepContribution
-{
-    /// <inheritdoc />
-    public void AddTo(StepCatalog catalog) => catalog.WithExcel();
-}
+public sealed class ExcelSteps : StepContribution<ReadExcelStep>;

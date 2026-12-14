@@ -67,11 +67,8 @@ internal sealed class VenueWire(HttpClient client)
         {
             using var document = JsonDocument.Parse(reply.Body);
 
-            return document.RootElement.ValueKind == JsonValueKind.Object
-                   && document.RootElement.TryGetProperty("serverTime", out var time)
-                   && time.ValueKind == JsonValueKind.Number
-                   && time.TryGetInt64(out var milliseconds)
-                ? DateTimeOffset.FromUnixTimeMilliseconds(milliseconds).UtcDateTime
+            return document.RootElement.Int64Of("serverTime") is { } milliseconds
+                ? milliseconds.AsMoment()
                 : throw new PageFormatException("it is not the venue's clock, which is an object with a serverTime");
         }
         catch (JsonException)
@@ -93,7 +90,7 @@ internal sealed class VenueWire(HttpClient client)
         {
             using var document = JsonDocument.Parse(reply.Body);
 
-            if (document.RootElement.ValueKind != JsonValueKind.Object || !document.RootElement.TryGetProperty("rateLimits", out var limits) || limits.ValueKind != JsonValueKind.Array)
+            if (document.RootElement.ListOf("rateLimits") is not { } limits)
             {
                 return null;
             }

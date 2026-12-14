@@ -173,6 +173,13 @@ public class IndicatorTests
     }
 
     [Fact]
+    public void AnIndicatorNoRowOfTheTableDescribes_IsRefused_NeverReadAsAnother()
+    {
+        Assert.All(Enum.GetValues<Indicator>(), kind => Assert.InRange(AddIndicatorStep.Needs(kind), 1, 4));
+        Assert.Throws<ArgumentOutOfRangeException>(() => AddIndicatorStep.Needs((Indicator)999));
+    }
+
+    [Fact]
     public void TheIndicatorWordAnEarlierReleasePublished_DeclaresTheStepItNames()
     {
         // 0.4.0 published an indicator said in five parameters, and code written against it still calls it. It is kept,
