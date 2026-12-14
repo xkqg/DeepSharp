@@ -353,6 +353,10 @@ public static class MetricExtensions
         /// <summary>Whether a measure is taken of an interval, which only a model that was given one has.</summary>
         /// <returns><see langword="true"/> for coverage and width.</returns>
         internal bool MeasuresAnInterval() => metric is Metric.Coverage or Metric.Width;
+
+        /// <summary>Whether a measure is the better the higher it is.</summary>
+        /// <returns><see langword="true"/> for r2, accuracy, precision, recall, f1 and auc.</returns>
+        internal bool RisesWhenBetter() => metric is Metric.R2 or Metric.Accuracy or Metric.Precision or Metric.Recall or Metric.F1 or Metric.Auc;
     }
 
     extension(INamesTheMeasures report)

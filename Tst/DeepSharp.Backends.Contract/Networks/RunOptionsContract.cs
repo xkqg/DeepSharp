@@ -169,18 +169,20 @@ public abstract class RunOptionsContract(ITensorBackend engine)
     public void AnEpochJudgedByTheAverage_IsJudgedByTheAveragedWeights_AndTheRunTrainsOnTheWeightsAsTheyStand()
     {
         // The last epoch is judged by the averages the run then ends holding, so its loss is the loss of the network it ends
-        // as; and judging reads the validation rows and changes nothing, so the weights the run trains are the ones the run
-        // that judges by them trains, to the bit.
+        // as; the judge it watches is asked while the averages stand in the weights' place, so what it works out of the network
+        // is that loss again; and judging reads the validation rows and changes nothing, so the weights the run trains are the
+        // ones the run that judges by them trains, to the bit.
         var judged = Walked();
         var raw = Walked();
         var compiled = judged.Network.Compile(new Sgd(0.1), new BinaryCrossEntropy());
-        var history = compiled.Fit(Rows(), Rows(), new FitOptions(seed: 1) { Backend = _backend, Epochs = 3, BatchSize = 4, Average = 0.9, JudgedByAverage = true });
+        var history = compiled.Fit(Rows(), Rows(), new FitOptions(seed: 1) { Backend = _backend, Epochs = 3, BatchSize = 4, Average = 0.9, JudgedByAverage = true, EarlyStopping = new EarlyStopping { Patience = 3, Watching = new LossWorkedOutAgain(new BinaryCrossEntropy()) } });
         var plain = raw.Network.Compile(new Sgd(0.1), new BinaryCrossEntropy())
             .Fit(Rows(), Rows(), new FitOptions(seed: 1) { Backend = _backend, Epochs = 3, BatchSize = 4, Average = 0.9 });
         var rows = Rows();
         var heldAtTheEnd = new BinaryCrossEntropy().Of(judged.Network.Forward(rows.Features, Pass.Evaluation(_backend)), rows.Answers, _backend).Values[0];
 
         Assert.Equal(heldAtTheEnd, history.Epochs[^1].ValidationLoss!.Value, 6);
+        Assert.All(history.Epochs, epoch => Assert.Equal(epoch.ValidationLoss!.Value, epoch.Watched!.Value, 6));
         Assert.NotEqual(plain.Epochs.Select(epoch => epoch.ValidationLoss), history.Epochs.Select(epoch => epoch.ValidationLoss));
         Assert.Equal(plain.Epochs.Select(epoch => epoch.Loss), history.Epochs.Select(epoch => epoch.Loss));
         Assert.Equal(Bits(raw.Network), Bits(judged.Network));

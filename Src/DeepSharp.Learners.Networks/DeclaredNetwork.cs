@@ -196,15 +196,16 @@ public static class TrainExtensions
         step.Layers
             .Described(prepared)
             .Compile(step.Optimizer.Moved(), JudgedFor(step.Loss, prepared.Declaration.Output), step.Schedule.Scheduled())
-            .Fit(prepared, OptionsFor(step, controls));
+            .Fit(prepared, OptionsFor(step, controls, prepared));
 
     // What a step says of how its run goes, as a run of FitOptions: every door that trains a declared network's layers
-    // builds its options here, and nowhere else, so a step means the same run wherever it is trained from.
-    internal static FitOptions OptionsFor(LearnNetworkStep step, RunControls controls) => new(step.Seed)
+    // builds its options here, and nowhere else, so a step means the same run wherever it is trained from — a measure its
+    // stopping watches taken of the rows it is prepared on, where it is handed them.
+    internal static FitOptions OptionsFor(LearnNetworkStep step, RunControls controls, PreparedData? measuredOn) => new(step.Seed)
     {
         Epochs = step.Epochs,
         BatchSize = step.Batch,
-        EarlyStopping = step.Stopping.Stops(),
+        EarlyStopping = step.Stopping.Stops(measuredOn),
         GradientClip = step.Clip > 0 ? new GradientClip(step.Clip) : null,
         ClipValue = step.ClipValue > 0 ? step.ClipValue : null,
         StepEvery = step.StepEvery,

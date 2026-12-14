@@ -25,7 +25,7 @@ public class StudyObjectivesTests
         {
             Sampler = new RandomSampler(11),
             Trials = trials,
-            Objectives = objectives ?? (networks => [networks[0].ValidationLoss(), networks[0].Network.Parameters().Sum(parameter => (double)parameter.Value.Shape.Count)]),
+            Objectives = objectives ?? (networks => [networks[0].Watched(), networks[0].Network.Parameters().Sum(parameter => (double)parameter.Value.Shape.Count)]),
         };
 
     private static Trial Finished(int number, IReadOnlyList<double> mean) => new(number, new Candidate([]), null!, []) { ObjectiveScores = [mean] };
@@ -169,7 +169,7 @@ public class StudyObjectivesTests
             Sampler = new RandomSampler(11),
             Trials = 1,
             Score = _ => 0,
-            Objectives = networks => [networks[0].ValidationLoss(), 0],
+            Objectives = networks => [networks[0].Watched(), 0],
         };
 
         var refused = Assert.Throws<InvalidOperationException>(() => scored.Run(deal => StudyTests.Passengers(deal), TestContext.Current.CancellationToken));
@@ -186,8 +186,8 @@ public class StudyObjectivesTests
         {
             Sampler = new RandomSampler(11),
             Trials = 1,
-            Judge = networks => networks.Sum(network => network.ValidationLoss()),
-            Objectives = networks => [networks[0].ValidationLoss(), 0],
+            Judge = networks => networks.Sum(network => network.Watched()),
+            Objectives = networks => [networks[0].Watched(), 0],
         };
 
         var refused = Assert.Throws<InvalidOperationException>(() => judged.Run((candidate, deal) => [StudyTests.Passengers(deal)], TestContext.Current.CancellationToken));
@@ -202,7 +202,7 @@ public class StudyObjectivesTests
         {
             Sampler = new RandomSampler(11),
             Trials = 1,
-            Objectives = networks => [networks[0].ValidationLoss(), 0],
+            Objectives = networks => [networks[0].Watched(), 0],
             Pruner = _ => false,
         };
 
@@ -218,7 +218,7 @@ public class StudyObjectivesTests
         {
             Sampler = new RandomSampler(11),
             Trials = 1,
-            Objectives = networks => [networks[0].ValidationLoss(), 0],
+            Objectives = networks => [networks[0].Watched(), 0],
             DealStopper = _ => false,
         };
 

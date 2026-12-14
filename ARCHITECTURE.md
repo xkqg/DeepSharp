@@ -3201,6 +3201,17 @@ least fall that counts, and the run stops once it has waited as long as its pati
 every slot, the running statistics too. A loss that is not a finite number — a batch's, or an epoch's on the validation
 rows — is refused with where it happened, since training or judging by it would learn nothing.
 
+What an epoch is judged by is early stopping's judge (`EpochJudge`), Keras's `monitor` and `mode`: the validation loss
+unless said, or a number of the caller's, better lower or higher as the judge says, with the least fall counted in that number.
+A measure of the validation rows is a judge in the learners' package (`MetricJudge`), since the core names no measure; it
+measures as the report does, in the answer's own units. The judge is asked inside the swap that puts the averages in the
+weights' place, so a run judged by its average is judged by the network it would end holding, and it only chooses an epoch:
+the validation rows are answered and measured, never learned from. An epoch keeps the number it was judged by only where it
+differs from its validation loss, so every epoch written before reads as judged by that loss. A checkpoint records the judge
+by its name, and a run goes on from it under no other. What a checkpoint records of a run beside its batch size and its early
+stopping's numbers is one table (`RunOption`) — what the options say, the key and the version a file writes it from, how a
+file is read and how a refusal names it — so the judge is one row of it rather than a line in each of them.
+
 Gradients can be clipped by their norm together, PyTorch's `clip_grad_norm_`: the norm of the norms of the parameters'
 gradients, each tensor counted once, and when the most norm over that norm plus a millionth is below one every gradient is
 scaled by it. Otherwise the gradients pass untouched, to the last bit, so a clip they never reach changes no run. It is

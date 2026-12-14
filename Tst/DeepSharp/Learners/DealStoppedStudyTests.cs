@@ -38,7 +38,7 @@ public class DealStoppedStudyTests
             Sampler = new RandomSampler(11),
             Trials = trials,
             Deals = deals,
-            Judge = networks => networks.Sum(network => network.ValidationLoss()),
+            Judge = networks => networks.Sum(network => network.Watched()),
             DealStopper = dealStopper,
         };
 

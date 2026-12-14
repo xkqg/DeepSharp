@@ -22,6 +22,9 @@ public sealed partial class CompiledNetwork
         // the last average moved a share of the way to the parameter.
         private readonly Dictionary<Parameter, Tensor> _averages = [];
 
+        // What every epoch is judged by: the validation loss, unless the run's early stopping watches another number.
+        private readonly EpochJudge _judge = options.EarlyStopping?.Watching ?? new ValidationLossJudge();
+
         // The loss scale of the step in hand, when the run scales its loss: the options' scale, or where a checkpoint left it.
         private LossScaler? _scaler = options.LossScale is { } scale ? new LossScaler(scale, new ScalerState(scale.Initial, 0)) : null;
 
@@ -152,9 +155,10 @@ public sealed partial class CompiledNetwork
             }
         }
 
-        // The loss on rows the network is judged by: evaluation passes a batch at a time, each weighted by the rows it held — by
-        // the averages in the weights' place, while the run judges by them, and the weights put back after.
-        internal double Evaluate(TrainingData rows, int epoch)
+        // The loss on rows the network is judged by — evaluation passes a batch at a time, each weighted by the rows it held — and
+        // the number the run's judge makes of it: both by the averages in the weights' place, while the run judges by them, and
+        // the weights put back after.
+        internal Judging Evaluate(TrainingData rows, int epoch)
         {
             if (!options.JudgedByAverage || _averages.Count == 0)
             {
@@ -187,7 +191,7 @@ public sealed partial class CompiledNetwork
                 named => named.Path,
                 named => named.Slot is Parameter parameter && _averages.TryGetValue(parameter, out var average) ? average : named.Slot.Value);
 
-        private double Judged(TrainingData rows, int epoch)
+        private Judging Judged(TrainingData rows, int epoch)
         {
             options.Cancellation.ThrowIfCancellationRequested();
 
@@ -210,7 +214,17 @@ public sealed partial class CompiledNetwork
                 total += (double)value * batch.Count;
             }
 
-            return total / rows.Count;
+            var loss = total / rows.Count;
+            var watched = _judge.Judged(compiled, rows, loss, _backend);
+
+            if (!double.IsFinite(watched))
+            {
+                throw new InvalidOperationException(string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"Epoch {epoch + 1} is judged by {_judge.Name}, which said {watched}, not a finite number: no epoch can be judged by it."));
+            }
+
+            return new Judging(loss, watched);
         }
 
         // The loss of a batch, each row by its weight: over the variants of each row, for a network that answers with several.

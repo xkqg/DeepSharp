@@ -158,7 +158,7 @@ public sealed class StudyInParallelTests
 
                 gate?.Ended(place);
 
-                return Refused(place) ?? trained.ValidationLoss();
+                return Refused(place) ?? trained.Watched();
             }
 
             var study = Name == "median pruner"

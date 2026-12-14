@@ -158,13 +158,13 @@ public sealed partial class CompiledNetwork
         {
             var rate = Schedule.RateAfter([.. epochs.Select(each => each.Loss)], Optimizer.Rate);
             var trained = loop.Train(train, number, rate);
-            var validationLoss = watched ? loop.Evaluate(validation!, number) : (double?)null;
+            var judging = watched ? loop.Evaluate(validation!, number) : (Judging?)null;
 
-            epochs.Add(new Epoch(number, trained.Loss, validationLoss, rate) { Skipped = trained.Skipped });
+            epochs.Add(new Epoch(number, trained.Loss, judging?.Loss, rate) { Skipped = trained.Skipped, Watched = judging?.Watched });
 
             var improved = false;
 
-            if (validationLoss is { } judged)
+            if (judging is { Watched: var judged })
             {
                 judgement = judgement?.After(number, judged, options.EarlyStopping) ?? Judgement.First(number, judged);
                 improved = judgement.BestEpoch == number;
@@ -185,16 +185,21 @@ public sealed partial class CompiledNetwork
 
         // The best epoch, where the run restores it, is what it ends holding — the best average, when epochs were judged by the
         // average — and the averages take the weights' place otherwise.
-        if (options.EarlyStopping is { RestoreBest: true } && judgement?.BestSlots is { } best)
+        var restored = options.EarlyStopping is { RestoreBest: true } && judgement?.BestSlots is not null;
+
+        if (restored)
         {
-            loop.Restore(best);
+            loop.Restore(judgement!.BestSlots!);
         }
         else
         {
             loop.ApplyAverages();
         }
 
-        return new History(options.Seed, epochs, judgement?.BestEpoch, judgement is { Stops: true } ? Stopping.NoLongerImproving : Stopping.AllEpochsRan);
+        return new History(options.Seed, epochs, judgement?.BestEpoch, judgement is { Stops: true } ? Stopping.NoLongerImproving : Stopping.AllEpochsRan)
+        {
+            EpochHeld = restored ? judgement!.BestEpoch : epochs[^1].Number,
+        };
     }
 
     // The layers a run is asked to work out again are layers the network has, by the path each stands at: checked before anything is
@@ -367,4 +372,7 @@ public sealed partial class CompiledNetwork
 
     // What an epoch of the loop came to: its loss, and how many of its steps were skipped because their gradients were not numbers.
     private readonly record struct Trained(double Loss, int Skipped);
+
+    // What an epoch was judged by: its loss on the validation rows, and the number the run's judge made of it.
+    private readonly record struct Judging(double Loss, double Watched);
 }

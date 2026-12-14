@@ -112,9 +112,9 @@ internal sealed class PartReader(NetworkText text, string[] here, JsonElement pa
     /// holds neither, and so says nothing of them; nothing too, with every fault noted, when either cannot be read.
     /// </summary>
     /// <remarks>
-    /// A part records both: one that holds only one of them, or — from the second version — neither, is refused. The norm the
-    /// run's gradients were clipped to is read where the part holds it, from the third version on; a part that holds none says
-    /// they were never clipped.
+    /// A part records both: one that holds only one of them, or — from the second version — neither, is refused. Each option of
+    /// <see cref="RunOption.All"/> is read where the part holds it, from the version that first says it on; a part that holds
+    /// none says the run went as a run that says nothing of it goes.
     /// </remarks>
     private Pace? PaceOf()
     {
@@ -135,25 +135,19 @@ internal sealed class PartReader(NetworkText text, string[] here, JsonElement pa
         }
 
         var stopping = EarlyStoppingOf(earlyStopping);
-        var clip = ClipOf(clipNorm);
-        var clipValue = OptionOf<double>(
-            new RunOption(ClipValueKey, PartSince.ClipValue, "a number above nothing"),
-            value => value.AsNumber() is { } bound && bound.IsAboveNothing() ? bound : null);
-        var stepEvery = OptionOf<int>(
-            new RunOption(StepEveryKey, PartSince.StepEvery, "a whole number from two"),
-            value => value.AsWhole() is { } whole && whole >= 2 ? whole : null);
-        var average = OptionOf<double>(
-            new RunOption(AverageKey, PartSince.Average, "a number above nothing and below one"),
-            value => value.AsNumber() is { } share && share.IsAboveNothing() && share < 1 ? share : null);
-        var judged = OptionOf<bool>(
-            new RunOption(JudgedByAverageKey, PartSince.JudgedByAverage, "true"),
-            value => value.ValueKind == JsonValueKind.True ? true : null);
+        var said = new Dictionary<string, object>();
+
+        foreach (var option in RunOption.All)
+        {
+            if (OptionOf(option) is { } value)
+            {
+                said[option.Key] = value;
+            }
+        }
 
         var scale = ScaleOf();
 
-        return rows is { } size
-            ? new Pace(size, stopping) { Clip = clip, ClipValue = clipValue, StepEvery = stepEvery ?? 1, Average = average, JudgedByAverage = judged ?? false, LossScale = scale?.Options }
-            : null;
+        return rows is { } size ? new Pace(size, stopping) { Said = said, LossScale = scale?.Options } : null;
     }
 
     /// <summary>Where the run's loss scale had got to; nothing when the part names none, or it cannot be read.</summary>
@@ -218,11 +212,9 @@ internal sealed class PartReader(NetworkText text, string[] here, JsonElement pa
         }
     }
 
-    // What a run did beside the pace the earlier versions could say: written from the version that first says it on, where it is
-    // anything but the default, and refused in an earlier one, which cannot say it, and where it is written as anything but what
-    // it is.
-    private TValue? OptionOf<TValue>(RunOption option, Func<JsonElement, TValue?> read)
-        where TValue : struct
+    // An option of a run: written from the version that first says it on, where it is anything but what a run that says nothing
+    // of it goes as, and refused in an earlier one, which cannot say it, and where it is written as anything but what it is.
+    private object? OptionOf(RunOption option)
     {
         if (part.Member(option.Key) is not { } written)
         {
@@ -238,7 +230,7 @@ internal sealed class PartReader(NetworkText text, string[] here, JsonElement pa
             return null;
         }
 
-        if (read(written) is { } value)
+        if (option.Read(written) is { } value)
         {
             return value;
         }
@@ -247,12 +239,6 @@ internal sealed class PartReader(NetworkText text, string[] here, JsonElement pa
 
         return null;
     }
-
-    /// <summary>An option of a run a training part may say: its key, the row of the table that says what it says and from which version, and how it is written.</summary>
-    /// <param name="Key">The key it stands under.</param>
-    /// <param name="Since">What it says, as a refusal names it, and the version of a training part that first says it.</param>
-    /// <param name="Shape">How it is written, as a refusal names it.</param>
-    private readonly record struct RunOption(string Key, PartSince Since, string Shape);
 
     // The loss scale a part names: what the run was told, and where the scale stood.
     private readonly record struct ScaleRead(LossScale Options, ScalerState State);
@@ -272,7 +258,7 @@ internal sealed class PartReader(NetworkText text, string[] here, JsonElement pa
     public Dictionary<string, Tensor>? AveragedOf(Dictionary<string, Slot> slots, Pace? pace)
     {
         var written = part.Member(AveragedKey);
-        var keeps = pace?.Average is not null;
+        var keeps = pace?.Said.ContainsKey(AverageKey) is true;
 
         if (written is null && !keeps)
         {
@@ -439,19 +425,25 @@ internal sealed class PartReader(NetworkText text, string[] here, JsonElement pa
             var validation = epoch.Member(ValidationLossKey);
 
             var skipped = epoch.Member(SkippedKey);
+            var watched = epoch.Member(WatchedKey);
 
             if (skipped is not null && PartSince.Skipped.Cannot(version))
             {
                 text.Fault([.. at, SkippedKey], PartSince.Skipped.Refusal(SkippedKey, version));
             }
+            else if (watched is not null && PartSince.Watched.Cannot(version))
+            {
+                text.Fault([.. at, WatchedKey], PartSince.Watched.Refusal(WatchedKey, version));
+            }
             else if (epoch.Member(NumberKey)?.AsWhole() == place
                 && epoch.Member(EpochLossKey)?.AsNumber() is { } loss
                 && epoch.Member(LearningRateKey)?.AsNumber() is { } rate
                 && (validation is null || validation.Value.AsNumber() is not null)
-                && (skipped is null || skipped.Value.AsWhole() is >= 1))
+                && (skipped is null || skipped.Value.AsWhole() is >= 1)
+                && (watched is null || (validation is not null && watched.Value.AsNumber() is not null)))
             {
-                Only(epoch, at, NumberKey, EpochLossKey, ValidationLossKey, LearningRateKey, SkippedKey);
-                history.Add(new Epoch(place, loss, validation?.AsNumber(), rate) { Skipped = skipped?.AsWhole() ?? 0 });
+                Only(epoch, at, NumberKey, EpochLossKey, ValidationLossKey, LearningRateKey, SkippedKey, WatchedKey);
+                history.Add(new Epoch(place, loss, validation?.AsNumber(), rate) { Skipped = skipped?.AsWhole() ?? 0, Watched = watched?.AsNumber() });
             }
             else
             {
@@ -618,34 +610,6 @@ internal sealed class PartReader(NetworkText text, string[] here, JsonElement pa
         Only(stopping, at, PatienceKey, MinDeltaKey, RestoreBestKey);
 
         return new EarlyStopping { Patience = patience, MinDelta = minDelta, RestoreBest = restoreBest };
-    }
-
-    // The clip the run's gradients went under: nothing where the part holds no norm — and nothing, with its fault noted, where
-    // it holds one that is no number above nothing, or holds one at all in a part of a version that cannot say it.
-    private GradientClip? ClipOf(JsonElement? written)
-    {
-        if (written is null)
-        {
-            return null;
-        }
-
-        string[] at = [.. _here, ClipNormKey];
-
-        if (PartSince.ClipNorm.Cannot(version))
-        {
-            text.Fault(at, PartSince.ClipNorm.Refusal(ClipNormKey, version));
-
-            return null;
-        }
-
-        if (written.Value.AsNumber() is { } norm && norm.IsAboveNothing())
-        {
-            return new GradientClip(norm);
-        }
-
-        text.Fault(at, $"The norm the run's gradients were clipped to is written under '{ClipNormKey}', as a number above nothing.");
-
-        return null;
     }
 
     // A list of names written here; nothing when it is anything else.

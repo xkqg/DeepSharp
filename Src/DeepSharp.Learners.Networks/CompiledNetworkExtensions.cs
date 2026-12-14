@@ -63,8 +63,7 @@ public static class CompiledNetworkExtensions
             var train = prepared.Batch(Part.Train, TrainedNetwork.FeatureNeeds);
             var validation = prepared.Batch(Part.Validation, TrainedNetwork.FeatureNeeds);
             var history = compiled.Fit(Handed(train, prepared), validation.RowCount > 0 ? Handed(validation, prepared) : null, options);
-            var epoch = options.EarlyStopping is { RestoreBest: true } && history.BestEpoch is { } best ? best : history.Epochs[^1].Number;
-            var trainedOn = TrainedNetwork.TrainedOnOf(prepared, train, options.Seed, epoch);
+            var trainedOn = TrainedNetwork.TrainedOnOf(prepared, train, options.Seed, history.EpochHeld);
             var chunking = new Chunking(options.Backend, options.BatchSize);
             var measures = prepared.Declaration.Report is { } report
                 ? prepared.Measure([.. report.Parts.Distinct().Select(part => Predicted(compiled, prepared.Batch(part, TrainedNetwork.FeatureNeeds), chunking, trainedOn))])

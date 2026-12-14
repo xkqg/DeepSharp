@@ -16,7 +16,7 @@ namespace DeepSharp.Tests.Backends.Contract;
 /// under the seed, the batches and the early stopping it was taken under, on the engine it was taken on, and refused under
 /// any other.
 /// </summary>
-public abstract class LoopContract(ITensorBackend engine)
+public abstract partial class LoopContract(ITensorBackend engine)
 {
     private readonly ITensorBackend _backend = engine;
 
@@ -114,20 +114,6 @@ public abstract class LoopContract(ITensorBackend engine)
 
         Assert.All(history.Epochs, epoch => Assert.Null(epoch.ValidationLoss));
         Assert.Null(history.BestEpoch);
-    }
-
-    [Fact]
-    public void EarlyStoppingByKerassDefaults_StopsAtTheFirstEpochThatDoesNotImprove()
-    {
-        // The training rows teach twice the input and the validation rows want minus twice it, so every epoch that learns the
-        // one is worse at the other: the second epoch does not improve, and with no patience the run stops there.
-        var history = new LayerStack(new Dense(1, 1, Draws()))
-            .Compile(new Sgd(0.05), new MeanSquaredError())
-            .Fit(Sloped(64, 2), Sloped(16, -2), new FitOptions(seed: 3) { Backend = _backend, Epochs = 10, EarlyStopping = new EarlyStopping() });
-
-        Assert.Equal(2, history.Epochs.Count);
-        Assert.Equal(0, history.BestEpoch);
-        Assert.Equal(Stopping.NoLongerImproving, history.Stopped);
     }
 
     [Fact]
@@ -276,27 +262,6 @@ public abstract class LoopContract(ITensorBackend engine)
             "The checkpoint was taken of a run in batches of 32, and going on in batches of 16 would take other rows into every step. (Parameter 'options')",
             wrong.Message);
         Assert.Equal(before, network.Slots().Select(slot => slot.Slot.Value));
-    }
-
-    [Theory]
-    [InlineData("10 0 best", "3 0 best", "whose early stopping had a patience of 10, and going on with a patience of 3 would stop it by another rule.")]
-    [InlineData("10 0 best", "10 0.01 best",
-        "whose early stopping counted a fall of more than 0 as better, and going on counting a fall of more than 0.01 as better would stop it by another rule.")]
-    [InlineData("10 0 best", "10 0 last", "that ends holding its best epoch's weights, and going on without restoring them would end it holding its last.")]
-    [InlineData("10 0 last", "10 0 best", "that ends holding its last epoch's weights, and going on restoring the best would end it holding its best epoch's.")]
-    [InlineData("10 0 best", "none", "with early stopping, and going on without it would never stop it early.")]
-    [InlineData("none", "10 0 best", "with no early stopping, and going on with early stopping would stop it by a rule it never ran under.")]
-    public void AResumeUnderOtherEarlyStopping_IsRefused_NamingWhatDiffers(string taken, string handed, string says)
-    {
-        var kept = new List<Checkpoint>();
-        var network = new LayerStack(new Dense(1, 1, Draws()));
-        network.Compile(new Sgd(0.05), new MeanSquaredError())
-            .Fit(Sloped(64, 2), Sloped(16, 2), new FitOptions(seed: 3) { Backend = _backend, Epochs = 2, EarlyStopping = EarlyStoppingOf(taken), Checkpoints = new Checkpoints(kept.Add) });
-
-        var wrong = Assert.Throws<ArgumentException>(() => network.Compile(new Sgd(0.05), new MeanSquaredError())
-            .Fit(Sloped(64, 2), Sloped(16, 2), new FitOptions(seed: 3) { Backend = _backend, Epochs = 4, EarlyStopping = EarlyStoppingOf(handed), ResumeFrom = kept[0] }));
-
-        Assert.Equal($"The checkpoint was taken of a run {says} (Parameter 'options')", wrong.Message);
     }
 
     [Fact]
@@ -870,17 +835,6 @@ public abstract class LoopContract(ITensorBackend engine)
             Assert.Equal(expected[at], actual.Values[at], Math.Max(1e-9, Math.Abs(expected[at]) * 2e-5));
         }
     }
-
-    // Early stopping as a theory writes it: none, or its patience, its least fall that counts, and whether the run ends
-    // holding its best epoch or its last.
-    private static EarlyStopping? EarlyStoppingOf(string said) => said.Split(' ') is [var patience, var minDelta, var end]
-        ? new EarlyStopping
-        {
-            Patience = int.Parse(patience, CultureInfo.InvariantCulture),
-            MinDelta = double.Parse(minDelta, CultureInfo.InvariantCulture),
-            RestoreBest = end == "best",
-        }
-        : null;
 
     // Rows marked by their number in the first column, over 1024 so no step overshoots, a second column of noise, and an
     // answer made of both.

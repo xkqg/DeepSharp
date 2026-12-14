@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using DeepSharp.Networks;
 using DeepSharp.Tensors;
+using DeepSharp.Tests.Backends.Contract;
 
 namespace DeepSharp.Tests.Networks;
 
@@ -143,6 +144,7 @@ public class RunOptionsTests
             new("clipValue", PartSince.ClipValue, new FitOptions(seed: 3) { Epochs = 1, BatchSize = 2, ClipValue = 0.5 }),
             new("stepEvery", PartSince.StepEvery, new FitOptions(seed: 3) { Epochs = 1, BatchSize = 2, StepEvery = 2 }),
             new("average", PartSince.Average, new FitOptions(seed: 3) { Epochs = 1, BatchSize = 2, Average = 0.9 }),
+            new("watch", PartSince.Watched, new FitOptions(seed: 3) { Epochs = 1, BatchSize = 2, EarlyStopping = new EarlyStopping { Watching = new HigherLoss(turned: true) } }),
         ];
 
         foreach (var each in cases)
@@ -152,6 +154,10 @@ public class RunOptionsTests
             using var document = JsonDocument.Parse(written);
 
             Assert.Equal(each.Since.From, document.RootElement.GetProperty("training").GetProperty("version").GetInt32());
+
+            var read = NetworkDocument.ReadCheckpoint(written, "network", "training", NetworkCatalog.BuiltIn());
+
+            Assert.Equal(written, WrittenAgain(read.Run.Compiled, read.Run.Checkpoint));
 
             var earlier = written.Replace($"\"version\":{each.Since.From}", $"\"version\":{each.Since.From - 1}", StringComparison.Ordinal);
             var refused = Assert.Throws<NetworkFileException>(() => NetworkDocument.ReadCheckpoint(earlier, "network", "training", NetworkCatalog.BuiltIn()));
@@ -168,7 +174,7 @@ public class RunOptionsTests
     {
         var (written, _) = Written(Network().Compile(new Adam(0.05), new BinaryCrossEntropy()), new FitOptions(seed: 3) { Epochs = 1, BatchSize = 2 });
 
-        foreach (var key in new[] { "clipValue", "stepEvery", "\"average\"", "averaged" })
+        foreach (var key in new[] { "clipValue", "stepEvery", "\"average\"", "averaged", "watch" })
         {
             Assert.DoesNotContain(key, written, StringComparison.Ordinal);
         }
@@ -259,6 +265,7 @@ public class RunOptionsTests
             ClipValue = options.ClipValue,
             GradientClip = options.GradientClip,
             Average = options.Average,
+            EarlyStopping = options.EarlyStopping,
             Checkpoints = new Checkpoints(checkpoint =>
             {
                 kept = checkpoint;
@@ -266,7 +273,7 @@ public class RunOptionsTests
             }),
         };
 
-        compiled.Fit(Rows(), validation: null, run);
+        compiled.Fit(Rows(), options.EarlyStopping is null ? null : Rows(), run);
 
         return (text!, kept!);
     }
@@ -282,7 +289,7 @@ public class RunOptionsTests
     [InlineData(null, null, 0.9, 0.9, null)]
     public void AClipOfEachValueAndAnAverage_AreEachNamedByWhatTheyDo_WhenARunGoesOnUnderOthers(double? takenClip, double? handedClip, double? takenAverage, double? handedAverage, string? says)
     {
-        var taken = new Pace(32, null) { ClipValue = takenClip, Average = takenAverage };
+        var taken = Pace.Of(new FitOptions(seed: 1) { ClipValue = takenClip, Average = takenAverage });
         var handed = new FitOptions(seed: 1) { ClipValue = handedClip, Average = handedAverage };
 
         var unlike = taken.Unlike(handed).ToArray();
@@ -300,7 +307,7 @@ public class RunOptionsTests
     [Fact]
     public void AWindowOfBatches_IsNamedByHowOftenAStepWasTaken_WhenARunGoesOnUnderAnother()
     {
-        var unlike = new Pace(32, null) { StepEvery = 3 }.Unlike(new FitOptions(seed: 1) { StepEvery = 2 }).ToArray();
+        var unlike = Pace.Of(new FitOptions(seed: 1) { StepEvery = 3 }).Unlike(new FitOptions(seed: 1) { StepEvery = 2 }).ToArray();
 
         Assert.Equal(
             "The checkpoint was taken of a run that took a step once every 3 batches, and going on taking one once every 2 batches would take other rows into every step.",

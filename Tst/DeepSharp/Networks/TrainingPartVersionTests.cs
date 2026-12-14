@@ -55,11 +55,11 @@ public class TrainingPartVersionTests
         Assert.IsType<SaysMore>(read.Run.Compiled.Optimizer);
         Assert.Equal(written, Written(read.Run.Compiled, read.Run.Checkpoint));
 
-        var later = written.Replace("\"version\":5", "\"version\":10", StringComparison.Ordinal);
+        var later = written.Replace("\"version\":5", $"\"version\":{NetworkDocument.Version + 1}", StringComparison.Ordinal);
         var refused = Assert.Throws<NetworkFileException>(() => NetworkDocument.ReadCheckpoint(later, "network", "training", catalog));
 
-        Assert.Contains("version 10", refused.Message, StringComparison.Ordinal);
-        Assert.Contains("up to version 9", refused.Message, StringComparison.Ordinal);
+        Assert.Contains($"version {NetworkDocument.Version + 1}", refused.Message, StringComparison.Ordinal);
+        Assert.Contains($"up to version {NetworkDocument.Version}", refused.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -111,14 +111,14 @@ public class TrainingPartVersionTests
             var window = (combination & 4) != 0;
             var average = (combination & 8) != 0;
             var judged = (combination & 16) != 0;
-            var pace = new Pace(32, null)
+            var pace = Pace.Of(new FitOptions(seed: 1)
             {
-                Clip = clip ? new GradientClip(1) : null,
+                GradientClip = clip ? new GradientClip(1) : null,
                 ClipValue = clipValue ? 0.5 : null,
                 StepEvery = window ? 2 : 1,
                 Average = average ? 0.9 : null,
                 JudgedByAverage = judged,
-            };
+            });
 
             var expected = judged ? 6 : clipValue || window || average ? 5 : clip ? 3 : 2;
 
@@ -127,7 +127,7 @@ public class TrainingPartVersionTests
     }
 
     [Fact]
-    public void TheVersionAFileOfThisLibraryCanBe_IsTheNinth() => Assert.Equal(9, NetworkDocument.Version);
+    public void TheVersionAFileOfThisLibraryCanBe_IsTheTenth() => Assert.Equal(10, NetworkDocument.Version);
 
     [Fact]
     public void ARunWhoseScheduleFollowsTheTrainingLoss_IsWrittenAsTheEighthVersion_AndAnOlderLibraryRefusesItByItsNumber()
@@ -142,8 +142,8 @@ public class TrainingPartVersionTests
         Assert.IsType<TrainingPlateau>(read.Run.Compiled.Schedule);
         Assert.Equal(written, Written(read.Run.Compiled, read.Run.Checkpoint));
         Assert.Contains(
-            "version 9",
-            Assert.Throws<NetworkFileException>(() => NetworkDocument.ReadCheckpoint(written.Replace("\"version\":8", "\"version\":10", StringComparison.Ordinal), "network", "training", NetworkCatalog.BuiltIn())).Message,
+            $"version {NetworkDocument.Version}",
+            Assert.Throws<NetworkFileException>(() => NetworkDocument.ReadCheckpoint(written.Replace("\"version\":8", $"\"version\":{NetworkDocument.Version + 1}", StringComparison.Ordinal), "network", "training", NetworkCatalog.BuiltIn())).Message,
             StringComparison.Ordinal);
     }
 
