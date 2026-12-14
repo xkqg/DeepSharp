@@ -25,7 +25,7 @@ internal readonly record struct HeldBack(double Predict, double Calibration)
     /// <exception cref="ArgumentOutOfRangeException">The share is not a share.</exception>
     /// <exception cref="InvalidOperationException">A share is already held back to predict on.</exception>
     internal HeldBack Predicting(double share) =>
-        this with { Predict = Checked(share, Predict, "predict on", $"holds {Predict} back to predict on") };
+        this with { Predict = Checked(share, Predict, "predict on", HoldingPredict) };
 
     /// <summary>These shares, with a share set aside to calibrate on.</summary>
     /// <param name="share">How much to set aside.</param>
@@ -33,14 +33,14 @@ internal readonly record struct HeldBack(double Predict, double Calibration)
     /// <exception cref="ArgumentOutOfRangeException">The share is not a share.</exception>
     /// <exception cref="InvalidOperationException">A share is already set aside to calibrate on.</exception>
     internal HeldBack Calibrating(double share) =>
-        this with { Calibration = Checked(share, Calibration, "calibrate on", $"sets {Calibration} aside to calibrate on") };
+        this with { Calibration = Checked(share, Calibration, "calibrate on", HoldingCalibration) };
 
     /// <summary>Refuses a pipeline that holds a share back and never splits the rows, which is what sets it aside.</summary>
     /// <exception cref="InvalidOperationException">A share is held back.</exception>
     internal void ThrowIfNothingSplits()
     {
-        ThrowIfNothingSplits(Predict, $"holds {Predict} back to predict on");
-        ThrowIfNothingSplits(Calibration, $"sets {Calibration} aside to calibrate on");
+        ThrowIfNothingSplits(Predict, HoldingPredict);
+        ThrowIfNothingSplits(Calibration, HoldingCalibration);
     }
 
     /// <summary>Refuses a split of the caller's while a share is held back, which only a split the builder writes is given.</summary>
@@ -48,9 +48,13 @@ internal readonly record struct HeldBack(double Predict, double Calibration)
     /// <exception cref="InvalidOperationException">A share is held back.</exception>
     internal void ThrowIfHeldFrom(string verb)
     {
-        ThrowIfHeldFrom(verb, Predict, $"holds {Predict} back to predict on");
-        ThrowIfHeldFrom(verb, Calibration, $"sets {Calibration} aside to calibrate on");
+        ThrowIfHeldFrom(verb, Predict, HoldingPredict);
+        ThrowIfHeldFrom(verb, Calibration, HoldingCalibration);
     }
+
+    private string HoldingPredict => $"holds {Predict} back to predict on";
+
+    private string HoldingCalibration => $"sets {Calibration} aside to calibrate on";
 
     // A share said twice would quietly replace the first, and one that is not a share is refused where it is written.
     private static double Checked(double share, double already, string purpose, string holding)

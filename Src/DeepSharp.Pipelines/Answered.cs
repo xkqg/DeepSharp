@@ -75,7 +75,7 @@ internal sealed class Answered(IReadOnlyList<double[]> actual, IReadOnlyList<dou
     /// <summary>Whether every answer of a column is the same class in these rows, which leaves no area under a curve.</summary>
     /// <param name="column">The answer.</param>
     /// <returns><see langword="true"/> when no row holds it, or every row does.</returns>
-    public bool OneClassIn(int column) => Actual.All(row => row[column] > 0.5) || Actual.All(row => row[column] <= 0.5);
+    public bool OneClassIn(int column) => Actual.All(row => Classed.IsHeld(row[column])) || Actual.All(row => !Classed.IsHeld(row[column]));
 
     // The size of each error over the size of its answer, averaged: scikit-learn's mean absolute percentage error, of answers
     // none of which is nought.
@@ -113,36 +113,17 @@ internal sealed class Answered(IReadOnlyList<double[]> actual, IReadOnlyList<dou
             start = end + 1;
         }
 
-        var ones = rows.Count(row => Actual[row][column] > 0.5);
-        var noughts = rows.Count(row => Actual[row][column] <= 0.5);
+        var ones = rows.Count(row => Classed.IsHeld(Actual[row][column]));
+        var noughts = rows.Count(row => !Classed.IsHeld(Actual[row][column]));
 
-        return (rows.Sum(row => Actual[row][column] > 0.5 ? ranks[row] : 0) - (ones * (ones + 1) / 2)) / (ones * noughts);
+        return (rows.Sum(row => Classed.IsHeld(Actual[row][column]) ? ranks[row] : 0) - (ones * (ones + 1) / 2)) / (ones * noughts);
     }
 
     /// <summary>The classes the rows hold and the classes the predictions name.</summary>
     /// <param name="ones">How many answers a row holds as one; nought for any number.</param>
     /// <returns>Each answer of each row, nought or one, held and predicted.</returns>
     public Classed Classes(int ones) =>
-        new([.. Actual.Select(row => row.Select(value => value > 0.5).ToArray())], [.. Predicted.Select(row => Named(row, ones))], Rows);
-
-    // The classes a row of predictions names: each answer at a half or more when a row holds any number of them; the ones
-    // likeliest when it holds so many, an earlier answer first among equals.
-    private static bool[] Named(double[] predicted, int ones)
-    {
-        if (ones == 0)
-        {
-            return [.. predicted.Select(value => value >= 0.5)];
-        }
-
-        var named = new bool[predicted.Length];
-
-        foreach (var column in Enumerable.Range(0, predicted.Length).OrderByDescending(column => predicted[column]).Take(ones))
-        {
-            named[column] = true;
-        }
-
-        return named;
-    }
+        new([.. Actual.Select(row => row.Select(Classed.IsHeld).ToArray())], [.. Predicted.Select(row => Classed.Named(row, ones))], Rows);
 
     // Column by column, averaged over the columns, each counting alike: scikit-learn's multioutput='uniform_average'.
     private double Averaged(Func<int, double> column) => Enumerable.Range(0, Width).Average(column);

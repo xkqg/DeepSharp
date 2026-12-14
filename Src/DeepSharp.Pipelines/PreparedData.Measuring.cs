@@ -41,6 +41,15 @@ public sealed partial class PreparedData
         return Measurement.Of(this, predictions);
     }
 
+    /// <summary>The parts this pipeline's report names, each once, in the order it names them; none when it declares no report.</summary>
+    /// <returns>The parts.</returns>
+    internal IReadOnlyList<Part> ReportedParts() => [.. Declaration.Report?.Parts.Distinct() ?? []];
+
+    /// <summary>Measures what a model predicted for each part the report names, asking for the predictions of each part once.</summary>
+    /// <param name="predicted">What the model predicted for one part.</param>
+    /// <returns>The measures, as <see cref="Measure"/> takes them.</returns>
+    internal Measures MeasureEach(Func<Part, PartPredictions> predicted) => Measure([.. ReportedParts().Select(predicted)]);
+
     /// <summary>
     /// Measures again, by this pipeline's report and on this run, what a model predicted for the parts the report names,
     /// handed over as the text <see cref="Measures.PredictionsToJson"/> writes.

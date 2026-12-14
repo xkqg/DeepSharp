@@ -278,7 +278,7 @@ public sealed class Table
             hash.AppendData(bytes);
         }
 
-        return Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant();
+        return hash.GetHashAndReset().AsHex();
     }
 
     private IEnumerable<RowIdentity> OwnIdentities() => KeysAsTheyStand().Select((key, row) => new RowIdentity(row, key));

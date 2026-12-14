@@ -1,8 +1,6 @@
 // Copyright (c) 2026 H.P. Gansevoort. All rights reserved.
 // Licensed under the MIT License. See LICENSE file in the project root for full license information.
 
-using System.Buffers;
-using System.Text;
 using System.Text.Json;
 
 namespace DeepSharp.Pipelines;
@@ -30,9 +28,7 @@ internal sealed partial class PipelineDocument
     /// <returns>The file, indented, with a line feed between lines on every system.</returns>
     public static string Write(PipelinePreset preset)
     {
-        var buffer = new ArrayBufferWriter<byte>();
-
-        using (var writer = new Utf8JsonWriter(buffer, new JsonWriterOptions { Indented = true }))
+        return JsonText.Written(writer =>
         {
             writer.WriteStartObject();
             writer.WriteNumber(VersionKey, PipelineDeclaration.Version);
@@ -48,9 +44,7 @@ internal sealed partial class PipelineDocument
             }
 
             writer.WriteEndObject();
-        }
-
-        return Encoding.UTF8.GetString(buffer.WrittenSpan).ReplaceLineEndings("\n");
+        });
     }
 
     /// <summary>Reads a preset, its schema and output through the catalog.</summary>

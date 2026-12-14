@@ -18,8 +18,6 @@ namespace DeepSharp.Verso.Notebooks;
 /// </remarks>
 internal static class BlockTextExtensions
 {
-    private static readonly JsonWriterOptions Indented = new() { Indented = true };
-
     extension(CourseStep step)
     {
         /// <summary>The text a block holding this step of a course starts with.</summary>
@@ -27,15 +25,9 @@ internal static class BlockTextExtensions
         /// <returns>The step's skeleton, with what has been said put in it, laid out as every block is: indented.</returns>
         public string AsBlockText(StepCatalog catalog)
         {
-            var buffer = new ArrayBufferWriter<byte>();
+            using var skeleton = JsonDocument.Parse(step.Skeleton(catalog));
 
-            using (var writer = new Utf8JsonWriter(buffer, Indented))
-            using (var skeleton = JsonDocument.Parse(step.Skeleton(catalog)))
-            {
-                skeleton.RootElement.WriteTo(writer);
-            }
-
-            return Encoding.UTF8.GetString(buffer.WrittenSpan).ReplaceLineEndings("\n");
+            return JsonText.Written(skeleton.RootElement.WriteTo);
         }
     }
 
@@ -45,15 +37,7 @@ internal static class BlockTextExtensions
         /// <returns>The step's JSON, indented.</returns>
         public string AsBlockText()
         {
-            var buffer = new ArrayBufferWriter<byte>();
-
-            using (var writer = new Utf8JsonWriter(buffer, Indented))
-            {
-                step.WriteTo(writer);
-            }
-
-            // A writer ends its lines the way the machine does on some runtimes; a saved notebook is the same file everywhere.
-            return Encoding.UTF8.GetString(buffer.WrittenSpan).ReplaceLineEndings("\n");
+            return JsonText.Written(step.WriteTo);
         }
 
         /// <summary>The step on one line, as a card quotes it among other words.</summary>

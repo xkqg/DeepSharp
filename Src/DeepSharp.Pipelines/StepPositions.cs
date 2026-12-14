@@ -13,6 +13,14 @@ namespace DeepSharp.Pipelines;
 /// </remarks>
 internal static class StepPositions
 {
+    extension(int at)
+    {
+        /// <summary>Whether the step at this place stands below another step: one that is there, and stands above it.</summary>
+        /// <param name="first">The other step's place; minus one when there is none.</param>
+        /// <returns><see langword="true"/> when the other step is there and stands above this place.</returns>
+        public bool StandsBelow(int first) => first >= 0 && first < at;
+    }
+
     extension(IReadOnlyList<IPipelineStep> steps)
     {
         /// <summary>Where the first step of a kind stands.</summary>

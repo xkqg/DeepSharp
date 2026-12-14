@@ -4,34 +4,6 @@
 namespace DeepSharp.Pipelines;
 
 /// <summary>
-/// A report measures the parts a split makes, so a pipeline with a report divides its rows.
-/// </summary>
-/// <remarks>
-/// Rows nothing divides are neither the rows a model learns from nor the rows it is chosen or tested on, so a report over
-/// them would name measures no part could ever be measured by.
-/// </remarks>
-internal sealed class AReportMeasuresDividedRows : IDeclarationRule
-{
-    public IEnumerable<DeclarationFault> FaultsIn(IReadOnlyList<IPipelineStep> steps)
-    {
-        if (steps.FirstIndexOf<ISplitStep>() >= 0)
-        {
-            yield break;
-        }
-
-        for (var at = 0; at < steps.Count; at++)
-        {
-            if (steps[at] is INamesTheMeasures)
-            {
-                yield return new DeclarationFault(
-                    at, steps[at].Verb,
-                    "measures a model on the parts a split divides the rows into, and this pipeline never divides them: split the rows above it.");
-            }
-        }
-    }
-}
-
-/// <summary>
 /// A measure that counts classes is named only where the output's answers can be classes.
 /// </summary>
 /// <remarks>

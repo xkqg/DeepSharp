@@ -154,6 +154,8 @@ its newest release. The flock team's eighth letter is answered in the same relea
   now says so; two passed the declaration and failed only when the images were read.
 - **An indicator no row describes is refused** with `ArgumentOutOfRangeException`, where a number cast to `Indicator`
   was read as the volume-weighted average price.
+- **A tree is measured on a part a report names twice once**, as a network is, where it was refused with "two sets of
+  predictions" for that part.
 
 ### Changed
 

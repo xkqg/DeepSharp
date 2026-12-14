@@ -225,5 +225,10 @@ internal static class OrderingExtensions
         /// others, says nothing of it. The rows after a row are the ones that came after it only then.
         /// </returns>
         public bool StandsByAlone(string column) => order?.OrderedBy is [var only] && only == column;
+
+        /// <summary>Whether an order is declared, and by something other than the one column alone.</summary>
+        /// <param name="column">The column.</param>
+        /// <returns><see langword="true"/> when an order is declared that is not by that column alone; no order says nothing.</returns>
+        public bool StandsApartFrom(string column) => order is not null && !order.StandsByAlone(column);
     }
 }

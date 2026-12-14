@@ -3,7 +3,6 @@
 
 using System.Buffers.Binary;
 using System.Globalization;
-using System.Security.Cryptography;
 
 namespace DeepSharp.Pipelines;
 
@@ -346,6 +345,6 @@ public sealed class MediaColumn : IColumn
             BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan((Shape.Count * 4) + (at * 4)), values[at]);
         }
 
-        return "media:" + Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
+        return "media:" + bytes.Fingerprint();
     }
 }

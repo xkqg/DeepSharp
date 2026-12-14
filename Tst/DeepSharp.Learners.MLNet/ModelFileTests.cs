@@ -108,14 +108,7 @@ public class ModelFileTests
     }
 
     private static Pipeline Passengers() =>
-        Pdd.Create()
-            .ReadCsv(Repository.Data("titanic.csv"))
-            .Declare(schema => schema.Integer("survived", "sibsp").Category("sex").Optional("age", ColumnKind.Number).Number("fare"))
-            .SplitStratified("survived", train: 0.70, validation: 0.15)
-            .FillMissing(fill => fill.Median("age"))
-            .EncodeCategories()
-            .Normalise("age", "fare")
-            .Target("survived")
+        TrainingTests.Stratified()
             .WithML(trainer => trainer.FastTree(trees: 20))
             .Build();
 }
