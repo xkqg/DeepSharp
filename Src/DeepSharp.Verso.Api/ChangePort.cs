@@ -39,7 +39,7 @@ internal sealed class ChangePort(NotebookHost host) : NotebookPort(host.Scaffold
     {
         ThrowIfStopped();
 
-        return Scaffold.GetCell(cellId) is { Type: StepCellType.StepType }
+        return StepCellType.Holds(Scaffold.GetCell(cellId))
             ? Engine.ExecuteCellAsync(cellId)
             : RunAsync(cellId, host.RunsCSharp(cellId), run => run.ExecuteCellAsync(cellId));
     }

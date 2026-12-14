@@ -63,8 +63,7 @@ public abstract class CourseAction : ToolbarButton
 
                 foreach (var step in progress.Missing)
                 {
-                    var made = await context.InsertedAsync(
-                        at, new CellModel { Type = StepCellType.StepType, Language = StepKernel.Language, Source = step.AsBlockText(catalog) });
+                    var made = await context.InsertedAsync(at, StepCellType.NewBlock(step.AsBlockText(catalog)));
 
                     at = context.IndexOf(made) + 1;
                 }

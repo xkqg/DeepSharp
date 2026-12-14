@@ -1,7 +1,6 @@
 // Copyright (c) 2026 H.P. Gansevoort. All rights reserved.
 // Licensed under the MIT License. See LICENSE file in the project root for full license information.
 
-using System.Globalization;
 using System.Text.Json;
 using DeepSharp.Pipelines;
 using Verso.Abstractions;
@@ -105,7 +104,7 @@ internal sealed class OutputParameters(StepCatalog catalog, PipelineDeclaration 
 
         for (var value = Math.Max(parameter.AtLeast ?? 0, (parameter.LeftOut ?? -1) + 1); value < Counted; value++)
         {
-            var text = value.ToString(CultureInfo.InvariantCulture);
+            var text = value.Invariant();
 
             if (!keeps(text))
             {

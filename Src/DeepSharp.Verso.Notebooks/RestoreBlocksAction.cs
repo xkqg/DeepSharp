@@ -95,7 +95,7 @@ public sealed class RestoreBlocksAction : ToolbarButton
         foreach (var part in forgotten.Parts)
         {
             var made = part.Step is { } step
-                ? await context.InsertedAsync(at, new CellModel { Type = StepCellType.StepType, Language = StepKernel.Language, Source = step.AsBlockText() })
+                ? await context.InsertedAsync(at, StepCellType.NewBlock(step.AsBlockText()))
                 : await context.InsertedAsync(at, new CellModel { Type = forgotten.Cell.Type, Language = forgotten.Cell.Language, Source = part.Text });
 
             at = context.IndexOf(made) + 1;

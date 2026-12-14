@@ -2,7 +2,6 @@
 // Licensed under the MIT License. See LICENSE file in the project root for full license information.
 
 using System.Collections;
-using System.Globalization;
 using System.Text.Json;
 
 namespace DeepSharp.Verso.Notebooks;
@@ -27,7 +26,7 @@ internal readonly record struct FieldValue(string? Text, bool? Flag, IReadOnlyLi
         string text => new(text, FlagOf(text), null),
         bool flag => new(flag ? "true" : "false", flag, null),
         JsonElement element => Of(element),
-        IFormattable number => new(number.ToString(null, CultureInfo.InvariantCulture), null, null),
+        IFormattable number => new(number.Invariant(), null, null),
         IEnumerable items => new(null, null, [.. items.Cast<object?>().Select(item => Of(item).Text ?? string.Empty)]),
         _ => new(value.ToString(), null, null),
     };

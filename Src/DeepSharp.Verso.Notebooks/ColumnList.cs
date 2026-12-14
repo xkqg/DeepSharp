@@ -1,7 +1,6 @@
 // Copyright (c) 2026 H.P. Gansevoort. All rights reserved.
 // Licensed under the MIT License. See LICENSE file in the project root for full license information.
 
-using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
 using DeepSharp.Pipelines;
@@ -121,9 +120,9 @@ internal sealed class ColumnList
                     choice.Name == picks.IncludeFrom || choice.Name == picks.OutputFrom ? "range from here" : null,
                 }.OfType<string>());
 
-            html.Append("<tr data-column=\"").Append(Encoded(choice.Name)).Append("\">")
-                .Append("<td class=\"deepsharp-name\">").Append(Encoded(choice.Name)).Append("</td>")
-                .Append("<td class=\"deepsharp-values\">").Append(Encoded(at < 0 ? string.Empty : Values(_first, at))).Append("</td>")
+            html.Append("<tr data-column=\"").Append(choice.Name.Encoded()).Append("\">")
+                .Append("<td class=\"deepsharp-name\">").Append(choice.Name.Encoded()).Append("</td>")
+                .Append("<td class=\"deepsharp-values\">").Append((at < 0 ? string.Empty : Values(_first, at)).Encoded()).Append("</td>")
                 .Append("<td class=\"deepsharp-in\">");
             Box(html, choice, list);
             html.Append("</td><td class=\"deepsharp-kind\">");
@@ -131,12 +130,12 @@ internal sealed class ColumnList
 
             if (choice.Kind is null && _taking[choice.Name].Said() is { } proposed)
             {
-                html.Append(" <span class=\"deepsharp-proposed\">").Append(Encoded(proposed)).Append("</span>");
+                html.Append(" <span class=\"deepsharp-proposed\">").Append(proposed.Encoded()).Append("</span>");
             }
 
             html.Append("</td><td class=\"deepsharp-answer\">");
             Answer(html, choice, list, reads is not null);
-            html.Append("</td><td class=\"deepsharp-mark\">").Append(Encoded(mark)).Append("</td></tr>");
+            html.Append("</td><td class=\"deepsharp-mark\">").Append(mark.Encoded()).Append("</td></tr>");
         }
 
         return CellOutput.Html(html.Append("</tbody></table></div>").ToString());
@@ -146,8 +145,7 @@ internal sealed class ColumnList
     // kind a schema declares, text first, as the source holds it.
     private static void Picks(StringBuilder html, ListDrawing list)
     {
-        html.Append("<div class=\"deepsharp-picks\">tick <select data-action=\"")
-            .Append(Encoded(ControlAction.Of(StepRenderer.ListRange, list.Carried([])))).Append("\" data-extension-id=\"").Append(StepRenderer.Id).Append("\">")
+        html.Append("<div class=\"deepsharp-picks\">tick ").Select(ControlAction.Of(StepRenderer.ListRange, list.Carried([])))
             .Append("<option value=\"one\"").Append(list.Picks.Range ? string.Empty : " selected").Append(">one column</option>")
             .Append("<option value=\"range\"").Append(list.Picks.Range ? " selected" : string.Empty).Append(">a range</option></select>");
 
@@ -167,9 +165,7 @@ internal sealed class ColumnList
     // A range's kind: a pick, which carries what the range is of in what it sends.
     private static void Kinds(StringBuilder html, string action, IReadOnlyList<ColumnKind> kinds, ColumnKind picked)
     {
-        html.Append("<select data-action=\"")
-            .Append(Encoded(action))
-            .Append("\" data-extension-id=\"").Append(StepRenderer.Id).Append("\">");
+        html.Select(action);
 
         foreach (var kind in kinds)
         {
@@ -185,22 +181,18 @@ internal sealed class ColumnList
     // the kind the range takes its columns in with — one the output reads, never text.
     private void Output(StringBuilder html, ListDrawing list, IReadOnlyList<ColumnKind>? reads)
     {
-        html.Append("<div class=\"deepsharp-output\">the output: <select data-action=\"")
-            .Append(Encoded(ControlAction.Of(StepRenderer.ListType, list.Carried([])))).Append("\" data-extension-id=\"").Append(StepRenderer.Id).Append("\">");
+        html.Append("<div class=\"deepsharp-output\">the output: ").Select(ControlAction.Of(StepRenderer.ListType, list.Carried([])));
 
         foreach (var each in _verbs)
         {
-            html.Append("<option value=\"").Append(Encoded(each)).Append('"')
+            html.Append("<option value=\"").Append(each.Encoded()).Append('"')
                 .Append(each == list.Verb ? " selected" : string.Empty)
-                .Append(_stopped[each] is null ? string.Empty : " disabled").Append('>').Append(Encoded(each))
-                .Append(_stopped[each] is { } why ? Encoded($" — {why}") : string.Empty).Append("</option>");
+                .Append(_stopped[each] is null ? string.Empty : " disabled").Append('>').Append(each.Encoded())
+                .Append(_stopped[each] is { } why ? $" — {why}".Encoded() : string.Empty).Append("</option>");
         }
 
-        html.Append("</select> <label><input type=\"checkbox\" data-action=\"")
-            .Append(Encoded(ControlAction.Of(StepRenderer.ListRemoveOutput, list.Carried([]))))
-            .Append("\" data-extension-id=\"").Append(StepRenderer.Id).Append('"')
-            .Append(_declaration.Output is null || !list.Whole ? " disabled" : string.Empty)
-            .Append("> remove the output</label>");
+        html.Append("</select> <label>").Checkbox(ControlAction.Of(StepRenderer.ListRemoveOutput, list.Carried([])), enabled: _declaration.Output is not null && list.Whole)
+            .Append(" remove the output</label>");
 
         if (reads is not null)
         {
@@ -223,20 +215,19 @@ internal sealed class ColumnList
             if (parameter.Options is not { } options)
             {
                 html.Append("<span class=\"deepsharp-parameter\">")
-                    .Append(Encoded($"{parameter.Key}: {parameter.Current} — set in the output block's form")).Append("</span> ");
+                    .Append($"{parameter.Key}: {parameter.Current} — set in the output block's form".Encoded()).Append("</span> ");
 
                 continue;
             }
 
             var action = ControlAction.Of(StepRenderer.ListParameter, list.Carried(new JsonObject { [StepRenderer.ParameterKey] = parameter.Key }));
 
-            html.Append("<label>").Append(Encoded(parameter.Key)).Append(" <select data-action=\"").Append(Encoded(action))
-                .Append("\" data-extension-id=\"").Append(StepRenderer.Id).Append('"').Append(list.Whole ? string.Empty : " disabled").Append('>');
+            html.Append("<label>").Append(parameter.Key.Encoded()).Append(' ').Select(action, list.Whole);
 
             foreach (var option in options)
             {
-                html.Append("<option value=\"").Append(Encoded(option)).Append('"').Append(option == parameter.Current ? " selected" : string.Empty)
-                    .Append('>').Append(option.Length == 0 ? "not said" : Encoded(option)).Append("</option>");
+                html.Append("<option value=\"").Append(option.Encoded()).Append('"').Append(option == parameter.Current ? " selected" : string.Empty)
+                    .Append('>').Append(option.Length == 0 ? "not said" : option.Encoded()).Append("</option>");
             }
 
             html.Append("</select></label> ");
@@ -287,11 +278,8 @@ internal sealed class ColumnList
             [StepRenderer.KindKey] = kind.Word(),
         }));
 
-        html.Append("<label><input type=\"checkbox\" data-action=\"").Append(Encoded(action))
-            .Append("\" data-extension-id=\"").Append(StepRenderer.Id).Append('"')
-            .Append(ticked ? " checked" : string.Empty)
-            .Append(enabled ? string.Empty : " disabled")
-            .Append("> answer</label> <span class=\"deepsharp-role\">")
+        html.Append("<label>").Checkbox(action, ticked, enabled)
+            .Append(" answer</label> <span class=\"deepsharp-role\">")
             .Append(choice.Role switch { ColumnRole.Answer => "answer", ColumnRole.Scale => "its way back reads it", _ => string.Empty })
             .Append("</span>");
     }
@@ -304,9 +292,7 @@ internal sealed class ColumnList
         var kinds = _declaration.KindsFor(choice.Name, _header);
         var action = ControlAction.Of(StepRenderer.ListKind, list.Carried(new JsonObject { [StepRenderer.ColumnKey] = choice.Name }));
 
-        html.Append("<select data-action=\"").Append(Encoded(action))
-            .Append("\" data-extension-id=\"").Append(StepRenderer.Id).Append('"')
-            .Append(kinds.Count == 0 ? " disabled" : string.Empty).Append('>');
+        html.Select(action, kinds.Count > 0);
 
         // A column the schema does not name picks no kind yet: sent again, as a click or a key sends it, it changes nothing.
         if (declared is null)
@@ -332,17 +318,12 @@ internal sealed class ColumnList
         var box = choice.IncludedBox();
         var action = ControlAction.Of(StepRenderer.ListInclude, list.Carried(taken.Into(new JsonObject { [StepRenderer.ColumnKey] = choice.Name })));
 
-        html.Append("<label><input type=\"checkbox\" data-action=\"").Append(Encoded(action))
-            .Append("\" data-extension-id=\"").Append(StepRenderer.Id).Append('"')
-            .Append(box.Ticked ? " checked" : string.Empty)
-            .Append(box.Enabled ? string.Empty : " disabled")
-            .Append("> in</label>");
+        html.Append("<label>").Checkbox(action, box.Ticked, box.Enabled).Append(" in</label>");
     }
 
     private static string Values(IReadOnlyList<IReadOnlyList<string?>> rows, int at) =>
         string.Join(", ", rows.Select(row => row[at] is { Length: > 0 } value ? value : Blank));
 
-    private static string Encoded(string text) => WebUtility.HtmlEncode(text);
 
     /// <summary>What a list is drawn with, which each of its controls carries so a list drawn again keeps it.</summary>
     /// <param name="Verb">The kind of output its boxes make.</param>

@@ -2,7 +2,6 @@
 // Licensed under the MIT License. See LICENSE file in the project root for full license information.
 
 using System.Globalization;
-using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
 using DeepSharp.Charts;
@@ -40,19 +39,19 @@ internal sealed class EvidenceView : IEvidenceVisitor<CellOutput>
         ArgumentNullException.ThrowIfNull(profile);
 
         var html = new StringBuilder(Style).Append("<div class=\"deepsharp-evidence\">")
-            .Append("<div class=\"deepsharp-summary\">Profile of the ").Append(Invariant(profile.Rows)).Append(' ')
+            .Append("<div class=\"deepsharp-summary\">Profile of the ").Append(profile.Rows.Invariant()).Append(' ')
             .Append(RowsWord(profile.Over)).Append("</div>")
             .Append("<table><thead><tr><th>column</th><th>kind</th><th>gaps</th><th>not finite</th><th>distinct</th>")
             .Append("<th>min</th><th>max</th><th>mean</th><th>median</th></tr></thead><tbody>");
 
         foreach (var column in profile.Columns)
         {
-            html.Append("<tr><td>").Append(Encoded(column.Name)).Append("</td><td>")
+            html.Append("<tr><td>").Append(column.Name.Encoded()).Append("</td><td>")
                 .Append(column.Kind.Word()).Append(column.Constant ? ", constant" : string.Empty).Append("</td>");
 
             foreach (var count in new[] { column.Gaps, column.NotFinite, column.Distinct })
             {
-                html.Append("<td class=\"deepsharp-number\">").Append(Invariant(count)).Append("</td>");
+                html.Append("<td class=\"deepsharp-number\">").Append(count.Invariant()).Append("</td>");
             }
 
             foreach (var value in new[] { column.Min, column.Max, column.Mean, column.Median })
@@ -67,7 +66,7 @@ internal sealed class EvidenceView : IEvidenceVisitor<CellOutput>
 
         foreach (var alert in profile.Alerts)
         {
-            html.Append("<li><code>").Append(Encoded(alert.Column)).Append("</code> ").Append(Encoded(alert.Says))
+            html.Append("<li><code>").Append(alert.Column.Encoded()).Append("</code> ").Append(alert.Says.Encoded())
                 .Append(" — ").Append(Answered(alert.Answer));
             Control(html, alert.Answer);
             html.Append("</li>");
@@ -76,9 +75,9 @@ internal sealed class EvidenceView : IEvidenceVisitor<CellOutput>
         var duplicates = profile.Duplicates;
 
         return CellOutput.Html(html.Append("</ul><div>")
-            .Append(Invariant(duplicates.Groups)).Append(" groups of rows are there more than once: ")
-            .Append(Invariant(duplicates.Rows)).Append(" rows, ").Append(Invariant(duplicates.ExtraCopies)).Append(" extra copies; ")
-            .Append(Invariant(duplicates.GroupsAcrossParts)).Append(" of the groups have copies in more than one part.</div></div>")
+            .Append(duplicates.Groups.Invariant()).Append(" groups of rows are there more than once: ")
+            .Append(duplicates.Rows.Invariant()).Append(" rows, ").Append(duplicates.ExtraCopies.Invariant()).Append(" extra copies; ")
+            .Append(duplicates.GroupsAcrossParts.Invariant()).Append(" of the groups have copies in more than one part.</div></div>")
             .ToString());
     }
 
@@ -91,10 +90,10 @@ internal sealed class EvidenceView : IEvidenceVisitor<CellOutput>
         var names = correlation.Columns.ToArray();
 
         html.Append(correlation.Coefficient == Coefficient.Spearman ? "Spearman correlation, on the ranks, of " : "Correlation of ")
-            .Append(Encoded(string.Join(", ", names))).Append(" over ")
-            .Append(Invariant(correlation.Kept)).Append(" of the ").Append(Invariant(correlation.Total)).Append(' ')
+            .Append(string.Join(", ", names).Encoded()).Append(" over ")
+            .Append(correlation.Kept.Invariant()).Append(" of the ").Append(correlation.Total.Invariant()).Append(' ')
             .Append(RowsWord(correlation.Over)).Append(", kept by the rule '")
-            .Append(Encoded(correlation.Policy)).Append("': a row with a gap, or a value that is not a finite number, in any of these columns is left out.</div>");
+            .Append(correlation.Policy.Encoded()).Append("': a row with a gap, or a value that is not a finite number, in any of these columns is left out.</div>");
 
         if (correlation.Kept < 2)
         {
@@ -141,20 +140,20 @@ internal sealed class EvidenceView : IEvidenceVisitor<CellOutput>
 
         foreach (var pair in likeness.Columns[0].Pairs)
         {
-            html.Append("<th>").Append(Encoded($"{pair.First} – {pair.Second}".ToLowerInvariant())).Append("</th>");
+            html.Append("<th>").Append($"{pair.First} – {pair.Second}".ToLowerInvariant().Encoded()).Append("</th>");
         }
 
         html.Append("</tr></thead><tbody>");
 
         foreach (var column in likeness.Columns)
         {
-            html.Append("<tr><td>").Append(Encoded(column.Column)).Append("</td>");
+            html.Append("<tr><td>").Append(column.Column.Encoded()).Append("</td>");
 
             foreach (var pair in column.Pairs)
             {
                 html.Append("<td class=\"deepsharp-number\">").Append(pair.Above ? "<strong>" : string.Empty).Append(Number(pair.Apart))
-                    .Append(pair.Above ? "</strong>" : string.Empty).Append(" (").Append(Invariant(pair.FirstRows)).Append(", ")
-                    .Append(Invariant(pair.SecondRows)).Append(")</td>");
+                    .Append(pair.Above ? "</strong>" : string.Empty).Append(" (").Append(pair.FirstRows.Invariant()).Append(", ")
+                    .Append(pair.SecondRows.Invariant()).Append(")</td>");
             }
 
             html.Append("</tr>");
@@ -169,14 +168,14 @@ internal sealed class EvidenceView : IEvidenceVisitor<CellOutput>
 
         foreach (var name in coefficients.Columns)
         {
-            html.Append("<th>").Append(Encoded(name)).Append("</th>");
+            html.Append("<th>").Append(name.Encoded()).Append("</th>");
         }
 
         html.Append("</tr></thead><tbody>");
 
         for (var row = 0; row < coefficients.Size; row++)
         {
-            html.Append("<tr><th>").Append(Encoded(coefficients.Columns[row])).Append("</th>");
+            html.Append("<tr><th>").Append(coefficients.Columns[row].Encoded()).Append("</th>");
 
             for (var column = 0; column < coefficients.Size; column++)
             {
@@ -195,7 +194,7 @@ internal sealed class EvidenceView : IEvidenceVisitor<CellOutput>
     {
         foreach (var name in coefficients.Columns.Where((_, at) => double.IsNaN(coefficients[at, at])))
         {
-            html.Append("<div><code>").Append(Encoded(name)).Append("</code> never changes over these rows, so it has no coefficient with any column.</div>");
+            html.Append("<div><code>").Append(name.Encoded()).Append("</code> never changes over these rows, so it has no coefficient with any column.</div>");
         }
 
         return html;
@@ -225,8 +224,7 @@ internal sealed class EvidenceView : IEvidenceVisitor<CellOutput>
             carried[StepRenderer.ValueKey] = value;
         }
 
-        html.Append(" <label><input type=\"checkbox\" data-action=\"").Append(Encoded(ControlAction.Of(StepRenderer.Answer, carried)))
-            .Append("\" data-extension-id=\"").Append(StepRenderer.Id).Append("\"> ")
+        html.Append(" <label>").Checkbox(ControlAction.Of(StepRenderer.Answer, carried)).Append(' ')
             .Append(answer.Action == AlertAction.LeaveOut ? "leave it out" : "say so").Append("</label>");
     }
 
@@ -234,16 +232,14 @@ internal sealed class EvidenceView : IEvidenceVisitor<CellOutput>
     private static string Answered(AlertAnswer answer) => answer.Action switch
     {
         AlertAction.LeaveOut => "answered by leaving it out",
-        AlertAction.SayMissing => $"answered by saying in the schema that <code>{Encoded(answer.Value!)}</code> stands for a gap",
-        _ => $"answered by <code>{Encoded(answer.Verb!)}</code>",
+        AlertAction.SayMissing => $"answered by saying in the schema that <code>{answer.Value!.Encoded()}</code> stands for a gap",
+        _ => $"answered by <code>{answer.Verb!.Encoded()}</code>",
     };
 
     private static string RowsWord(Standing over) => over == Standing.Train ? "training rows" : "rows";
 
     private static string Number(double? value) =>
-        value is { } number ? number.ToString("G6", CultureInfo.InvariantCulture) : string.Empty;
+        value is { } number ? number.Shown() : string.Empty;
 
-    private static string Invariant(int number) => number.ToString(CultureInfo.InvariantCulture);
 
-    private static string Encoded(string text) => WebUtility.HtmlEncode(text);
 }

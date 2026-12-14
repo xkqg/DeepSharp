@@ -41,6 +41,7 @@ public sealed class CreateTests : IDisposable
 
         Assert.Equal([block.Source], saved.Cells.Select(cell => cell.Source));
         Assert.Equal("new", saved.Title);
+        Assert.Equal("csharp", saved.DefaultKernelId);
         Assert.Equal([At("new.verso")], Directory.GetFiles(_folder));
 
         // It names no extension it needs: Verso's browser editor would wait on a consent no page can give while it opens it.

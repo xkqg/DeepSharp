@@ -1,7 +1,6 @@
 // Copyright (c) 2026 H.P. Gansevoort. All rights reserved.
 // Licensed under the MIT License. See LICENSE file in the project root for full license information.
 
-using System.Globalization;
 using Verso.Abstractions;
 
 namespace DeepSharp.Verso.Notebooks;
@@ -317,5 +316,5 @@ public sealed class StepRenderer : NotebookExtension, ICellRenderer, ICellIntera
     };
 
     private static int PageOf(string? payload) =>
-        int.TryParse(payload, NumberStyles.None, CultureInfo.InvariantCulture, out var page) ? page : 0;
+        payload.TryWholeNumber(out var page) ? page : 0;
 }

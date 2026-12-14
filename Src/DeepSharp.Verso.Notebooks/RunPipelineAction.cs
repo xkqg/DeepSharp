@@ -43,7 +43,7 @@ public sealed class RunPipelineAction : ToolbarButton
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        return Task.FromResult(context.NotebookCells.Any(cell => cell.Type == StepCellType.StepType));
+        return Task.FromResult(context.NotebookCells.Any(StepCellType.Holds));
     }
 
     /// <inheritdoc />

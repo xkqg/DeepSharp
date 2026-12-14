@@ -1,7 +1,6 @@
 // Copyright (c) 2026 H.P. Gansevoort. All rights reserved.
 // Licensed under the MIT License. See LICENSE file in the project root for full license information.
 
-using System.Globalization;
 using System.Text.Json.Nodes;
 using DeepSharp.Pipelines;
 using Verso.Abstractions;
@@ -193,7 +192,7 @@ internal sealed class NotebookPipeline
                 return [];
             }
 
-            var number = (stopping + 1).ToString(CultureInfo.InvariantCulture);
+            var number = (stopping + 1).Invariant();
 
             return [.. _blocks[stopping].Faults.Select(fault => $"block {number}: {fault}")];
         }
@@ -216,7 +215,7 @@ internal sealed class NotebookPipeline
         var catalog = NotebookVerbs.Catalog();
         var blocks = new List<Block>();
         var steps = new List<IPipelineStep>();
-        CellModel[] read = [.. cells.Where(cell => cell.Type == StepCellType.StepType)];
+        CellModel[] read = [.. cells.Where(StepCellType.Holds)];
 
         foreach (var cell in read)
         {

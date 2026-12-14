@@ -59,7 +59,9 @@ internal static class NotebookEndpoints
         }
         catch (InvalidOperationException refused)
         {
-            await NotebookSocket.RefuseAsync(socket, StatusCodes.Status422UnprocessableEntity, refused.Message);
+            var refusal = NotebookSocket.Refusal.Of(refused);
+
+            await NotebookSocket.RefuseAsync(socket, refusal.Status, refusal.Message);
 
             return;
         }
@@ -78,7 +80,7 @@ internal static class NotebookEndpoints
         }
         catch (ArgumentException refused)
         {
-            return Results.BadRequest(new { message = refused.Message });
+            return Refused(refused);
         }
 
         if (file is null)
@@ -90,14 +92,21 @@ internal static class NotebookEndpoints
         {
             await context.RequestServices.GetRequiredService<OpenNotebooks>().CreateAsync(file, context.RequestAborted);
         }
-        catch (Exception there) when (there is IOException or InvalidOperationException)
+        catch (IOException there)
         {
             return Results.Conflict(new { message = there.Message });
+        }
+        catch (InvalidOperationException refused)
+        {
+            return Refused(refused);
         }
 
         // Where a person opens it: the page, naming it.
         return Results.Created($"/?notebook={Uri.EscapeDataString(naming.Name)}", new { name = naming.Name });
     }
+
+    // A failure answered as a page's ask is answered, with the same status.
+    private static IResult Refused(Exception why) => Results.Json(new { message = why.Message }, statusCode: NotebookSocket.Refusal.Of(why).Status);
 
     // The name a new notebook is to have.
     internal readonly record struct Naming(string Name);

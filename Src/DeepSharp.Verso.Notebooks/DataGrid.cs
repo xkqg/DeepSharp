@@ -2,7 +2,6 @@
 // Licensed under the MIT License. See LICENSE file in the project root for full license information.
 
 using System.Globalization;
-using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
 using DeepSharp.Pipelines;
@@ -100,7 +99,7 @@ internal static class DataGrid
 
         foreach (var column in header.Columns)
         {
-            html.Append("<th>").Append(Encoded(column.Name));
+            html.Append("<th>").Append(column.Name.Encoded());
             Box(html, BoxAction(StepRenderer.Include, column.Name, unnamed.Contains(column.Name) ? takenIn!(column.Name) : null), column.Included, "included");
 
             if (column.Category is { } category)
@@ -115,7 +114,7 @@ internal static class DataGrid
 
         for (var row = paged.First; row < paged.Last; row++)
         {
-            html.Append("<tr><td>").Append(Invariant(row + 1)).Append("</td><td>")
+            html.Append("<tr><td>").Append((row + 1).Invariant()).Append("</td><td>")
                 .Append(view.Standings[row].Word()).Append("</td>");
 
             foreach (var column in columns)
@@ -156,9 +155,9 @@ internal static class DataGrid
         var counts = Enum.GetValues<Standing>()
             .Select(standing => new StandingCount(standing, view.Standings.Count(each => each == standing)))
             .Where(each => each.Rows > 0)
-            .Select(each => $"{Invariant(each.Rows)} {each.Standing.Word()}");
+            .Select(each => $"{each.Rows.Invariant()} {each.Standing.Word()}");
 
-        html.Append("<div class=\"deepsharp-summary\">").Append(Invariant(view.Table.RowCount)).Append(" rows")
+        html.Append("<div class=\"deepsharp-summary\">").Append(view.Table.RowCount.Invariant()).Append(" rows")
             .Append(string.Concat(counts.Select(count => $" · {count}")))
             .Append(" — each number coloured by where it lies among the ")
             .Append(view.Measured == Standing.Train ? "training rows" : "rows")
@@ -176,8 +175,8 @@ internal static class DataGrid
             return;
         }
 
-        html.Append("<div class=\"deepsharp-pages\">rows ").Append(Invariant(page.First + 1)).Append('–').Append(Invariant(page.Last))
-            .Append(" of ").Append(Invariant(page.Rows));
+        html.Append("<div class=\"deepsharp-pages\">rows ").Append((page.First + 1).Invariant()).Append('–').Append(page.Last.Invariant())
+            .Append(" of ").Append(page.Rows.Invariant());
 
         if (page.Shown > 0)
         {
@@ -200,22 +199,13 @@ internal static class DataGrid
     // A box carries what it sends in its data-action and no data-payload, so Verso's router sends the state it is in with
     // it: whether it is ticked.
     private static void Box(StringBuilder html, string action, HeaderBox box, string label) =>
-        html.Append(" <label><input type=\"checkbox\" data-action=\"")
-            .Append(Encoded(action))
-            .Append("\" data-extension-id=\"").Append(StepRenderer.Id).Append('"')
-            .Append(box.Ticked ? " checked" : string.Empty)
-            .Append(box.Enabled ? string.Empty : " disabled")
-            .Append("> ").Append(label).Append("</label>");
+        html.Append(" <label>").Checkbox(action, box.Ticked, box.Enabled).Append(' ').Append(label).Append("</label>");
 
     // Verso's router reads what a button carries from its data-payload.
     private static void Button(StringBuilder html, int page, string label) =>
-        html.Append(" <button type=\"button\" data-action=\"").Append(StepRenderer.Page)
-            .Append("\" data-extension-id=\"").Append(StepRenderer.Id)
-            .Append("\" data-payload=\"").Append(Invariant(page)).Append("\">").Append(label).Append("</button>");
+        html.Append(' ').Button(StepRenderer.Page, page.Invariant()).Append(label).Append("</button>");
 
-    private static string Invariant(int number) => number.ToString(CultureInfo.InvariantCulture);
 
-    private static string Encoded(string text) => WebUtility.HtmlEncode(text);
 
     /// <summary>How many rows stand one way.</summary>
     private readonly record struct StandingCount(Standing Standing, int Rows);
@@ -288,7 +278,7 @@ internal static class DataGrid
         protected void Filled(StringBuilder html, string kind, Color fill, int row) =>
             html.Append("<td class=\"").Append(kind).Append("\" style=\"background:").Append(fill.ToHex())
                 .Append(";color:").Append(fill.ContrastingTextColor().ToHex()).Append("\">")
-                .Append(Encoded(Text(row))).Append("</td>");
+                .Append(Text(row).Encoded()).Append("</td>");
 
         /// <summary>The value on a row as text: nothing for a gap.</summary>
         /// <param name="row">The row.</param>
@@ -296,7 +286,7 @@ internal static class DataGrid
         protected string Text(int row) => Column switch
         {
             _ when Column.IsMissing(row) => string.Empty,
-            Column<double> numbers => numbers[row]!.Value.ToString("G6", CultureInfo.InvariantCulture),
+            Column<double> numbers => numbers[row]!.Value.Shown(),
             Column<DateTime> moments => Moment(moments[row]!.Value),
             _ => Column.TextAt(row)!,
         };
@@ -321,7 +311,7 @@ internal static class DataGrid
     private sealed class Plain(IColumn column) : Colouring(column)
     {
         /// <inheritdoc />
-        public override void Cell(StringBuilder html, int row) => html.Append("<td>").Append(Encoded(Text(row))).Append("</td>");
+        public override void Cell(StringBuilder html, int row) => html.Append("<td>").Append(Text(row).Encoded()).Append("</td>");
     }
 
     /// <summary>A column of numbers, coloured by where each lies in the range the measured rows hold.</summary>

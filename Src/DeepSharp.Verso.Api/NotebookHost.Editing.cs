@@ -34,7 +34,7 @@ public sealed partial class NotebookHost
             // The notebook is told at once: what was worked out from the block as it was is taken back.
             await TellAsync();
 
-            return (await PublishedAsync()).Cells.First(each => each.Id == cell);
+            return await PublishedCellAsync(cell);
         });
     }
 
@@ -140,7 +140,7 @@ public sealed partial class NotebookHost
             await TellAsync();
         }
 
-        return (await PublishedAsync()).Cells.First(each => each.Id == cell);
+        return await PublishedCellAsync(cell);
     });
 
     /// <summary>
@@ -240,7 +240,7 @@ public sealed partial class NotebookHost
 
         await TellAsync();
 
-        return (await PublishedAsync()).Cells.First(each => each.Id == added);
+        return await PublishedCellAsync(added);
     }
 
     // A cell moved to stand right before or right after its neighbour, wherever either stands now.
