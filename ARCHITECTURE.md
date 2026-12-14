@@ -34,12 +34,12 @@ Src/DeepSharp/Networks/           the model side
     SlotRules.cs SequentialRules.cs
                                     the penalty, the bound and the hold a parameter can carry, and the words that put
                                     them on a layer
-    Losses.cs Optimizers.cs LearningRateSchedules.cs
+    Losses.cs RegressionLosses.cs ClassificationLosses.cs DistributionLosses.cs Optimizers.cs LearningRateSchedules.cs
                                     what is brought down, what moves the parameters, how the rate changes
     Sequential.cs SequentialSpatial.cs SequentialVocabulary.cs
                                     a network in Keras's words, lowered onto a stack; the words that walk a series, an
                                     image or a volume; the activations, normalisations and embeddings added since
-    CompiledNetwork.cs FitOptions.cs TrainingData.cs History.cs Checkpoint.cs
+    CompiledNetwork.cs TrainingLoop.cs FitOptions.cs TrainingData.cs History.cs Checkpoint.cs
                                     the training loop, early stopping, checkpoints, and what a run did
     NetworkDocument.cs NetworkCatalog.cs Rebuilding.cs PartReader.cs NetworkText.cs TrainedOn.cs
                                     a network written down as its kinds and its numbers, and read back
@@ -52,7 +52,7 @@ Src/DeepSharp.Pipelines/          the data side
     StepParameters.cs ParameterKinds.cs
                                     a step's parameters, said once; the closed set of kinds they hold
     StepCatalog.cs                  the verbs a file may hold, and the one door a step is read through
-    PipelineDeclaration.cs DeclarationRules.cs
+    PipelineDeclaration.cs DeclarationRules.cs StepRules.cs ColumnRules.cs AheadRules.cs MeasureRules.cs AnswerRules.cs
                                     the steps in order, the rules every declaration keeps, the keys of its prefixes
     PipelineDocument.cs PipelineFileException.cs PipelineFileSchema.cs VerbReference.cs
                                     the file: its envelope, the schema, the reference
@@ -71,7 +71,8 @@ Src/DeepSharp.Pipelines/          the data side
     Sources.cs Schema.cs RowOrder.cs
                                     reading, declaring, putting in order
     Part.cs                         the parts a row can belong to, what each is for, and the shares a split deals
-    Splits.cs                       the steps that divide: at random, by a column's mixture, by time
+    SplitAtRandomStep.cs SplitStratifiedStep.cs SplitByTimeStep.cs SplitBlockedStep.cs
+                                    the steps that divide: at random, by a column's mixture, by time
     SplitPlacement.cs               how a deal is made and put back onto the rows: the rank, the id's rank, the placement
     Features.cs TimeParts.cs Maths.cs
                                     what is worked out from a single row
@@ -81,7 +82,7 @@ Src/DeepSharp.Pipelines/          the data side
                                     training rows
     Settling.cs Marking.cs          settling a gap with a value no row decided, above the split; and the one column
                                     that says where the gaps were, named and written in one place
-    Evidence.cs CorrelationStep.cs Likeness.cs Report.cs Measures.cs PredictionsDocument.cs
+    Evidence.cs CorrelationStep.cs Likeness.cs Report.cs Measures.cs Answered.cs Classed.cs Measurement.cs PredictionsDocument.cs
                                     the profile and the correlation a run is declared to produce, how alike the parts of
                                     its split are, the report of what a trained model is held to, how it measured, and
                                     the predictions it measured as text
@@ -93,7 +94,7 @@ Src/DeepSharp.Pipelines/          the data side
     CellTextExtensions.cs TypedValueExtensions.cs KindProposal.cs
                                     the one reading of a cell as each kind, the one writing of a typed value as a cell,
                                     and the kinds a source's cells propose
-    Walk.cs Course.cs Execution.cs Views.cs Fitting.cs FittedStepValues.cs Handover.cs NeedsExtensions.cs
+    Walk.cs Course.cs Execution.cs Views.cs Fitting.cs PreparedData.Measuring.cs PreparedData.Intervals.cs FittedStepValues.cs Handover.cs NeedsExtensions.cs
                                     the one walk every run is, the steps a run for a learner takes and leaves out, the
                                     data after any step, a pipeline that has been run, what one step's fit wrote down, the
                                     handover, and what each need says

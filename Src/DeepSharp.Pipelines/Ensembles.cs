@@ -57,9 +57,6 @@ public sealed class EnsembleMeasures
 /// </remarks>
 internal static class Blending
 {
-    // An answer within a millionth of nought or one is that class: a way back is held to leading back within as much.
-    private const double Tolerance = 1e-6;
-
     extension(Blend blend)
     {
         /// <summary>The answers of several members for the same rows, in the answer's own units, as one answer for each row.</summary>
@@ -161,16 +158,11 @@ internal static class Blending
 
         for (var row = 0; row < actual.Count; row++)
         {
-            for (var column = 0; column < actual[row].Length; column++)
+            if (Classed.TryFindNoClass(actual[row], out var column))
             {
-                var value = actual[row][column];
-
-                if (Math.Abs(value) > Tolerance && Math.Abs(value - 1) > Tolerance)
-                {
-                    throw new InvalidOperationException(string.Create(
-                        CultureInfo.InvariantCulture,
-                        $"Row {readAt[row] + 1} of '{output.Answers[column]}' is {value}, which is no class: votes are counted of classes, each nought or one. The members' answers to an amount are averaged."));
-                }
+                throw new InvalidOperationException(string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"Row {readAt[row] + 1} of '{output.Answers[column]}' is {actual[row][column]}, which is no class: votes are counted of classes, each nought or one. The members' answers to an amount are averaged."));
             }
         }
     }
