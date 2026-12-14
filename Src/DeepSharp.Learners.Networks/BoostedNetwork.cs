@@ -253,7 +253,7 @@ public static class BoostedExtensions
         var trainingData = ResidualOf(trainBatch, basisTrained, chunking);
 
         var validationBatch = prepared.Batch(Part.Validation, TrainedNetwork.FeatureNeeds);
-        var validationData = validationBatch.RowCount > 0 ? ResidualOf(validationBatch, basisTrained, chunking with { Example = validationBatch.ExampleShape }) : null;
+        var validationData = ResidualOf(validationBatch, basisTrained, chunking with { Example = validationBatch.ExampleShape });
 
         var options = TrainExtensions.OptionsFor(correction, controls, measuredOn: null);
         var compiled = correction.Layers.Described(prepared).Compile(correction.Optimizer.Moved(), TrainExtensions.JudgedFor(correction.Loss, prepared.Declaration.Output), correction.Schedule.Scheduled());

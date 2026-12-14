@@ -519,7 +519,7 @@ public sealed partial class Sequential
             // built: lowered once under a stream of its own, which nothing keeps, so a mistake is found before a fit is asked for.
             if (Branches)
             {
-                _ = Lowered(stated, new RandomStream(0), string.Empty, null);
+                _ = Lowered(stated, RandomStream.Unkept, string.Empty, null);
             }
         }
 
@@ -897,7 +897,7 @@ public sealed partial class Sequential
     /// <summary>A description run over every step of a series: whole examples laid out as rows, the description lowered at the shape of one step.</summary>
     private sealed record EveryStepWord(Sequential Inner) : IWordOfSteps
     {
-        public Shape EachStep(Shape each) => new(each.Axes[1..].ToArray());
+        public Shape EachStep(Shape each) => each.Example;
 
         public string? Refusal(Shape[] inputs) =>
             inputs.Length == 1 ? Refusal(inputs[0]) : string.Create(CultureInfo.InvariantCulture, $"takes the work of one step, and was given {inputs.Length}.");

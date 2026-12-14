@@ -73,6 +73,6 @@ public sealed class EveryStep : Layer, ISaved<EveryStep>
         var each = input.Shape.Axes[2..].ToArray();
         var made = Layer.Forward(backend.Reshape(input, new Shape([input.Shape[0] * steps, .. each])), pass);
 
-        return backend.Reshape(made, new Shape([input.Shape[0], steps, .. made.Shape.Axes[1..].ToArray()]));
+        return backend.Reshape(made, new Shape([input.Shape[0], steps, .. made.Shape.Example.Axes]));
     }
 }

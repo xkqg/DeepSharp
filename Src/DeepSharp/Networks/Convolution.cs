@@ -129,7 +129,7 @@ public sealed class Flatten : Layer, ISaved<Flatten>
             throw new ArgumentException($"Flattening keeps each example of a batch as a row, and a {input.Shape} tensor is not a batch of any.", nameof(input));
         }
 
-        return pass.Backend.Reshape(input, new Shape(input.Shape[0], new Shape([.. input.Shape.Axes[1..]]).Count));
+        return pass.Backend.Reshape(input, new Shape(input.Shape[0], input.Shape.Example.Count));
     }
 }
 

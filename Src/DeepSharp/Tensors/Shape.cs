@@ -59,6 +59,14 @@ public readonly struct Shape : IEquatable<Shape>
     /// <summary>The length of each axis, outermost first.</summary>
     public ReadOnlySpan<int> Axes => _axes ?? None;
 
+    /// <summary>The shape of one example of a tensor whose first axis counts them: this shape without its first axis.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">There is no axis to count the examples.</exception>
+    public Shape Example => new(Axes[1..].ToArray());
+
+    /// <summary>How many values one row of a tensor whose first axis counts its rows holds.</summary>
+    /// <exception cref="DivideByZeroException">There are no rows.</exception>
+    public int RowWidth => Count / this[0];
+
     /// <summary>The length of one axis.</summary>
     /// <param name="axis">Which axis, counted from the outermost.</param>
     /// <exception cref="ArgumentOutOfRangeException">There is no such axis.</exception>

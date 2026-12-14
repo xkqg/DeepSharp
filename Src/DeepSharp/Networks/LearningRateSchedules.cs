@@ -27,7 +27,7 @@ public abstract class LearningRateSchedule
     {
         ArgumentOutOfRangeException.ThrowIfNegative(epoch);
 
-        _ = initial.AboveNothing(nameof(initial), "A learning rate");
+        _ = initial.LearningRate(nameof(initial));
 
         return Rate(epoch, initial);
     }
@@ -43,7 +43,7 @@ public abstract class LearningRateSchedule
     {
         ArgumentNullException.ThrowIfNull(trainingLosses);
 
-        _ = initial.AboveNothing(nameof(initial), "A learning rate");
+        _ = initial.LearningRate(nameof(initial));
 
         if (trainingLosses.Any(loss => !double.IsFinite(loss)))
         {

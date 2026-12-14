@@ -62,7 +62,7 @@ public static class CompiledNetworkExtensions
 
             var train = prepared.Batch(Part.Train, TrainedNetwork.FeatureNeeds);
             var validation = prepared.Batch(Part.Validation, TrainedNetwork.FeatureNeeds);
-            var history = compiled.Fit(Handed(train, prepared), validation.RowCount > 0 ? Handed(validation, prepared) : null, options);
+            var history = compiled.Fit(Handed(train, prepared), Handed(validation, prepared), options);
             var trainedOn = TrainedNetwork.TrainedOnOf(prepared, train, options.Seed, history.EpochHeld);
             var chunking = new Chunking(options.Backend, options.BatchSize);
             var measures = prepared.Declaration.Report is { } report

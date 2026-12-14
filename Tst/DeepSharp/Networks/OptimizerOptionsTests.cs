@@ -3,6 +3,7 @@
 
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using DeepSharp.Networks;
 using DeepSharp.Tensors;
 
@@ -298,6 +299,13 @@ public class OptimizerOptionsTests
         Assert.Equal(name, read.GetType().Name.ToLowerInvariant());
         Assert.Equal(new Betas(0.8, 0.95), read.Betas);
         Assert.Equal(1e-6, read.Epsilon);
+
+        // A weight decay below nothing is refused as the file is read back, as it is where it is set.
+        var decayed = written.Contains("\"weightDecay\"", StringComparison.Ordinal)
+            ? Regex.Replace(written, "\"weightDecay\": ?[^,}\\s]+", "\"weightDecay\": -1")
+            : Regex.Replace(written, "(\"epsilon\": ?[^,}\\s]+)", "$1, \"weightDecay\": -1");
+
+        Assert.Contains("Weight decay is a finite number of at least nothing.", Assert.ThrowsAny<Exception>(() => NetworkDocument.ReadCheckpoint(decayed, "network", "training", NetworkCatalog.BuiltIn())).Message, StringComparison.Ordinal);
     }
 
     [Fact]

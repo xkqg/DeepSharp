@@ -27,7 +27,7 @@ public sealed class Rebuilding
     }
 
     /// <summary>Draws a layer being rebuilt can start from: whatever it draws is replaced by the numbers the file holds.</summary>
-    public Draws Draws { get; } = new RandomStream(0).Draw("rebuilding", 0, 0);
+    public Draws Draws { get; } = RandomStream.Unkept.Draw("rebuilding", 0, 0);
 
     /// <summary>A whole number a kind was written with.</summary>
     /// <param name="settings">The object the kind was written as.</param>

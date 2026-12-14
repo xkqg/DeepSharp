@@ -33,6 +33,9 @@ public sealed class RandomStream
 {
     private readonly PhiloxKey _key;
 
+    /// <summary>A stream whose draws nothing keeps: for what is built only to be checked, or whose starting numbers a file replaces.</summary>
+    internal static readonly RandomStream Unkept = new(0);
+
     /// <summary>Creates a stream for one run.</summary>
     /// <param name="seed">The number every draw this stream ever hands out is worked out from.</param>
     public RandomStream(long seed)

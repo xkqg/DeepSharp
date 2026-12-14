@@ -85,11 +85,11 @@ public static partial class NetworkWords
 
     private static readonly NumberParameter CarriedKey = new("momentum", "How much of the last step's velocity carries into the next.", 0) { AtLeast = 0 };
 
-    private static readonly NumberParameter FirstKey = new("firstMoment", "How much of the running mean of the gradients carries on.", 0.9) { Above = 0 };
+    private static readonly NumberParameter FirstKey = new("firstMoment", "How much of the running mean of the gradients carries on.", AdamFamily.DefaultBetas.First) { Above = 0 };
 
-    private static readonly NumberParameter SecondKey = new("secondMoment", "How much of the running mean of their squares carries on.", 0.999) { Above = 0 };
+    private static readonly NumberParameter SecondKey = new("secondMoment", "How much of the running mean of their squares carries on.", AdamFamily.DefaultBetas.Second) { Above = 0 };
 
-    private static readonly NumberParameter TinyKey = new("epsilon", "The small number added so nothing is divided by nought.", 1e-8) { Above = 0 };
+    private static readonly NumberParameter TinyKey = new("epsilon", "The small number added so nothing is divided by nought.", AdamFamily.DefaultEpsilon) { Above = 0 };
 
     private static readonly NumberParameter DecayKey = new("weightDecay", "How far every number is shrunk towards nought at each step, as a share of the step's rate.", 0.01) { AtLeast = 0 };
 
@@ -304,7 +304,7 @@ public static partial class NetworkWords
     internal static Dialect<double> SgdRate { get; } = new(Torch: 0.001, Keras: 0.01);
 
     /// <summary>The epsilon of Adam.</summary>
-    internal static Dialect<double> AdamEpsilon { get; } = new(Torch: 1e-8, Keras: 1e-7);
+    internal static Dialect<double> AdamEpsilon { get; } = new(Torch: AdamFamily.DefaultEpsilon, Keras: 1e-7);
 
     /// <summary>What a focal loss weighs a one by: a quarter in torchvision, no weight in Keras.</summary>
     internal static Dialect<double> FocalAlpha { get; } = new(Torch: 0.25, Keras: Focal.NoWeight);
@@ -380,6 +380,9 @@ public static partial class NetworkWords
                 $"An embedding of '{layer.Text(EmbeddingColumnKey.Key)}' reads its block from the rows a pipeline hands over, so it is lowered where they are: train the network behind its pipeline.")),
     ], Refused);
 
+    /// <summary>The two betas a declared optimizer of Adam's family says.</summary>
+    private static Betas AdamBetas(PartDeclaration optimizer) => new(optimizer.Number(FirstKey.Key), optimizer.Number(SecondKey.Key));
+
     /// <summary>The optimizers, each with the optimizer it makes.</summary>
     internal static KindVocabulary<Func<PartDeclaration, Optimizer>> OptimizerVocabulary { get; } = new(
     [
@@ -394,7 +397,7 @@ public static partial class NetworkWords
         new("adam", "Moves every number by a running mean of its gradients over the root of a running mean of their squares.", [StepKey, FirstKey, SecondKey, TinyKey, CoupledDecayKey, AmsGradKey],
             optimizer => new Adam(optimizer.Number(StepKey.Key))
             {
-                Betas = new Betas(optimizer.Number(FirstKey.Key), optimizer.Number(SecondKey.Key)),
+                Betas = AdamBetas(optimizer),
                 Epsilon = optimizer.Number(TinyKey.Key),
                 WeightDecay = optimizer.Number(CoupledDecayKey.Key),
                 AmsGrad = optimizer.YesOrNo(AmsGradKey.Key),
@@ -402,7 +405,7 @@ public static partial class NetworkWords
         new("adamw", "Adam, with every number shrunk towards nought before its step, apart from its gradient.", [StepKey, FirstKey, SecondKey, TinyKey, DecayKey, AmsGradKey],
             optimizer => new AdamW(optimizer.Number(StepKey.Key))
             {
-                Betas = new Betas(optimizer.Number(FirstKey.Key), optimizer.Number(SecondKey.Key)),
+                Betas = AdamBetas(optimizer),
                 Epsilon = optimizer.Number(TinyKey.Key),
                 WeightDecay = optimizer.Number(DecayKey.Key),
                 AmsGrad = optimizer.YesOrNo(AmsGradKey.Key),
@@ -419,7 +422,7 @@ public static partial class NetworkWords
         new("nadam", "Adam with Nesterov's momentum, warmed up over the steps.", [NesterovRateKey, FirstKey, SecondKey, TinyKey, WarmingKey, CoupledDecayKey],
             optimizer => new Nadam(optimizer.Number(NesterovRateKey.Key))
             {
-                Betas = new Betas(optimizer.Number(FirstKey.Key), optimizer.Number(SecondKey.Key)),
+                Betas = AdamBetas(optimizer),
                 Epsilon = optimizer.Number(TinyKey.Key),
                 MomentumDecay = optimizer.Number(WarmingKey.Key),
                 WeightDecay = optimizer.Number(CoupledDecayKey.Key),
@@ -427,7 +430,7 @@ public static partial class NetworkWords
         new("radam", "Adam, with the step rectified once the running mean of the squares has seen enough of the gradients to trust its spread.", [StepKey, FirstKey, SecondKey, TinyKey, CoupledDecayKey, DecoupledDecayKey],
             optimizer => new RAdam(optimizer.Number(StepKey.Key))
             {
-                Betas = new Betas(optimizer.Number(FirstKey.Key), optimizer.Number(SecondKey.Key)),
+                Betas = AdamBetas(optimizer),
                 Epsilon = optimizer.Number(TinyKey.Key),
                 WeightDecay = optimizer.Number(CoupledDecayKey.Key),
                 DecoupledWeightDecay = optimizer.YesOrNo(DecoupledDecayKey.Key),
