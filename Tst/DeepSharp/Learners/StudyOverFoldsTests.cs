@@ -33,11 +33,7 @@ public class StudyOverFoldsTests
             .Build();
 
     private static StudyResult Run() =>
-        new Study(Space, (candidate, network) => network
-            .Dense(candidate.Whole("units")).Relu().Dense(1)
-            .Adam(candidate.Number("rate"))
-            .BinaryCrossEntropy()
-            .Run(seed: 20260929, epochs: 2))
+        new Study(Space, (candidate, network) => StudyTests.SmallNetwork(candidate, network))
         {
             Sampler = new RandomSampler(11),
             Trials = 2,

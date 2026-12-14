@@ -50,6 +50,19 @@ public abstract class Dimension
     /// <returns>The value, under this dimension's name.</returns>
     public abstract Setting Draw(Draws draws);
 
+    /// <summary>
+    /// Where a setting of this dimension stands, as a place from nought to one: the share of the range below it, on the scale
+    /// it is drawn on, or the middle of its share for a whole number or a word. <see cref="At"/> turns it back into the setting.
+    /// </summary>
+    /// <param name="setting">The setting, one the dimension takes.</param>
+    /// <returns>The place, from nought to one.</returns>
+    internal abstract double PlaceOf(Setting setting);
+
+    /// <summary>The setting that stands at a place from nought to one, worked out as a draw of that number would be.</summary>
+    /// <param name="place">The place.</param>
+    /// <returns>The setting, under this dimension's name.</returns>
+    internal abstract Setting At(double place);
+
     /// <summary>Why the dimension cannot take a setting a sampler gave it; nothing when it can.</summary>
     /// <param name="setting">The setting, which is for this dimension.</param>
     /// <returns>The reason, as the words that follow the dimension's name; nothing for a value it takes.</returns>
@@ -60,6 +73,28 @@ public abstract class Dimension
         : !double.IsFinite(setting.Number) ? string.Create(CultureInfo.InvariantCulture, $"is a number between {low} and {high}, and was given {setting.Number}")
         : setting.Number < low || setting.Number > high ? string.Create(CultureInfo.InvariantCulture, $"is a number between {low} and {high}, and was given {setting.Number}")
         : null;
+
+    // A number drawn at a place between nought and one.
+    private protected Setting DrawnAt(Draws draws)
+    {
+        ArgumentNullException.ThrowIfNull(draws);
+
+        return At(draws.NextDouble());
+    }
+
+    // The ratio a number stands at, moved by its last bit where rounding left At a bit away from the number.
+    private protected double Settled(double place, double number)
+    {
+        var back = At(place).Number;
+
+        return back == number ? place : back < number ? Math.BitIncrement(place) : Math.BitDecrement(place);
+    }
+
+    // The middle of the share of nought to one that the index-th of so many values holds.
+    private protected static double PlaceOfThe(double index, int count) => (index + 0.5) / count;
+
+    // Which of so many values holds the share a place falls in.
+    private protected static int IndexAt(double place, int count) => Math.Min((int)(place * count), count - 1);
 
     private protected static void ThrowIfNotARange(string name, double low, double high)
     {
@@ -97,12 +132,13 @@ public sealed class NumberRange : Dimension
     public double High { get; }
 
     /// <inheritdoc />
-    public override Setting Draw(Draws draws)
-    {
-        ArgumentNullException.ThrowIfNull(draws);
+    public override Setting Draw(Draws draws) => DrawnAt(draws);
 
-        return new Setting(Name, Low + (draws.NextDouble() * (High - Low)), null);
-    }
+    /// <inheritdoc />
+    internal override double PlaceOf(Setting setting) => Settled((setting.Number - Low) / (High - Low), setting.Number);
+
+    /// <inheritdoc />
+    internal override Setting At(double place) => new(Name, Low + (place * (High - Low)), null);
 
     /// <inheritdoc />
     internal override string? Refusal(Setting setting) => RefusalOfANumber(setting, Low, High);
@@ -138,12 +174,17 @@ public sealed class LogRange : Dimension
     public double High { get; }
 
     /// <inheritdoc />
-    public override Setting Draw(Draws draws)
-    {
-        ArgumentNullException.ThrowIfNull(draws);
+    public override Setting Draw(Draws draws) => DrawnAt(draws);
 
+    /// <inheritdoc />
+    internal override double PlaceOf(Setting setting) =>
+        Settled((Math.Log(setting.Number) - Math.Log(Low)) / (Math.Log(High) - Math.Log(Low)), setting.Number);
+
+    /// <inheritdoc />
+    internal override Setting At(double place)
+    {
         var logLow = Math.Log(Low);
-        var value = Math.Exp(logLow + (draws.NextDouble() * (Math.Log(High) - logLow)));
+        var value = Math.Exp(logLow + (place * (Math.Log(High) - logLow)));
 
         return new Setting(Name, Math.Clamp(value, Low, High), null);
     }
@@ -175,16 +216,22 @@ public sealed class WholeRange : Dimension
     /// <summary>The largest value.</summary>
     public int High { get; }
 
+    // Over a range of the whole of int the count does not fit an int; a range that wide is no layer's width.
+    private int Count => checked(High - Low + 1);
+
     /// <inheritdoc />
     public override Setting Draw(Draws draws)
     {
         ArgumentNullException.ThrowIfNull(draws);
 
-        // Over a range of the whole of int the count does not fit an int; a range that wide is no layer's width.
-        var count = checked(High - Low + 1);
-
-        return new Setting(Name, Low + draws.NextInt(count), null);
+        return new Setting(Name, Low + draws.NextInt(Count), null);
     }
+
+    /// <inheritdoc />
+    internal override double PlaceOf(Setting setting) => PlaceOfThe(setting.Number - Low, Count);
+
+    /// <inheritdoc />
+    internal override Setting At(double place) => new(Name, Low + IndexAt(place, Count), null);
 
     /// <inheritdoc />
     internal override string? Refusal(Setting setting) =>
@@ -221,10 +268,14 @@ public sealed class Choices : Dimension
     {
         ArgumentNullException.ThrowIfNull(draws);
 
-        var at = draws.NextInt(Options.Count);
-
-        return new Setting(Name, at, Options[at]);
+        return Word(draws.NextInt(Options.Count));
     }
+
+    /// <inheritdoc />
+    internal override double PlaceOf(Setting setting) => PlaceOfThe(setting.Number, Options.Count);
+
+    /// <inheritdoc />
+    internal override Setting At(double place) => Word(IndexAt(place, Options.Count));
 
     /// <inheritdoc />
     internal override string? Refusal(Setting setting)
@@ -235,6 +286,8 @@ public sealed class Choices : Dimension
             : setting.Number.CompareTo(at) != 0 ? string.Create(CultureInfo.InvariantCulture, $"is one of {string.Join(", ", Options)}, and was given the word {setting.Choice} as the place {setting.Number}, which is place {at}")
             : null;
     }
+
+    private Setting Word(int at) => new(Name, at, Options[at]);
 }
 
 /// <summary>A word of a choice that a dimension is there for.</summary>

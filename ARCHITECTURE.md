@@ -3929,13 +3929,29 @@ A trial is a candidate drawn from a space (`NumberRange`, `LogRange`, `WholeRang
 and its score on each deal. The winner leaves the study as a declaration: the `learn.network` step the best trial declared,
 which a pipeline keeps in its file and `pipeline.Train()` trains again. The space is not in the file, because a search is a
 procedure that finds a declaration and not a part of one. The sampler is a seam, `ISampler`, handed the trials that
-finished before it; the one that ships, `RandomSampler`, draws every number from its seed, the dimension's name and the
+finished before it; `RandomSampler`, the default, draws every number from its seed, the dimension's name and the
 trial's place alone, so trial five is the same candidate whether a study has ten trials or a hundred, and a dimension added
 later moves no other. A dimension can be drawn only when another is chosen — a momentum only for the optimizer that has one —
-and a dimension not drawn under the choices drawn has no setting at all, which is what a sampler of anyone's is told. Random
-search is the baseline a cleverer search has to beat, and whether a tree of Parzen estimators beats it depends on how many
-trials there are: with few it has little to learn from and often does not, with a hundred it usually does. One written
-elsewhere plugs in behind the seam, and no code of anybody else's is carried here.
+and a dimension not drawn under the choices drawn has no setting at all, which is what a sampler of anyone's is told.
+
+Random search is the baseline a cleverer search has to beat, and `ForestSampler` is the cleverer search written here: SMAC's.
+Ten regression trees are grown on the trials that finished, each on a sample of them drawn with replacement, and the next
+candidate is the one whose expected improvement on the best score is largest, of a thousand drawn at random and a hundred
+near each of the five best. Every dimension is a place from nought to one (`Dimension.PlaceOf`, turned back by `At`, which a
+draw reads too, so a drawn value comes back as itself to the bit), and a dimension that is not there for a trial stands below
+every place a value has, so one cut of a tree tells the trials that have it from those that do not. A forest rather than a
+tree of Parzen estimators or a Gaussian process, for three reasons. A whole number, a word and a dimension that is there
+only under a choice are each a cut of a tree, where a Gaussian process needs a distance for every kind and has none for a
+dimension that is not there. A forest has nothing of its own to fit — a Gaussian process fits its length scales on every
+trial — and is written here in a few hundred lines, from the description of SMAC, with no code of anybody's carried in. And
+the tree of Parzen estimators people reach for is Optuna's, whose code here would be a copy. What it costs is said where it
+is measured: its first trials (`Startup`, ten unless said) are random search's own, and on a bowl of three numbers its best after 40 trials
+averaged half of random search's over twenty seeds, while after 15 it was no better — with few trials it has little to learn
+from. Every draw is worked out from the seed, the trial and what it is for, so the same finished trials give the same
+candidate to the bit and a resumed study is the one that never stopped. It reads the trials before each, so a study tries
+its trials one after another, and it learns from the one number a trial is judged by, so a study judged by `Objectives` is
+refused by name. Its expected improvement reads the standard normal from `NormalDistribution`, the owner of the error
+function the light engine's `Erf` reads as well.
 
 A trial that is plainly not going anywhere can be stopped, at either of two grains. `Pruner` is handed the progress of each
 epoch as it ends — the trial's number, the validation losses of this deal so far, and the trials before — and the three that
@@ -4100,11 +4116,10 @@ all, and Keras is not a thing it has. What the reference says is the spec; what 
   and a graph written for another runtime is produced from the model and never read back as it.
 - **Serving on another runtime.** A runtime that only answers is not an engine: it cannot train, and the rows it serves are not the
   rows the pipeline prepared.
-- **A table model of its own, a validation plateau, a tree of Parzen estimators and a vectorised exponential.** Each was asked for
-  and each stays out for a measured reason: the table model did not beat the trees by more than the spread of its seeds, a rate
-  that listens to the loss a model is chosen on lets those rows shape its weights, a sampler that learns from its trials is a
-  search of its own behind the `ISampler` seam, and an exponential from the vector instructions changes the last bit of some
-  answers.
+- **A table model of its own, a validation plateau and a vectorised exponential.** Each was asked for and each stays out for a
+  measured reason: the table model did not beat the trees by more than the spread of its seeds, a rate that listens to the loss
+  a model is chosen on lets those rows shape its weights, and an exponential from the vector instructions changes the last bit of
+  some answers.
 - **A seam member for a product over a batch, or for cutting a row out of a matrix.** The built layers spend a fifth to a third
   of a step in the products that stand for them; the member would halve that and break every engine outside this repository.
 - **One run spread over more than one graphics card.** It was built — a batch split by rows, each share worked forward and back on a
@@ -4154,9 +4169,10 @@ all, and Keras is not a thing it has. What the reference says is the spec; what 
 - **A second word for a loss that is another's over a number.** PyTorch's SmoothL1 is the Huber loss over its beta, and Keras's
   `rms_scaling` is a scale worked out from the variance: the first is said as `huber`, the second is refused and
   `RMSNormalization` read.
-- **A search written here that learns from its trials.** The sampler is a seam so that a cleverer one — a tree of Parzen
-  estimators — can be written elsewhere. A pruner by a loss halfway through an epoch is not built either: that loss is not the
-  loss the run ends at, and the pruner that is built judges by the deals a trial is chosen by.
+- **A second search that learns from its trials.** `ForestSampler` is the one written here; a tree of Parzen estimators or a
+  Gaussian process would be another answer to the same question, and one written elsewhere plugs in behind `ISampler`. A pruner
+  by a loss halfway through an epoch is not built either: that loss is not the loss the run ends at, and the pruner that is
+  built judges by the deals a trial is chosen by.
 - **A join that guesses.** No case is folded and no number is read in a key, a key the right file holds twice is refused,
   a left row with no partner is refused or left out and never assumed, and a file that holds a row for each band is
   pivoted before it is joined and not by the join.

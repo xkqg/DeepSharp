@@ -16,14 +16,10 @@ public class StudyObjectivesTests
 {
     private static readonly SearchSpace Space = new([new LogRange("rate", 1e-3, 1e-1), new WholeRange("units", 2, 8)]);
 
-    private static Study Studied(int trials = 4, Func<IReadOnlyList<TrainedNetwork>, IReadOnlyList<double>>? objectives = null) =>
-        new(Space, (candidate, network) => network
-            .Dense(candidate.Whole("units")).Relu().Dense(1)
-            .Adam(candidate.Number("rate"))
-            .BinaryCrossEntropy()
-            .Run(seed: 20260929, epochs: 2))
+    private static Study Studied(int trials = 4, Func<IReadOnlyList<TrainedNetwork>, IReadOnlyList<double>>? objectives = null, ISampler? sampler = null) =>
+        new(Space, (candidate, network) => StudyTests.SmallNetwork(candidate, network))
         {
-            Sampler = new RandomSampler(11),
+            Sampler = sampler ?? new RandomSampler(11),
             Trials = trials,
             Objectives = objectives ?? (networks => [networks[0].Watched(), networks[0].Network.Parameters().Sum(parameter => (double)parameter.Value.Shape.Count)]),
         };
@@ -164,7 +160,7 @@ public class StudyObjectivesTests
     [Fact]
     public void AnObjectivesStudy_IsRefusedBesideAScoreOfItsOwn()
     {
-        var scored = new Study(Space, (candidate, network) => network.Dense(candidate.Whole("units")).Relu().Dense(1).Adam(candidate.Number("rate")).BinaryCrossEntropy().Run(seed: 1, epochs: 1))
+        var scored = new Study(Space, (candidate, network) => StudyTests.SmallNetwork(candidate, network, seed: 1, epochs: 1))
         {
             Sampler = new RandomSampler(11),
             Trials = 1,
@@ -196,9 +192,20 @@ public class StudyObjectivesTests
     }
 
     [Fact]
+    public void AnObjectivesStudy_IsRefusedByAForestSampler_WhichLearnsFromTheOneNumberATrialIsJudgedBy()
+    {
+        var forested = Studied(trials: 2, sampler: new ForestSampler(11) { Startup = 1 });
+
+        var refused = Assert.Throws<InvalidOperationException>(() => forested.Run(deal => StudyTests.Passengers(deal), TestContext.Current.CancellationToken));
+
+        Assert.Contains(nameof(Study.Objectives), refused.Message, StringComparison.Ordinal);
+        Assert.Contains(nameof(ForestSampler), refused.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void AnObjectivesStudy_IsRefusedBesideAPruner()
     {
-        var pruned = new Study(Space, (candidate, network) => network.Dense(candidate.Whole("units")).Relu().Dense(1).Adam(candidate.Number("rate")).BinaryCrossEntropy().Run(seed: 1, epochs: 1))
+        var pruned = new Study(Space, (candidate, network) => StudyTests.SmallNetwork(candidate, network, seed: 1, epochs: 1))
         {
             Sampler = new RandomSampler(11),
             Trials = 1,
@@ -214,7 +221,7 @@ public class StudyObjectivesTests
     [Fact]
     public void AnObjectivesStudy_IsRefusedBesideADealStopper()
     {
-        var stopped = new Study(Space, (candidate, network) => network.Dense(candidate.Whole("units")).Relu().Dense(1).Adam(candidate.Number("rate")).BinaryCrossEntropy().Run(seed: 1, epochs: 1))
+        var stopped = new Study(Space, (candidate, network) => StudyTests.SmallNetwork(candidate, network, seed: 1, epochs: 1))
         {
             Sampler = new RandomSampler(11),
             Trials = 1,

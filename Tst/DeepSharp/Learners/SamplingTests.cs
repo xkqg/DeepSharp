@@ -67,6 +67,28 @@ public class SamplingTests
     }
 
     [Fact]
+    public void ASeed_DrawsTheCandidatesItAlwaysDrew_ToTheBit_OverEveryKindOfDimension()
+    {
+        var space = new SearchSpace(
+        [
+            new Choices("optimizer", ["adam", "sgd"]),
+            new NumberRange("momentum", 0, 0.99) { OnlyWhen = new Chosen("optimizer", "sgd") },
+            new LogRange("rate", 1e-4, 1e-1),
+            new WholeRange("units", 2, 32),
+        ]);
+        var sampler = new RandomSampler(20261009);
+
+        Assert.Equal(
+            [
+                "optimizer=1 momentum=0.9804545979245921 rate=0.0001712998339987997 units=13",
+                "optimizer=1 momentum=0.4897285523850685 rate=0.0002042914154975684 units=32",
+                "optimizer=1 momentum=0.5056582142566118 rate=0.0012703503254579594 units=30",
+                "optimizer=0 rate=0.05661580933680839 units=23",
+            ],
+            Enumerable.Range(0, 4).Select(trial => string.Join(" ", sampler.Suggest(space, trial, []).Settings.Select(setting => $"{setting.Name}={setting.Number:R}"))));
+    }
+
+    [Fact]
     public void ATrialBelowNought_IsRefused()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => new RandomSampler(11).Suggest(Space(), -1, []));
