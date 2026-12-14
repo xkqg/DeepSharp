@@ -4635,6 +4635,11 @@
                 "best": {
                   "description": "Whether the run ends holding the numbers of its best pass rather than its last.",
                   "type": "boolean"
+                },
+                "watch": {
+                  "type": "string",
+                  "pattern": "\\S",
+                  "description": "The measure every pass is judged by, as a report names it — r2, accuracy, an error — taken on the validation rows in the answer's own units, better higher or lower as the measure is; the validation loss, unless said."
                 }
               },
               "required": [

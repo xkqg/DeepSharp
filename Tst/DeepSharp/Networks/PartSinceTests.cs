@@ -22,6 +22,7 @@ public class PartSinceTests
     [InlineData(7, "seventh")]
     [InlineData(8, "eighth")]
     [InlineData(9, "ninth")]
+    [InlineData(10, "tenth")]
     public void EveryVersionAFileCanBe_IsNamedInTheRefusalOfAnEarlierOne(int version, string name)
     {
         var since = new PartSince("a training part", "what a run did", version);
@@ -43,7 +44,7 @@ public class PartSinceTests
 
     [Theory]
     [InlineData(0)]
-    [InlineData(10)]
+    [InlineData(11)]
     [InlineData(-1)]
     public void AVersionNoFileHas_IsRefused_ForItHasNoName(int version)
     {
@@ -74,6 +75,7 @@ public class PartSinceTests
         Assert.Equal(NetworkDocument.NinthVersion, PartSince.LossScale.From);
         Assert.Equal(NetworkDocument.NinthVersion, PartSince.EnginePrecision.From);
         Assert.Equal(NetworkDocument.NinthVersion, PartSince.Skipped.From);
+        Assert.Equal(NetworkDocument.TenthVersion, PartSince.Watched.From);
         Assert.Equal(NetworkDocument.FifthVersion, PartSince.OptimizerOption.From);
     }
 
@@ -84,6 +86,7 @@ public class PartSinceTests
             {
                 PartSince.Rules, PartSince.RateShare, PartSince.ClipNorm, PartSince.ClipValue, PartSince.StepEvery, PartSince.Average,
                 PartSince.JudgedByAverage, PartSince.LossScale, PartSince.EnginePrecision, PartSince.Skipped, PartSince.OptimizerOption,
+                PartSince.Watched,
             },
             since => Assert.InRange(since.From, NetworkDocument.SecondVersion, NetworkDocument.Version));
 }

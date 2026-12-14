@@ -492,7 +492,7 @@ Names the network this pipeline is declared for: its layers, what moves them, wh
 | `lossScale` | a number, 0 or more; left out, 0 | left out |
 | `recompute` | `true` or `false`; left out, `false` | left out |
 | `loss` | a part, written as a name and its settings: `meanSquaredError`, which takes nothing, `crossEntropy`, which may leave out `smoothing`, `binaryCrossEntropy`, which may leave out `smoothing`, `earthMoversDistance`, which takes nothing, `meanAbsoluteError`, which takes nothing, `huber`, which takes `delta`, `quantile`, which takes `quantile`, `focal`, which takes `gamma` or `alpha`, `hinge`, which takes nothing or `poisson`, which takes `logInput` or `epsilon` | `{"kind":"meanSquaredError"}` |
-| `stopping` | a part, written as a name and its settings: `never`, which takes nothing or `patience`, which takes `patience`, `least` or `best` | `{"kind":"never"}` |
+| `stopping` | a part, written as a name and its settings: `never`, which takes nothing or `patience`, which takes `patience`, `least` or `best` and may leave out `watch` | `{"kind":"never"}` |
 | `engine` | words | `"light"` |
 | `seed` | a whole number | `20260929` |
 | `epochs` | a whole number, at least 1 | `100` |

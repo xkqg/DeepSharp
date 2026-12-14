@@ -25,11 +25,14 @@ public sealed class History
     /// <summary>Every epoch the run went through, in order.</summary>
     public IReadOnlyList<Epoch> Epochs { get; }
 
-    /// <summary>The epoch whose validation loss was the best, by the rule the run was stopped by; nothing without validation rows.</summary>
+    /// <summary>The epoch whose watched number — its validation loss, unless said — was the best, by the rule the run was stopped by; nothing without validation rows.</summary>
     public int? BestEpoch { get; }
 
     /// <summary>Why the run stopped.</summary>
     public Stopping Stopped { get; }
+
+    /// <summary>The epoch whose weights the network ended holding: the best, where the run went back to it, and the last otherwise.</summary>
+    public int EpochHeld { get; internal init; }
 }
 
 /// <summary>One epoch of a run.</summary>
@@ -41,6 +44,9 @@ public readonly record struct Epoch(int Number, double Loss, double? ValidationL
 {
     /// <summary>How many steps the epoch skipped because their gradients, or the loss they were worked back from, were not numbers; none, unless the run scales its loss.</summary>
     public int Skipped { get; init; }
+
+    /// <summary>The number the run's judge made of the epoch: its validation loss, unless the run watched another; nothing without validation rows.</summary>
+    public double? Watched { get => field ?? ValidationLoss; init => field = value == ValidationLoss ? null : value; }
 }
 
 /// <summary>Why a run stopped.</summary>
@@ -49,6 +55,6 @@ public enum Stopping
     /// <summary>It went through every epoch it was given.</summary>
     AllEpochsRan,
 
-    /// <summary>Early stopping ended it: the validation loss stopped falling for longer than its patience.</summary>
+    /// <summary>Early stopping ended it: the number it watched stopped improving for longer than its patience.</summary>
     NoLongerImproving,
 }

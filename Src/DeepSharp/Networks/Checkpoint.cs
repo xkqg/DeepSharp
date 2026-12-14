@@ -142,48 +142,36 @@ internal readonly record struct Engine(string Name, string? Version, string? Dev
 
 /// <summary>
 /// How a run went through its epochs beside its seed: how many rows a batch held, the early stopping that judged where it
-/// ends, and the norm its gradients were clipped to — what a run going on from its checkpoint is handed again, or is refused.
+/// ends, every option of <see cref="RunOption.All"/> it went under and the scale of its loss — what a run going on from its
+/// checkpoint is handed again, or is refused.
 /// </summary>
 /// <param name="BatchSize">How many rows a batch held, the last of an epoch holding what was left.</param>
 /// <param name="EarlyStopping">The early stopping the run went under; nothing when it had none.</param>
 internal readonly record struct Pace(int BatchSize, EarlyStopping? EarlyStopping)
 {
-    /// <summary>The clip its gradients went under; nothing when they were never clipped.</summary>
-    public GradientClip? Clip { get; init; }
-
-    /// <summary>The bound each value of its gradients was clipped to; nothing when they never were.</summary>
-    public double? ClipValue { get; init; }
-
-    /// <summary>How many batches went into each step; one, when a step was taken every batch.</summary>
-    public int StepEvery { get; init; } = 1;
-
-    /// <summary>The share an average of its weights kept of itself; nothing when it kept none.</summary>
-    public double? Average { get; init; }
-
-    /// <summary>Whether its epochs were judged by the average of its weights rather than by the weights as they stood.</summary>
-    public bool JudgedByAverage { get; init; }
+    /// <summary>What it said of each option of <see cref="RunOption.All"/>, by key: none of those it said nothing of.</summary>
+    public IReadOnlyDictionary<string, object> Said { get; init; } = new Dictionary<string, object>();
 
     /// <summary>How it scaled its loss; nothing when it did not.</summary>
     public LossScale? LossScale { get; init; }
 
     /// <summary>How a run handed these options goes through its epochs.</summary>
     /// <param name="options">What the run is handed.</param>
-    /// <returns>Its batch size, its early stopping, its clips, its window of batches, its average and how its epochs were judged.</returns>
+    /// <returns>Its batch size, its early stopping, what it says of each option and its loss scale.</returns>
     public static Pace Of(FitOptions options) =>
         new(options.BatchSize, options.EarlyStopping)
         {
-            Clip = options.GradientClip,
-            ClipValue = options.ClipValue,
-            StepEvery = options.StepEvery,
-            Average = options.Average,
-            JudgedByAverage = options.JudgedByAverage,
+            Said = RunOption.All
+                .Select(option => KeyValuePair.Create(option.Key, option.Of(options)))
+                .Where(said => said.Value is not null)
+                .ToDictionary(said => said.Key, said => said.Value!),
             LossScale = options.LossScale,
         };
 
     /// <summary>
     /// Each way a run handed these options would go through its epochs otherwise than the run this was taken of, in the words
     /// a refusal names it with: its batch size; its early stopping — whether it has any, its patience, its least fall that
-    /// counts and whether it restores the best; and the norm its gradients are clipped to, or that they are not — each compared
+    /// counts and whether it restores the best; each option of <see cref="RunOption.All"/>; and its loss scale — each compared
     /// by what it says, never by which object says it.
     /// </summary>
     /// <param name="options">What the run that is to go on is handed.</param>
@@ -202,33 +190,12 @@ internal readonly record struct Pace(int BatchSize, EarlyStopping? EarlyStopping
             yield return stopping;
         }
 
-        if (ClipUnlike(options.GradientClip) is { } clip)
+        foreach (var option in RunOption.All)
         {
-            yield return clip;
-        }
-
-        if (ClipValueUnlike(options.ClipValue) is { } value)
-        {
-            yield return value;
-        }
-
-        if (StepEvery != options.StepEvery)
-        {
-            yield return string.Create(
-                CultureInfo.InvariantCulture,
-                $"The checkpoint was taken of a run that took a step {Every(StepEvery)}, and going on taking one {Every(options.StepEvery)} would take other rows into every step.");
-        }
-
-        if (AverageUnlike(options.Average) is { } average)
-        {
-            yield return average;
-        }
-
-        if (JudgedByAverage != options.JudgedByAverage)
-        {
-            yield return JudgedByAverage
-                ? "The checkpoint was taken of a run whose epochs were judged by the average of its weights, and going on judging them by the weights as they stand would stop it and keep its best otherwise."
-                : "The checkpoint was taken of a run whose epochs were judged by the weights as they stand, and going on judging them by the average of its weights would stop it and keep its best otherwise.";
+            if (option.Unlike(Said.GetValueOrDefault(option.Key), option.Of(options)) is { } unlike)
+            {
+                yield return unlike;
+            }
         }
 
         if (LossScale != options.LossScale)
@@ -239,57 +206,6 @@ internal readonly record struct Pace(int BatchSize, EarlyStopping? EarlyStopping
 
     // How a run scaled its loss, as a refusal says it.
     private static string Described(LossScale? scale) => scale is null ? "no loss scale" : scale.ToString();
-
-    // How often a step is taken, as a refusal says it.
-    private static string Every(int batches) => batches == 1 ? "every batch" : string.Create(CultureInfo.InvariantCulture, $"once every {batches} batches");
-
-    // How the bound a run is handed clips each gradient value differently from the one this was taken under.
-    private string? ClipValueUnlike(double? handed) => (ClipValue, handed) switch
-    {
-        (null, null) => null,
-        (null, { } other) => string.Create(
-            CultureInfo.InvariantCulture,
-            $"The checkpoint was taken of a run whose gradients were never clipped value by value, and going on clipping them value by value to {other} would move every step otherwise."),
-        ({ } taken, null) => string.Create(
-            CultureInfo.InvariantCulture,
-            $"The checkpoint was taken of a run whose gradients were clipped value by value to {taken}, and going on without clipping them that way would move every step otherwise."),
-        ({ } taken, { } other) when taken.CompareTo(other) != 0 => string.Create(
-            CultureInfo.InvariantCulture,
-            $"The checkpoint was taken of a run whose gradients were clipped value by value to {taken}, and going on clipping them value by value to {other} would move every step otherwise."),
-        _ => null,
-    };
-
-    // How the average of the weights a run is handed differs from the one this was taken under.
-    private string? AverageUnlike(double? handed) => (Average, handed) switch
-    {
-        (null, null) => null,
-        (null, { } other) => string.Create(
-            CultureInfo.InvariantCulture,
-            $"The checkpoint was taken of a run that kept no average of its weights, and going on keeping one at {other} would end it holding other weights."),
-        ({ } taken, null) => string.Create(
-            CultureInfo.InvariantCulture,
-            $"The checkpoint was taken of a run that kept an average of its weights at {taken}, and going on without one would end it holding other weights."),
-        ({ } taken, { } other) when taken.CompareTo(other) != 0 => string.Create(
-            CultureInfo.InvariantCulture,
-            $"The checkpoint was taken of a run that kept an average of its weights at {taken}, and going on keeping one at {other} would end it holding other weights."),
-        _ => null,
-    };
-
-    // How the clip a run is handed differs from the one this was taken under, by the norm each says; nothing when it does not.
-    private string? ClipUnlike(GradientClip? handed) => (Clip, handed) switch
-    {
-        (null, null) => null,
-        (null, { } other) => string.Create(
-            CultureInfo.InvariantCulture,
-            $"The checkpoint was taken of a run whose gradients were never clipped, and going on clipping them to a norm of {other.MaxNorm} would move every step otherwise."),
-        ({ } taken, null) => string.Create(
-            CultureInfo.InvariantCulture,
-            $"The checkpoint was taken of a run whose gradients were clipped to a norm of {taken.MaxNorm}, and going on without clipping them would move every step otherwise."),
-        ({ } taken, { } other) when taken.MaxNorm.CompareTo(other.MaxNorm) != 0 => string.Create(
-            CultureInfo.InvariantCulture,
-            $"The checkpoint was taken of a run whose gradients were clipped to a norm of {taken.MaxNorm}, and going on clipping them to a norm of {other.MaxNorm} would move every step otherwise."),
-        _ => null,
-    };
 
     // How the early stopping a run is handed differs from the one this was taken under, each difference in its own sentence.
     private IEnumerable<string> StoppingUnlike(EarlyStopping? stopping)
@@ -342,7 +258,7 @@ public readonly record struct SlotMemory(int Steps, IReadOnlyDictionary<string, 
 
 /// <summary>How far a run's early stopping, or its judging of the best epoch, has got.</summary>
 /// <param name="Wait">How many epochs since the best.</param>
-/// <param name="Best">The best validation loss so far.</param>
+/// <param name="Best">The best number an epoch was judged by so far: the best validation loss, unless the run watches another.</param>
 /// <param name="BestEpoch">The epoch it was reached in.</param>
 /// <remarks>
 /// There is one only once an epoch has been judged: the first epoch judged is the best so far whatever its loss, as it is
@@ -364,17 +280,17 @@ internal sealed record Judgement(int Wait, double Best, int BestEpoch)
     public static Judgement First(int epoch, double loss) => new(0, loss, epoch);
 
     /// <summary>
-    /// The judgement after an epoch, as Keras's <c>EarlyStopping</c> judges it: the wait grows by one; a validation loss below
-    /// the best by more than the least fall that counts is the new best and starts the wait again; otherwise the run stops
-    /// once the wait has reached the patience.
+    /// The judgement after an epoch, as Keras's <c>EarlyStopping</c> judges it: the wait grows by one; a number below the best by
+    /// more than the least fall that counts — above it by more than that, for a judge whose number is better higher — is the
+    /// new best and starts the wait again; otherwise the run stops once the wait has reached the patience.
     /// </summary>
     /// <param name="epoch">The epoch just ended.</param>
-    /// <param name="loss">Its validation loss.</param>
+    /// <param name="loss">The number it was judged by: its validation loss, unless the run watches another.</param>
     /// <param name="stopping">Early stopping, when the run has it; without it the best epoch is still judged, and nothing stops.</param>
     /// <returns>The judgement from here on.</returns>
     public Judgement After(int epoch, double loss, EarlyStopping? stopping)
     {
-        if (loss + (stopping?.MinDelta ?? 0) < Best)
+        if (stopping?.Watching.Direction == BetterWhen.Higher ? loss - stopping.MinDelta > Best : loss + (stopping?.MinDelta ?? 0) < Best)
         {
             return new Judgement(0, loss, epoch) { BestSlots = BestSlots };
         }

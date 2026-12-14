@@ -56,7 +56,7 @@ public class StudyOfPipelinesTests
             Sampler = new RandomSampler(11),
             Trials = trials,
             Deals = deals,
-            Judge = judge ?? (networks => networks.Sum(network => network.ValidationLoss())),
+            Judge = judge ?? (networks => networks.Sum(network => network.Watched())),
         };
 
     // The trials of a study handed a pipeline for each candidate and deal, by either of the two faces: networks the study
@@ -252,7 +252,7 @@ public class StudyOfPipelinesTests
         {
             judged.Add(networks.Count);
 
-            return networks.Sum(network => network.ValidationLoss());
+            return networks.Sum(network => network.Watched());
         });
 
         var result = together.Run((candidate, deal) => Listed(Passengers(candidate, deal), Passengers(candidate, deal)), TestContext.Current.CancellationToken);

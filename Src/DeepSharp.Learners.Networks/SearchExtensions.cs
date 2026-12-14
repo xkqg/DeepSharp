@@ -55,8 +55,8 @@ internal static class SearchExtensions
 
     extension(TrainedNetwork trained)
     {
-        // The validation loss of the numbers the network holds: the epoch it ended at, or the best one when it went back to it.
-        internal double ValidationLoss() =>
-            trained.History!.Epochs.FirstOrDefault(each => each.Number == trained.TrainedOn.Epoch).ValidationLoss ?? double.NaN;
+        // The number the run watched, of the numbers the network holds: the epoch it ended at, or the best one when it went back to it.
+        internal double Watched() =>
+            trained.History!.Epochs.FirstOrDefault(each => each.Number == trained.TrainedOn.Epoch).Watched ?? double.NaN;
     }
 }

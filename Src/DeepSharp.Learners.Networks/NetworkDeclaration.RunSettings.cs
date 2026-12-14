@@ -38,6 +38,20 @@ public sealed partial class NetworkDeclaration
         return this;
     }
 
+    /// <summary>Stops the run once a measure of the validation rows has not improved for as many passes as it waits.</summary>
+    /// <param name="patience">How many passes without a better one it waits.</param>
+    /// <param name="watching">The measure every pass is judged by, as a report takes it: better higher or lower as the measure is.</param>
+    /// <param name="least">How far the measure has to improve on the best for a pass to count as better; nothing, unless said.</param>
+    /// <param name="restoreBest">Whether the run ends holding the numbers of its best pass; it does, unless said otherwise.</param>
+    /// <returns>The declaration.</returns>
+    public NetworkDeclaration StoppingAfter(int patience, Metric watching, double least = 0, bool restoreBest = true)
+    {
+        StoppingAfter(patience, least, restoreBest);
+        _stopping = _stopping with { Settings = [.. _stopping.Settings, new PartSetting("watch", PartValue.Of(watching.Word()))] };
+
+        return this;
+    }
+
     /// <summary>Multiplies the rate by a factor every so many epochs: PyTorch's StepLR.</summary>
     /// <param name="every">How many epochs pass between two falls.</param>
     /// <param name="factor">What the rate is multiplied by at each fall; a tenth, unless said.</param>

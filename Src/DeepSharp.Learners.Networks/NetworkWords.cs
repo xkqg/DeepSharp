@@ -161,6 +161,12 @@ public static partial class NetworkWords
 
     private static readonly TrueOrFalseParameter BestKey = new("best", "Whether the run ends holding the numbers of its best pass rather than its last.", true);
 
+    private static readonly TextParameter WatchKey = new(
+        "watch",
+        "The measure every pass is judged by, as a report names it — r2, accuracy, an error — taken on the validation rows in the answer's own units, better higher or lower as the measure is; the validation loss, unless said.",
+        "r2",
+        optional: true);
+
     private static readonly TrueOrFalseParameter ApproximateKey =
         new("approximate", "Whether it is the hyperbolic tangent's approximation of the curve rather than the exact one, which PyTorch and Keras use unless told.", false);
 
@@ -485,15 +491,19 @@ public static partial class NetworkWords
     ], Refused);
 
     /// <summary>The ways a run stops, each with the stopping it makes: nothing for a run that goes on to its last pass.</summary>
-    internal static KindVocabulary<Func<PartDeclaration, EarlyStopping?>> StoppingVocabulary { get; } = new(
+    internal static KindVocabulary<Func<PartDeclaration, PreparedData?, EarlyStopping?>> StoppingVocabulary { get; } = new(
     [
-        new("never", "The run goes on to its last pass.", [], _ => null),
-        new("patience", "The run stops once the validation loss has not fallen for as many passes as it waits.", [PatienceKey, LeastKey, BestKey],
-            stopping => new EarlyStopping
+        new("never", "The run goes on to its last pass.", [], (_, _) => null),
+        new("patience", "The run stops once the validation loss has not fallen for as many passes as it waits.", [PatienceKey, LeastKey, BestKey, WatchKey],
+            (stopping, prepared) => new EarlyStopping
             {
                 Patience = stopping.Whole(PatienceKey.Key),
                 MinDelta = stopping.Number(LeastKey.Key),
                 RestoreBest = stopping.YesOrNo(BestKey.Key),
+                Watching = stopping.Watches() is not { } metric ? new ValidationLossJudge()
+                    : prepared is not null ? new MetricJudge(metric, prepared)
+                    : throw new InvalidOperationException(
+                        $"A run that watches {metric.Word()} measures it on the validation rows a pipeline prepared, and this one is lowered without them: train it on a pipeline's rows."),
             }),
     ], Refused);
 }

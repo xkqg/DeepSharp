@@ -818,7 +818,7 @@ public class NetworkFileRefusalTests
             Broken(Recorded, "\"batchSize\": 32,", "\"batchSize\": 32, \"clipNorm\": " + norm + ","), "\"version\": 2,\n    \"seed\"", "\"version\": 3,\n    \"seed\"");
 
         Assert.Equal(
-            [Place(broken, "\"clipNorm\"", "The norm the run's gradients were clipped to is written under 'clipNorm', as a number above nothing.")],
+            [Place(broken, "\"clipNorm\"", "The norm a run's gradients were clipped to is written under 'clipNorm', as a number above nothing.")],
             TrainingRefused(broken).Faults);
     }
 
@@ -857,7 +857,7 @@ public class NetworkFileRefusalTests
         Assert.Equal(
             [
                 Place(broken, "\"training\"", message),
-                Place(broken, $"\"{written}\"", $"The 'training' part has no '{written}'. It holds: version, seed, batchSize, earlyStopping, clipNorm, clipValue, stepEvery, average, judgedByAverage, lossScale, engine, optimizer, schedule, memory, averaged, judgement, history."),
+                Place(broken, $"\"{written}\"", $"The 'training' part has no '{written}'. It holds: version, seed, batchSize, earlyStopping, clipNorm, clipValue, stepEvery, average, judgedByAverage, watch, lossScale, engine, optimizer, schedule, memory, averaged, judgement, history."),
             ],
             TrainingRefused(broken).Faults);
     }
@@ -866,7 +866,7 @@ public class NetworkFileRefusalTests
     [InlineData("\"stops\": false,", "\"stops\": false, \"patience\": 3,", "\"patience\"",
         "'patience' is not written here: this holds 'wait', 'best', 'bestEpoch', 'stops', 'bestSlots'.")]
     [InlineData("{\"number\": 1, \"loss\": 0.5,", "{\"number\": 1, \"loss\": 0.5, \"rows\": 16,", "\"rows\"",
-        "'rows' is not written here: this holds 'number', 'loss', 'validationLoss', 'learningRate', 'skipped'.")]
+        "'rows' is not written here: this holds 'number', 'loss', 'validationLoss', 'learningRate', 'skipped', 'watched'.")]
     [InlineData("\"0.bias\": {\"steps\": 0,", "\"0.bias\": {\"steps\": 0, \"step\": 1,", "\"step\"", "'step' is not written here: this holds 'steps', 'tensors'.")]
     [InlineData("\"shape\": [1], \"values\": [0.125]", "\"shape\": [1], \"values\": [0.125], \"dtype\": \"float\"", "\"dtype\"",
         "'dtype' is not written here: this holds 'shape', 'values'.")]

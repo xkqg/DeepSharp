@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE file in the project root for full license information.
 
 using DeepSharp.Learners.Networks;
+using DeepSharp.Pipelines;
 
 namespace DeepSharp.Tests.Learners;
 
@@ -14,12 +15,14 @@ public class StudyPruningTests
 {
     private static readonly SearchSpace Space = new([new LogRange("rate", 1e-3, 1e-1), new WholeRange("units", 2, 8)]);
 
-    private static Study Studied(int trials = 4, int deals = 1, Func<Progress, bool>? pruner = null) =>
-        new(Space, (candidate, network) => network
-            .Dense(candidate.Whole("units")).Relu().Dense(1)
-            .Adam(candidate.Number("rate"))
-            .BinaryCrossEntropy()
-            .Run(seed: 20260929, epochs: 3))
+    private static Study Studied(int trials = 4, int deals = 1, Func<Progress, bool>? pruner = null, Metric? watching = null) =>
+        new(Space, (candidate, network) => Watching(
+            network
+                .Dense(candidate.Whole("units")).Relu().Dense(1)
+                .Adam(candidate.Number("rate"))
+                .BinaryCrossEntropy()
+                .Run(seed: 20260929, epochs: 3),
+            watching))
         {
             Sampler = new RandomSampler(11),
             Trials = trials,
@@ -38,10 +41,13 @@ public class StudyPruningTests
         Assert.All(heard.Trials, trial => Assert.False(trial.Pruned));
     }
 
-    [Fact]
-    public void ATrialHearsTheValidationLossOfEveryEpochOfEveryDeal()
+    [Theory]
+    [InlineData(null)]
+    [InlineData(Metric.Mae)]
+    public void ATrialHearsTheNumberEveryEpochOfEveryDealIsWatchedBy_AndIsScoredByTheEpochItsNetworkHolds(Metric? watching)
     {
-        var studied = Studied(trials: 2, deals: 2).Run(deal => StudyTests.Passengers(deal), TestContext.Current.CancellationToken);
+        // Watching a measure, the run goes back to the epoch it is lowest on; watching the validation loss, it ends at its last.
+        var studied = Studied(trials: 2, deals: 2, watching: watching).Run(deal => StudyTests.Passengers(deal), TestContext.Current.CancellationToken);
 
         Assert.All(studied.Trials, trial =>
         {
@@ -51,8 +57,9 @@ public class StudyPruningTests
 
         // The winner's networks are the ones the best trial trained, so what it heard is their history.
         Assert.Equal(
-            studied.Winner.Select(network => network.History!.Epochs.Select(epoch => epoch.ValidationLoss!.Value)),
+            studied.Winner.Select(network => network.History!.Epochs.Select(epoch => epoch.Watched!.Value)),
             studied.Best.Heard);
+        Assert.All(studied.Trials, trial => Assert.Equal(trial.Heard.Select(deal => watching is null ? deal[^1] : deal.Min()), trial.Scores));
     }
 
     [Fact]
@@ -93,12 +100,12 @@ public class StudyPruningTests
     }
 
     [Fact]
-    public void APrunerBesideAScoreOfOnesOwn_IsRefused_ForThePrunerHearsTheValidationLoss()
+    public void APrunerBesideAScoreOfOnesOwn_IsRefused_ForThePrunerHearsTheWatchedNumber()
     {
         var scored = new Study(Space, (candidate, network) => network.Dense(1).Adam(0.01).BinaryCrossEntropy().Run(1, 1))
         {
             Pruner = _ => false,
-            Score = trained => trained.ValidationLoss(),
+            Score = trained => trained.Watched(),
         };
 
         var refused = Assert.Throws<InvalidOperationException>(() => scored.Run(deal => StudyTests.Passengers(deal), TestContext.Current.CancellationToken));
@@ -106,4 +113,20 @@ public class StudyPruningTests
         Assert.Contains(nameof(Study.Pruner), refused.Message, StringComparison.Ordinal);
         Assert.Contains(nameof(Study.Score), refused.Message, StringComparison.Ordinal);
     }
+
+    [Theory]
+    [InlineData(true, "as its Pruner hears it")]
+    [InlineData(false, "as its Score:")]
+    public void ANetworkWatchingAMeasureThatIsBetterHigher_IsRefused_BesideAPrunerOrTheScoreUnlessSaid(bool pruned, string says)
+    {
+        var refused = Assert.Throws<InvalidOperationException>(
+            () => Studied(pruner: pruned ? _ => false : null, watching: Metric.Auc).Run(deal => StudyTests.Passengers(deal), TestContext.Current.CancellationToken));
+
+        Assert.Contains("watches auc, which is better higher", refused.Message, StringComparison.Ordinal);
+        Assert.Contains(says, refused.Message, StringComparison.Ordinal);
+    }
+
+    // The run, stopping once the measure it watches stops improving where it watches one.
+    private static NetworkDeclaration Watching(NetworkDeclaration network, Metric? watching) =>
+        watching is { } metric ? network.StoppingAfter(10, metric) : network;
 }

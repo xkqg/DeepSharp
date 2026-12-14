@@ -45,6 +45,14 @@ public static partial class NetworkWords
         /// <summary>When the run a declared part names stops, or nothing when it goes on to its last pass.</summary>
         /// <returns>The stopping, or nothing.</returns>
         /// <exception cref="NotSupportedException">It gives a name these words do not know.</exception>
-        public EarlyStopping? Stops() => StoppingVocabulary.Lowered(stopping)(stopping);
+        /// <exception cref="InvalidOperationException">It watches a measure, which is taken of a pipeline's rows, and none are handed.</exception>
+        public EarlyStopping? Stops() => stopping.Stops(null);
+
+        // The stopping, its measure taken of the validation rows a pipeline prepared, where it watches one.
+        internal EarlyStopping? Stops(PreparedData? prepared) => StoppingVocabulary.Lowered(stopping)(stopping, prepared);
+
+        // The measure the stopping watches; nothing where it watches the validation loss.
+        internal Metric? Watches() =>
+            stopping.Holds(WatchKey.Key) && stopping.Text(WatchKey.Key) is { Length: > 0 } word ? Vocabulary<Metric>.Read(word, WatchKey.Key) : null;
     }
 }

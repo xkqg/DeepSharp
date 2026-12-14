@@ -30,6 +30,8 @@ its newest release. The flock team's eighth letter is answered in the same relea
   there being an overload that takes the rows.
 - **A pipeline file is written as version 18**, which 0.19.0 refuses by its number. A file written before is read as it
   always was.
+- **A network file whose run watched a measure is written as version 10**, which 0.19.0 refuses by its number; every other
+  network file is written as it was.
 - **What a study calls back may be called from another thread.** A study still trains one deal at a time unless
   `Parallelism` says more, and then a trial's score, its judge, its objectives, its pruner and the function that trains a
   model of your own are called on the thread that trains the deal, several at once: keep them to what they are handed, or
@@ -65,6 +67,18 @@ its newest release. The flock team's eighth letter is answered in the same relea
   one (no pruner, no deal stopper, and a sampler such as `RandomSampler` whose `ReadsFinishedTrials` is false), the next
   trials train beside it too. A deal a pruner or the deal stopper would not have reached may still train, and is passed
   over; a deal whose rows are refused may train before it is refused, in its turn. A study gone on from its earlier trials numbers its new ones as it always did.
+
+- **Early stopping watches the number you choose.** `EarlyStopping.Watching` takes an `EpochJudge` — Keras's `monitor` and
+  `mode`: the validation loss unless said (`ValidationLossJudge`, the run as it always was, to the bit), a measure a report
+  takes of the validation rows in the answer's own units (`new MetricJudge(Metric.Auc, prepared)`), or a judge of your own
+  (`Name`, `Direction`, `Judged`). A number that is better higher stops at its largest, and `MinDelta` is counted in it.
+  The judge is asked with the network holding what the epoch is judged by — the average of its weights, where the run judges
+  by it — and only chooses an epoch: nothing the network learns changes. Each epoch says what it was judged by
+  (`Epoch.Watched`, its validation loss unless the run watched another), and `History.EpochHeld` the epoch whose weights the
+  network ended holding. A declared network says it with `StoppingAfter(10, Metric.Auc)`, written as `watch` on its
+  stopping. A study's pruner and score, and a comparison's score, read the watched number; a study, which takes lower as
+  better, refuses a network that watches a measure better higher beside its pruner or its own score. A checkpoint goes on
+  only under the judge it was taken under, and is refused naming both otherwise.
 
 - **`CpuBackend.Light()`, `DeclaredSeeds.Run` and `RowIdentity.Number`.** The light engine a run takes when none is named, the
   number a person reads for a row (where it was read, counted from one), and the seed a declaration takes when

@@ -298,6 +298,52 @@ public class DeclaredTrainingControlsTests
             declared.Network.Parameters().Select(parameter => parameter.Value.Values.ToArray()));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ARunWatchingAMeasureThatIsBetterHigher_EndsHoldingItsLargest_TheNumberTheReportMeasuresOfWhatItHolds(bool byTheAverage)
+    {
+        // The area under the curve is better higher: the best epoch is the one whose validation rows it is largest on, and the run
+        // ends holding that epoch's network — the average of its weights, where every epoch is judged by the average — which the
+        // report then measures to the number the epoch was judged by.
+        var trained = Passengers()
+            .Report(report => report.Measure(Metric.Auc).On(Part.Validation).As(Shown.Numbers))
+            .WithTorch(network =>
+            {
+                var run = network.Dense(4).Relu().Dense(1).Adam(0.01).BinaryCrossEntropy().Run(seed: 20260929, epochs: 6).StoppingAfter(2, Metric.Auc);
+
+                return byTheAverage ? run.Average(0.8).JudgedByAverage() : run;
+            })
+            .Build()
+            .Train();
+        var epochs = trained.History!.Epochs;
+        var held = epochs[trained.TrainedOn.Epoch];
+
+        Assert.Equal(epochs.MaxBy(epoch => epoch.Watched)!.Number, trained.History.BestEpoch);
+        Assert.Equal(trained.History.BestEpoch, trained.History.EpochHeld);
+        Assert.NotEqual(held.ValidationLoss, held.Watched);
+        Assert.Equal(held.Watched!.Value, Assert.Single(trained.Measures!.Parts).Values.Single(measured => measured.Metric == Metric.Auc).Value, 12);
+    }
+
+    [Fact]
+    public void AWatchedMeasure_IsWrittenOnItsStopping_ReadBackTheSame_AndRefusedWhereItCannotBeTaken()
+    {
+        var declaration = Passengers()
+            .WithTorch(network => network.Dense(1).Adam(0.01).BinaryCrossEntropy().Run(1).StoppingAfter(2, Metric.R2))
+            .Build().Declaration;
+        var again = PipelineDeclaration.FromJson(declaration.ToJson(), StepCatalog.BuiltIn().WithNetworks());
+        var stopping = Assert.IsType<LearnNetworkStep>(again.Learner).Stopping;
+        var prepared = Passengers().Build().Run();
+
+        Assert.Equal(declaration.ToJson(), again.ToJson());
+        Assert.Equal("r2", stopping.Text("watch"));
+        Assert.IsType<ValidationLossJudge>(Learner(network => network.StoppingAfter(2)).Stopping.Stops()!.Watching);
+        Assert.Contains("watches r2", Assert.Throws<InvalidOperationException>(() => stopping.Stops()).Message, StringComparison.Ordinal);
+        Assert.Throws<ArgumentOutOfRangeException>(() => new MetricJudge(Metric.ConfusionMatrix, prepared));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new MetricJudge(Metric.Width, prepared));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new MetricJudge((Metric)99, prepared));
+    }
+
     [Fact]
     public void TheTrainDoorWithACallbackAndAToken_HandsOverEveryEpochInOrder_AndTrainsTheNetworkTheDoorWithoutTrains()
     {

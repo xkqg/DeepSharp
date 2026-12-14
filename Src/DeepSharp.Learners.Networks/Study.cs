@@ -155,7 +155,7 @@ public sealed class Study
     /// <summary>The words the chain declares a network in; PyTorch's, unless said.</summary>
     public Vocabularies Words { get; init; } = Vocabularies.Torch;
 
-    /// <summary>How a trained network is judged, lower being better; its validation loss, unless said.</summary>
+    /// <summary>How a trained network is judged, lower being better; the number its run watched — its validation loss, unless its stopping watches a measure — unless said.</summary>
     public Func<TrainedNetwork, double> Score
     {
         get;
@@ -164,7 +164,7 @@ public sealed class Study
             field = value ?? throw new ArgumentNullException(nameof(value));
             _scoredItsOwnWay = true;
         }
-    } = trained => trained.ValidationLoss();
+    } = trained => trained.Watched();
 
     /// <summary>
     /// How the networks one deal trained are judged together, lower being better: the one number for them, in whatever unit the caller
@@ -221,7 +221,7 @@ public sealed class Study
     /// </summary>
     /// <remarks>
     /// <para>
-    /// It hears where the run stands — the deal, the validation loss of every epoch of it so far, and the trials before this
+    /// It hears where the run stands — the deal, the number every epoch of it so far was watched by, and the trials before this
     /// one — on the thread that trains the deal, once each epoch has been judged. Saying yes stops the run before its next batch;
     /// the trial is then <see cref="Trial.Pruned"/>, keeps what it heard, is judged by nothing and is never the best. Saying no
     /// changes no number, so a pruner that never prunes is the study without one.
@@ -229,8 +229,9 @@ public sealed class Study
     /// <para>
     /// A loss halfway through a run is not the loss it ends at, and a run that starts slowly can end best; a pruner trades that
     /// for trials, and a rule that waits — for trials to finish, and for a trial's first epochs — loses less. The pruner hears
-    /// the validation loss, which is what a study judges by unless it is told a <see cref="Score"/> or a <see cref="Judge"/> of its own; told
-    /// one, a pruner would stop trials by a number they are not judged by, and the study is refused.
+    /// the number each epoch was watched by, which is what a study judges by unless it is told a <see cref="Score"/> or a <see cref="Judge"/> of
+    /// its own; told one, a pruner would stop trials by a number they are not judged by, and the study is refused. A pruner, like a
+    /// study, takes lower as better, so a network that watches a measure that is better higher is refused beside one.
     /// </para>
     /// </remarks>
     public Func<Progress, bool>? Pruner
@@ -424,7 +425,7 @@ public sealed class Study
             if (study.Pruner is not null && study._scoredItsOwnWay)
             {
                 throw new InvalidOperationException(
-                    $"A {nameof(Pruner)} hears each epoch's validation loss, and this study judges its trials by a {nameof(Score)} of its own: a pruner would stop trials by a number they are not judged by. Leave one of the two out.");
+                    $"A {nameof(Pruner)} hears the number each epoch was watched by, and this study judges its trials by a {nameof(Score)} of its own: a pruner would stop trials by a number they are not judged by. Leave one of the two out.");
             }
 
             if (study.Objectives is not null && (study._scoredItsOwnWay ? nameof(Score) : study.Judge is not null ? nameof(Judge) : study.Pruner is not null ? nameof(Pruner) : study.DealStopper is not null ? nameof(DealStopper) : null) is { } against)
@@ -459,6 +460,16 @@ public sealed class Study
                     $"Trial {trial} declares {steps.Count} networks, and no score of one of them says how they do together: give the study a {nameof(Judge)} or an {nameof(Objectives)}.");
             }
 
+            if ((study.Pruner is not null || (!study._scoredItsOwnWay && study.Judge is null && study.Objectives is null))
+                && steps.Select(step => step.Stopping.Watches()).FirstOrDefault(watched => watched?.RisesWhenBetter() is true) is { } rising)
+            {
+                throw new InvalidOperationException(
+                    $"Trial {trial} declares a network that watches {rising.Word()}, which is better higher, and this study takes the number a run watched as lower being better, "
+                    + (study.Pruner is not null
+                        ? $"as its {nameof(Pruner)} hears it: watch a measure that is better lower, or leave the {nameof(Pruner)} out."
+                        : $"as its {nameof(Score)}: watch a measure that is better lower, or give the study a {nameof(Score)} of its own."));
+            }
+
             return steps;
         }
 
@@ -472,11 +483,11 @@ public sealed class Study
                 throw new InvalidOperationException($"A trial declares {steps.Count} networks and was handed {deal.Rows.Count} pipelines: one for each network.");
             }
 
-            var controls = new RunControls(study.Engines, deal.Heard is { } heard ? epoch => heard(epoch.ValidationLoss!.Value) : null, deal.Cancellation);
+            var controls = new RunControls(study.Engines, deal.Heard is { } heard ? epoch => heard(epoch.Watched!.Value) : null, deal.Cancellation);
             IReadOnlyList<TrainedNetwork> networks = [.. deal.Rows.Select((rows, at) => rows.Train(steps[at], controls))];
 
             // Where no pruner heard the epochs, the first network's own history says what the deal heard.
-            IReadOnlyList<double>? ofItself = deal.Heard is null ? [.. networks[0].History!.Epochs.Select(epoch => epoch.ValidationLoss!.Value)] : null;
+            IReadOnlyList<double>? ofItself = deal.Heard is null ? [.. networks[0].History!.Epochs.Select(epoch => epoch.Watched!.Value)] : null;
 
             return study.Objectives is { } objectives
                 ? new(networks, double.NaN) { Objectives = objectives(networks), Heard = ofItself }

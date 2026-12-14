@@ -50,6 +50,9 @@ internal readonly record struct PartSince(string Part, string Says, int From)
     /// <summary>How many steps an epoch skipped.</summary>
     public static readonly PartSince Skipped = new(TrainingPart, "how many steps an epoch skipped", NetworkDocument.NinthVersion);
 
+    /// <summary>What the run's epochs were judged by, where it was not the validation loss, and the number each was judged by.</summary>
+    public static readonly PartSince Watched = new(TrainingPart, "what the run's epochs were judged by", NetworkDocument.TenthVersion);
+
     /// <summary>An option an optimizer is set with, which the second version of a training part could not say; the optimizer's own settings carry it.</summary>
     public static readonly PartSince OptimizerOption = new(TrainingPart, "an option an optimizer was set with", NetworkDocument.FifthVersion);
 
@@ -77,6 +80,7 @@ internal readonly record struct PartSince(string Part, string Says, int From)
         NetworkDocument.SeventhVersion => "seventh",
         NetworkDocument.EighthVersion => "eighth",
         NetworkDocument.NinthVersion => "ninth",
+        NetworkDocument.TenthVersion => "tenth",
         _ => throw new ArgumentOutOfRangeException(nameof(version), version, "No version of a network file is called that."),
     };
 }

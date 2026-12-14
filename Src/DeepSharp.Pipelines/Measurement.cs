@@ -53,6 +53,19 @@ internal sealed class Measurement
             [.. report.Parts.Distinct().Select(part => WrittenPart.Of(part, given[part]))]);
     }
 
+    /// <summary>One measure of what a model predicted for one part, as a report that names that measure on that part alone takes it.</summary>
+    /// <param name="prepared">The run.</param>
+    /// <param name="metric">The measure: one that is a number.</param>
+    /// <param name="predictions">What the model predicted for the rows the part hands over.</param>
+    /// <returns>The measure.</returns>
+    internal static double Of(PreparedData prepared, Metric metric, PartPredictions predictions)
+    {
+        var part = predictions.Batch.Part!.Value;
+        var measurement = new Measurement(prepared, new ReportStep([metric], [part], [Shown.Numbers]), prepared.Declaration.Output!, Average(prepared)) { Metrics = [metric] };
+
+        return measurement.On(part, predictions).Values[0].Value;
+    }
+
     /// <summary>The measures of several members' predictions combined, beside each member's own.</summary>
     /// <param name="members">Each member's pipeline, and what it predicted for each part the first member's report names.</param>
     /// <param name="blend">How the members' answers become one.</param>

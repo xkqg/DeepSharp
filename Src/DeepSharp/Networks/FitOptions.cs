@@ -200,11 +200,11 @@ public sealed class FitOptions
 }
 
 /// <summary>
-/// Stops a run once the validation loss stops falling, and brings back the weights of its best epoch when asked: Keras's
-/// <c>EarlyStopping</c>, watching the validation loss.
+/// Stops a run once the number it watches stops improving — its validation loss, unless said — and brings back the weights of
+/// its best epoch when asked: Keras's <c>EarlyStopping</c>.
 /// </summary>
 /// <remarks>
-/// As Keras has it: every epoch the wait grows by one; an epoch whose validation loss is below the best by more than
+/// As Keras has it: every epoch the wait grows by one; an epoch whose number is better than the best by more than
 /// <see cref="MinDelta"/> is the new best and the wait starts again; an epoch after the first that is not, once the wait
 /// has reached <see cref="Patience"/>, is the last. With <see cref="RestoreBest"/>, the network ends the run holding what
 /// it held at the end of its best epoch — every slot, running statistics too — whether the run stopped early or not.
@@ -214,7 +214,7 @@ public sealed class EarlyStopping
     private readonly double _minDelta;
     private readonly int _patience;
 
-    /// <summary>How far the validation loss has to fall below the best for an epoch to count as better; nothing, unless said.</summary>
+    /// <summary>How far the number watched has to improve on the best for an epoch to count as better; nothing, unless said.</summary>
     /// <exception cref="ArgumentOutOfRangeException">It is below nothing, or not a number.</exception>
     public double MinDelta
     {
@@ -232,6 +232,61 @@ public sealed class EarlyStopping
 
     /// <summary>Whether the run ends holding its best epoch's weights rather than its last; its last, unless said.</summary>
     public bool RestoreBest { get; init; }
+
+    /// <summary>What every epoch is judged by, and which way is better; the validation loss, lower being better, unless said.</summary>
+    /// <remarks>
+    /// <see cref="MinDelta"/> is measured in the judge's own number: how far it has to fall below the best, or to rise above it
+    /// for a judge whose number is better higher, for an epoch to count as better.
+    /// </remarks>
+    public EpochJudge Watching { get; init; } = new ValidationLossJudge();
+}
+
+/// <summary>Which way a number an epoch is judged by is better.</summary>
+public enum BetterWhen
+{
+    /// <summary>The lower the better, as a loss or an error is.</summary>
+    Lower,
+
+    /// <summary>The higher the better, as an accuracy or an R² is.</summary>
+    Higher,
+}
+
+/// <summary>
+/// What an epoch is judged by, once its weights have been stepped: the number early stopping waits on and the best epoch is
+/// chosen by — Keras's <c>monitor</c> and <c>mode</c>. It only chooses an epoch; it changes nothing the network learns.
+/// </summary>
+/// <remarks>
+/// It is asked once an epoch, with the network holding what the epoch is judged by — the average of its weights, where the run
+/// judges by the average — and handed the validation rows and the loss on them, so a judge of the loss works out nothing again.
+/// </remarks>
+public abstract class EpochJudge
+{
+    /// <summary>What it judges by, as a refusal and a checkpoint name it.</summary>
+    public abstract string Name { get; }
+
+    /// <summary>Which way its number is better.</summary>
+    public abstract BetterWhen Direction { get; }
+
+    /// <summary>The number an epoch is judged by.</summary>
+    /// <param name="network">The network, holding what the epoch is judged by.</param>
+    /// <param name="rows">The validation rows.</param>
+    /// <param name="loss">The loss on them, each row by its weight.</param>
+    /// <param name="backend">Where the arithmetic runs.</param>
+    /// <returns>The number: a finite one, or the run is refused.</returns>
+    public abstract double Judged(CompiledNetwork network, TrainingData rows, double loss, ITensorBackend backend);
+}
+
+/// <summary>Judges every epoch by its loss on the validation rows, lower being better: what a run is judged by unless it says otherwise.</summary>
+public sealed class ValidationLossJudge : EpochJudge
+{
+    /// <inheritdoc />
+    public override string Name => "the validation loss";
+
+    /// <inheritdoc />
+    public override BetterWhen Direction => BetterWhen.Lower;
+
+    /// <inheritdoc />
+    public override double Judged(CompiledNetwork network, TrainingData rows, double loss, ITensorBackend backend) => loss;
 }
 
 /// <summary>

@@ -97,12 +97,12 @@ public sealed class Comparison
     /// <summary>The words the chain declares the network in; PyTorch's, unless said.</summary>
     public Vocabularies Words { get; init; } = Vocabularies.Torch;
 
-    /// <summary>How a trained network is judged, lower being better; its validation loss, unless said.</summary>
+    /// <summary>How a trained network is judged; the number its run watched — its validation loss, unless its stopping watches a measure — unless said.</summary>
     public Func<TrainedNetwork, double> Score
     {
         get;
         init => field = value ?? throw new ArgumentNullException(nameof(value));
-    } = trained => trained.ValidationLoss();
+    } = trained => trained.Watched();
 
     /// <summary>Compares the two pipelines.</summary>
     /// <param name="first">The pipeline for a deal, given its place from nought: the one the second is read against.</param>

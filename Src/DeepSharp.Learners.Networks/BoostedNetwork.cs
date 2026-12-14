@@ -255,11 +255,10 @@ public static class BoostedExtensions
         var validationBatch = prepared.Batch(Part.Validation, TrainedNetwork.FeatureNeeds);
         var validationData = validationBatch.RowCount > 0 ? ResidualOf(validationBatch, basisTrained, chunking with { Example = validationBatch.ExampleShape }) : null;
 
-        var options = TrainExtensions.OptionsFor(correction, controls);
+        var options = TrainExtensions.OptionsFor(correction, controls, measuredOn: null);
         var compiled = correction.Layers.Described(prepared).Compile(correction.Optimizer.Moved(), TrainExtensions.JudgedFor(correction.Loss, prepared.Declaration.Output), correction.Schedule.Scheduled());
         var history = compiled.Fit(trainingData, validationData, options);
-        var epoch = options.EarlyStopping is { RestoreBest: true } && history.BestEpoch is { } best ? best : history.Epochs[^1].Number;
-        var trainedOn = TrainedNetwork.TrainedOnOf(prepared, trainBatch, correction.Seed, epoch);
+        var trainedOn = TrainedNetwork.TrainedOnOf(prepared, trainBatch, correction.Seed, history.EpochHeld);
 
         return new TrainedNetwork(compiled.Network, compiled.Loss, prepared, trainedOn) { History = history };
     }

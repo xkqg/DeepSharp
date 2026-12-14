@@ -41,9 +41,11 @@ public static class NetworkDocument
     /// which 0.9.0 refuses by its number rather than by a key it does not know; and one that says more than the fifth could,
     /// as the sixth, which 0.10.0 refuses by its number. A part of the first, which 0.4.0 wrote, is read as it was written and
     /// says nothing of them, every window's padding a number. In the seventh, a parameter says a share of the run's rate its
-    /// numbers move at, and the part is the first that 0.12.0 refuses by its number; the training part is not raised by it.
+    /// numbers move at, and the part is the first that 0.12.0 refuses by its number; the training part is not raised by it. In the
+    /// tenth, the training part of a run that watched a number other than the validation loss says what judged its epochs and
+    /// the number each was judged by.
     /// </remarks>
-    public const int Version = 9;
+    public const int Version = TenthVersion;
 
     /// <summary>
     /// The version 0.4.0 wrote, whose training part records neither the batch size nor the early stopping of its run: the one
@@ -95,6 +97,12 @@ public static class NetworkDocument
     /// </summary>
     internal const int NinthVersion = 9;
 
+    /// <summary>
+    /// The version a training part is written as once its run watched a number other than the validation loss: the number every epoch
+    /// was judged by, and what judged it. 0.19.0 refuses it by its number.
+    /// </summary>
+    internal const int TenthVersion = 10;
+
     /// <summary>The key a file that holds several networks keeps them in, as a list.</summary>
     public const string NetworksKey = "networks";
 
@@ -142,6 +150,8 @@ public static class NetworkDocument
     internal const string AverageKey = "average";
     internal const string AveragedKey = "averaged";
     internal const string JudgedByAverageKey = "judgedByAverage";
+    internal const string WatchKey = "watch";
+    internal const string WatchedKey = "watched";
     internal const string LearnsKey = "learns";
     internal const string L1Key = "l1";
     internal const string L2Key = "l2";
@@ -163,7 +173,7 @@ public static class NetworkDocument
     private static readonly string[] NetworkKeys = [VersionKey, LayersKey, ParametersKey, StateKey, LossKey, TrainedOnKey];
 
     private static readonly string[] TrainingKeys =
-        [VersionKey, SeedKey, BatchSizeKey, EarlyStoppingKey, ClipNormKey, ClipValueKey, StepEveryKey, AverageKey, JudgedByAverageKey, LossScaleKey, EngineKey, OptimizerKey, ScheduleKey, MemoryKey, AveragedKey, JudgementKey, HistoryKey];
+        [VersionKey, SeedKey, BatchSizeKey, EarlyStoppingKey, .. RunOption.All.Select(option => option.Key), LossScaleKey, EngineKey, OptimizerKey, ScheduleKey, MemoryKey, AveragedKey, JudgementKey, HistoryKey];
     private static readonly Assembly OwnAssembly = typeof(NetworkDocument).Assembly;
 
     /// <summary>Writes a network and its loss as one object, and what it was trained on when that is said.</summary>
@@ -310,6 +320,11 @@ public static class NetworkDocument
             if (epoch.Skipped > 0)
             {
                 writer.WriteNumber(SkippedKey, epoch.Skipped);
+            }
+
+            if (epoch.Watched != epoch.ValidationLoss)
+            {
+                writer.WriteNumber(WatchedKey, epoch.Watched!.Value);
             }
 
             writer.WriteEndObject();
@@ -539,17 +554,9 @@ public static class NetworkDocument
             state.Pace is { } recorded ? PaceVersionOf(recorded) : FirstVersion,
             Math.Max(Math.Max(NeededBy(compiled.Optimizer), NeededBy(compiled.Schedule)), BeyondPaceVersionOf(state)));
 
-    // The oldest version that says what a run recorded of its pace: the second, and the later one of each thing it says beside.
+    // The oldest version that says what a run recorded of its pace: the second, and the later one of each option it says.
     internal static int PaceVersionOf(Pace pace) =>
-        new[]
-        {
-            SecondVersion,
-            pace.Clip is not null ? PartSince.ClipNorm.From : 0,
-            pace.ClipValue is not null ? PartSince.ClipValue.From : 0,
-            pace.StepEvery != 1 ? PartSince.StepEvery.From : 0,
-            pace.Average is not null ? PartSince.Average.From : 0,
-            pace.JudgedByAverage ? PartSince.JudgedByAverage.From : 0,
-        }.Max();
+        RunOption.All.Where(option => pace.Said.ContainsKey(option.Key)).Aggregate(SecondVersion, (version, option) => Math.Max(version, option.Since.From));
 
     // The oldest version that says what a run says of its engine and its steps beyond the pace: the width its engine kept its work
     // in, a loss scale, a step skipped — what 0.14.0 could not.
@@ -750,8 +757,8 @@ public static class NetworkDocument
     }
 
     // The batch size and the early stopping the run went under: its patience, its least fall that counts and whether it
-    // restores the best — or null, which says the run had none, where a part without the key says nothing of it — and the
-    // norm its gradients were clipped to, written only where they were, which only the third version can say.
+    // restores the best — or null, which says the run had none, where a part without the key says nothing of it — and each
+    // option it said, under its key, written only where it said it.
     private static void WritePace(Utf8JsonWriter writer, Pace pace)
     {
         writer.WriteNumber(BatchSizeKey, pace.BatchSize);
@@ -769,29 +776,12 @@ public static class NetworkDocument
             writer.WriteEndObject();
         }
 
-        if (pace.Clip is { } clip)
+        foreach (var option in RunOption.All)
         {
-            writer.WriteNumber(ClipNormKey, clip.MaxNorm);
-        }
-
-        if (pace.ClipValue is { } bound)
-        {
-            writer.WriteNumber(ClipValueKey, bound);
-        }
-
-        if (pace.StepEvery != 1)
-        {
-            writer.WriteNumber(StepEveryKey, pace.StepEvery);
-        }
-
-        if (pace.Average is { } share)
-        {
-            writer.WriteNumber(AverageKey, share);
-        }
-
-        if (pace.JudgedByAverage)
-        {
-            writer.WriteBoolean(JudgedByAverageKey, true);
+            if (pace.Said.TryGetValue(option.Key, out var said))
+            {
+                option.Write(writer, said);
+            }
         }
     }
 
