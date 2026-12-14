@@ -72,7 +72,7 @@ public sealed class RandomSampler : ISampler
 
         var drawn = new List<Setting>();
 
-        foreach (var dimension in space.Where(dimension => dimension.IsThereAmong(drawn)))
+        foreach (var dimension in space.There(drawn))
         {
             drawn.Add(dimension.Draw(_stream.Draw($"search:{dimension.Name}", trial, 0)));
         }

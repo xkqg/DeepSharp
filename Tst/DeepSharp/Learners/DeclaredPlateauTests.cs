@@ -15,20 +15,8 @@ namespace DeepSharp.Tests.Learners;
 /// </summary>
 public class DeclaredPlateauTests
 {
-    private static FittingBuilder Passengers() => Pdd.Create()
-        .ReadCsv(Repository.Data("titanic.csv"))
-        .Declare(schema => schema.Integer("survived", "sibsp", "parch").Category("sex").Optional("age", ColumnKind.Number).Number("fare"))
-        .SplitStratified("survived", 0.70, 0.15)
-        .FillMissing("age", With.Median)
-        .EncodeCategories()
-        .Normalise("age", Scale.MidRange)
-        .Normalise("fare", Scale.MidRange)
-        .Normalise("sibsp", Scale.MidRange)
-        .Normalise("parch", Scale.MidRange)
-        .Target("survived");
-
     private static PipelineDeclaration Declared(Func<NetworkDeclaration, NetworkDeclaration> run) =>
-        Passengers().WithTorch(network => run(network.Dense(1).Adam(0.01).BinaryCrossEntropy().Run(seed: 20260929, epochs: 6))).Build().Declaration;
+        DeclaredNetworkTests.Passengers().WithTorch(network => run(network.Dense(1).Adam(0.01).BinaryCrossEntropy().Run(seed: 20260929, epochs: 6))).Build().Declaration;
 
     [Fact]
     public void APlateau_IsWrittenWithEverySettingItTakes_AndReadBackAsTheScheduleTheSameSettingsMakeAsCode()

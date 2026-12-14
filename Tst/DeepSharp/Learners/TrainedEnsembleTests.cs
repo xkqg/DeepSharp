@@ -317,7 +317,7 @@ public class TrainedEnsembleTests
     {
         var plain = Regressed(Identified(another: false));
         var other = Regressed(Identified(another: true));
-        var ensemble = TrainedEnsemble.Of([plain, other]).Measured(_ => new Chunking(new CpuBackend(), TrainedNetwork.ServingBatchSize));
+        var ensemble = TrainedEnsemble.Of([plain, other]).Measured(_ => Chunking.Serving(new CpuBackend()));
         var tested = ensemble.Measures!.Ensemble.Parts.Single(part => part.Part == Part.Test);
         var ids = plain.Prepared.Batch(Part.Test).Ids!;
         var theirs = other.Prepared.Batch(Part.Test).Ids!
@@ -340,7 +340,7 @@ public class TrainedEnsembleTests
         var plain = Regressed(Identified(another: false, twice: true));
         var other = Regressed(Identified(another: true, twice: true));
 
-        var refused = Assert.Throws<InvalidOperationException>(() => TrainedEnsemble.Of([plain, other]).Measured(_ => new Chunking(new CpuBackend(), TrainedNetwork.ServingBatchSize)));
+        var refused = Assert.Throws<InvalidOperationException>(() => TrainedEnsemble.Of([plain, other]).Measured(_ => Chunking.Serving(new CpuBackend())));
 
         Assert.Contains("stands more than once", refused.Message, StringComparison.Ordinal);
     }
@@ -350,7 +350,7 @@ public class TrainedEnsembleTests
     {
         var first = Regressed(Identified(another: false, twice: true));
         var second = Regressed(Identified(another: false, twice: true), seed: 2);
-        var tested = TrainedEnsemble.Of([first, second]).Measured(_ => new Chunking(new CpuBackend(), TrainedNetwork.ServingBatchSize))
+        var tested = TrainedEnsemble.Of([first, second]).Measured(_ => Chunking.Serving(new CpuBackend()))
             .Measures!.Ensemble.Parts.Single(part => part.Part == Part.Test);
         var mine = first.Measures!.Parts.Single(part => part.Part == Part.Test).Predicted;
         var theirs = second.Measures!.Parts.Single(part => part.Part == Part.Test).Predicted;

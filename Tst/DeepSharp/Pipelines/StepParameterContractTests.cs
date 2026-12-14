@@ -230,15 +230,24 @@ public class StepParameterContractTests
 
         foreach (var parameter in description.Parameters)
         {
-            // Each other value alone; and, when none survives alone, beside each other value of each other parameter: a value
-            // that means something only beside another the template leaves out — what is left of a whole, beside the whole.
+            // Each other value alone; and, when none survives alone, beside each other value of each other parameter, and then
+            // of two: a value that means something only beside others the template leaves out — what is left of a whole, beside
+            // the whole; a curve, beside the column it is near in and a width to spread over.
             var alone = parameter.Accept(new OtherValues()).ToArray();
+            var others = description.Parameters.Where(other => other != parameter).SelectMany(other => other.Accept(new OtherValues())).ToArray();
             var kept = alone.Count(alternative => Survives(catalog, description, alternative));
 
             if (kept == 0)
             {
-                kept = description.Parameters.Where(other => other != parameter)
-                    .SelectMany(other => other.Accept(new OtherValues()))
+                kept = others
+                    .SelectMany(other => alone.Select(each => new Dictionary<string, JsonNode?>([.. other, .. each])))
+                    .Count(alternative => Survives(catalog, description, alternative));
+            }
+
+            if (kept == 0)
+            {
+                kept = others
+                    .SelectMany((one, at) => others.Skip(at + 1).Where(two => !two.Keys.Intersect(one.Keys).Any()).Select(two => new Dictionary<string, JsonNode?>([.. one, .. two])))
                     .SelectMany(other => alone.Select(each => new Dictionary<string, JsonNode?>([.. other, .. each])))
                     .Count(alternative => Survives(catalog, description, alternative));
             }
@@ -273,7 +282,7 @@ public class StepParameterContractTests
         Assert.Contains("'colour'", refused.Message, StringComparison.Ordinal);
     }
 
-    private static string Written(IPipelineStep step)
+    internal static string Written(IPipelineStep step)
     {
         var buffer = new MemoryStream();
 
@@ -336,9 +345,13 @@ public class StepParameterContractTests
         public IEnumerable<Dictionary<string, JsonNode?>> Visit(ColumnsParameter parameter) =>
             One(parameter.Key, new JsonArray([.. parameter.Example.DefaultIfEmpty("column").Select((_, at) => (JsonNode?)$"other{at}")]));
 
-        // The value leaving a number out means is never written, so it is no other value a file could keep.
+        // The value leaving a number out means is never written, so it is no other value a file could keep; the least it may
+        // be is one, a weight of nothing beside a summary that takes none.
         public IEnumerable<Dictionary<string, JsonNode?>> Visit(NumberParameter parameter) =>
-            [.. new[] { parameter.Example * 2, parameter.Example + 1, parameter.Example / 2, parameter.Example + 0.5 }.Where(value => value != parameter.LeftOut).SelectMany(value => One(parameter.Key, value))];
+            [.. new[] { parameter.Example * 2, parameter.Example + 1, parameter.Example / 2, parameter.Example + 0.5, parameter.AtLeast ?? parameter.Example }.Where(value => value != parameter.LeftOut).SelectMany(value => One(parameter.Key, value))];
+
+        public IEnumerable<Dictionary<string, JsonNode?>> Visit(NumbersParameter parameter) =>
+            [.. One(parameter.Key, new JsonArray(0.25, 0.75)), .. One(parameter.Key, new JsonArray(0.5))];
 
         public IEnumerable<Dictionary<string, JsonNode?>> Visit(WholeNumberParameter parameter) =>
             [.. new[] { parameter.Example + 1, parameter.Example + 2 }.SelectMany(value => One(parameter.Key, value))];

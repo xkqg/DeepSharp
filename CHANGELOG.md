@@ -38,6 +38,11 @@ its newest release. The flock team's eighth letter is answered in the same relea
   make them safe to call side by side. `OnTrial` and the deal stopper are still called on the study's own thread, in the
   order the trials are tried. A sampler of your own is taken to read the trials before it (`ISampler.ReadsFinishedTrials`,
   true unless it says otherwise), so its trials are tried one after another, each deal of one of them beside the others.
+- **A parameter visitor of your own refuses a list of numbers by name.** `IStepParameterVisitor<TResult>` gains
+  `Visit(NumbersParameter)`, the kind a history's curve and shares are; a visitor written before it inherits a refusal that
+  names the key (`NotSupportedException`) until it visits it.
+- **A history whose order is a number that is not a number is refused, naming the row**, as a split in blocks of time and
+  an order already were; it was read as coming before every other row.
 
 ### Added
 
@@ -115,6 +120,19 @@ its newest release. The flock team's eighth letter is answered in the same relea
   stopping. A study's pruner and score, and a comparison's score, read the watched number; a study, which takes lower as
   better, refuses a network that watches a measure better higher beside its pruner or its own score. A checkpoint goes on
   only under the judge it was taken under, and is refused naming both otherwise.
+
+- **A history reads the rows near a row, weighs them by a curve, and says more of them than their mean.** On `history` and
+  `history.known` alike, `new HistoryReach(0, 0) { Near = new HistoryNear("age", 2) { Curve = [1, 0.5] }, Summaries =
+  [HistorySummary.Median, HistorySummary.Count], Least = 3 }` reads, of a farm's earlier flocks, those within two days of the
+  row's age, one two days apart counting a half, and writes their median and their count, a column each
+  (`weight_history_farm.median`, `.count`; a quantile by its share, `.q90`). The summaries are the mean (the default, pulled
+  towards the training rows' mean by `shrink`, which beside any other summary is refused by name), the median, the spread
+  between the quartiles, quantiles at the `Shares` said, and the count; fewer rows than `Least` read a gap, but for their
+  count. A value held as a histogram, `Bins = new HistoryBins(["w1", "w2", "w3"], [1.5, 2.5, 3.5])`, the value's column first
+  and a centre each, is read inside the step, and a bin that is an answer made from rows ahead is refused as the value is.
+  A row costs one walk over the rows of its key. A file that says none of it is read and written as it was and reads the very
+  bits it read; the new keys (`near`, `width`, `curve`, `summaries`, `shares`, `least`, `values`, `centres`) are written
+  only when said, and `IReadsEarlierValues` names every column a step reads the earlier rows of.
 
 - **`CpuBackend.Light()`, `DeclaredSeeds.Run` and `RowIdentity.Number`.** The light engine a run takes when none is named, the
   number a person reads for a row (where it was read, counted from one), and the seed a declaration takes when

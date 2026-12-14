@@ -97,8 +97,8 @@ public class PipelineFileTests
     {
         // A newer file may use words this version never had, so none of it is read: the one thing said is
         // that it is newer, rather than a list of faults that are only faults to an older reader.
-        const string json = """
-            {"version": 19,
+        var json = $$"""
+            {"version": {{PipelineDeclaration.Version + 1}},
              "declaration": [{"step": "read.nowhere"}],
              "colour": "red"}
             """;
@@ -107,8 +107,8 @@ public class PipelineFileTests
         var fault = Assert.Single(refused.Faults);
 
         Assert.Equal(Where(json, "\"version\""), At(fault));
-        Assert.Contains("version 19", fault.Message, StringComparison.Ordinal);
-        Assert.Contains("version 18", fault.Message, StringComparison.Ordinal);
+        Assert.Contains($"version {PipelineDeclaration.Version + 1}", fault.Message, StringComparison.Ordinal);
+        Assert.Contains($"version {PipelineDeclaration.Version}", fault.Message, StringComparison.Ordinal);
         Assert.Contains("newer", fault.Message, StringComparison.Ordinal);
     }
 

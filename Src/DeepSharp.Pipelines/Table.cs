@@ -499,43 +499,73 @@ internal static class RowOrdering
         /// A moment as a moment and a whole number as a whole number: turning them all into one kind of number
         /// would call two different moments the same once they were close enough together.
         /// </remarks>
-        internal Comparison<int> RowOrderBy(string name)
+        internal Comparison<int> RowOrderBy(string name) =>
+            table.Placed(name) switch
+            {
+                Column<DateTime> moments => (one, other) => moments[one]!.Value.CompareTo(moments[other]!.Value),
+                Column<long> whole => (one, other) => whole[one]!.Value.CompareTo(whole[other]!.Value),
+                var numbers => Numbers((Column<double>)numbers),
+            };
+
+        /// <summary>Each row's place in the order a column puts rows in, as one number: a moment in days since the start of 1970.</summary>
+        /// <param name="name">The column: a moment, a whole number or a number.</param>
+        /// <returns>One place per row.</returns>
+        /// <exception cref="InvalidOperationException">
+        /// A row has no value in the column, a number that is not a number, or the column holds something with no order.
+        /// </exception>
+        internal double[] PlacesIn(string name)
+        {
+            table.Placed(name);
+
+            return table.PositionsIn(name);
+        }
+
+        /// <summary>Each row's position along a column of moments, whole numbers or numbers, as one number: a moment in days since the start of 1970, a gap not a number.</summary>
+        /// <param name="name">The column: a moment, a whole number or a number.</param>
+        /// <returns>One position per row.</returns>
+        internal double[] PositionsIn(string name) =>
+            table[name] switch
+            {
+                Column<DateTime> moments => [.. Enumerable.Range(0, table.RowCount).Select(row => moments[row] is { } moment ? (moment - DateTime.UnixEpoch).TotalDays : double.NaN)],
+                Column<long> whole => [.. Enumerable.Range(0, table.RowCount).Select(row => whole[row] is { } number ? number : double.NaN)],
+                var numbers => [.. Enumerable.Range(0, table.RowCount).Select(row => ((Column<double>)numbers)[row] ?? double.NaN)],
+            };
+
+        /// <summary>A column every row has a place in: a value in each, a number in each that holds numbers, and an order.</summary>
+        /// <param name="name">The column.</param>
+        /// <returns>The column, a moment, a whole number or a number.</returns>
+        /// <exception cref="InvalidOperationException">
+        /// A row has no value in the column, a number that is not a number, or the column holds something with no order.
+        /// </exception>
+        internal IColumn Placed(string name)
         {
             var column = table[name];
+
+            if (column is not (Column<DateTime> or Column<long> or Column<double>))
+            {
+                throw new InvalidOperationException($"'{name}' holds {column.Kind.Word()}, which has no order to put rows in.");
+            }
 
             for (var row = 0; row < table.RowCount; row++)
             {
                 if (column.IsMissing(row))
                 {
                     throw new InvalidOperationException(
-                        $"Row {table.Identities[row].Number} has no '{name}', so it has no place in the order.");
+                        $"Row {table.Identities[row].Number} has no '{name}', so it has no place in the order. Fill it above this step, or drop the rows without one.");
+                }
+
+                if (column is Column<double> numbers && double.IsNaN(numbers[row]!.Value))
+                {
+                    throw new InvalidOperationException(
+                        $"Row {table.Identities[row].Number} of '{name}' is not a number, so it has no place in the order.");
                 }
             }
 
-            return column switch
-            {
-                Column<DateTime> moments => (one, other) => moments[one]!.Value.CompareTo(moments[other]!.Value),
-                Column<long> whole => (one, other) => whole[one]!.Value.CompareTo(whole[other]!.Value),
-                Column<double> numbers => Numbers(table, name, numbers),
-                _ => throw new InvalidOperationException(
-                    $"'{name}' holds {column.Kind.Word()}, which has no order to put rows in."),
-            };
+            return column;
         }
     }
 
-    private static Comparison<int> Numbers(Table table, string name, Column<double> numbers)
-    {
-        for (var row = 0; row < numbers.Count; row++)
-        {
-            if (double.IsNaN(numbers[row]!.Value))
-            {
-                throw new InvalidOperationException(
-                    $"Row {table.Identities[row].Number} of '{name}' is not a number, so it has no place in the order.");
-            }
-        }
-
-        return (one, other) => numbers[one]!.Value.CompareTo(numbers[other]!.Value);
-    }
+    private static Comparison<int> Numbers(Column<double> numbers) => (one, other) => numbers[one]!.Value.CompareTo(numbers[other]!.Value);
 }
 
 /// <summary>

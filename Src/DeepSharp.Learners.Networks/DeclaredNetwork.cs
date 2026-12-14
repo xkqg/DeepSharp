@@ -212,7 +212,7 @@ public static class TrainExtensions
         CompiledNetworkExtensions.NetworkRun[] runs =
         [
             .. steps.Select((step, at) => new CompiledNetworkExtensions.NetworkRun(
-                Compiled(step, rows[at]), rows[at], OptionsFor(step with { Stopping = NetworkWords.Stopping[0].Declared() }, controls, rows[at]))),
+                Compiled(step, rows[at]), rows[at], OptionsFor(step with { Stopping = NetworkWords.NoStopping }, controls, rows[at]))),
         ];
         var histories = new JointFit([.. runs.Select(run => run.Member)], together) { Parallelism = options.Parallelism }.Run();
 
@@ -220,7 +220,7 @@ public static class TrainExtensions
     }
 
     // A declared network's layers lowered onto the loop, for the rows a pipeline prepared.
-    private static CompiledNetwork Compiled(LearnNetworkStep step, PreparedData prepared) =>
+    internal static CompiledNetwork Compiled(LearnNetworkStep step, PreparedData prepared) =>
         step.Layers.Described(prepared).Compile(step.Optimizer.Moved(), JudgedFor(step.Loss, prepared.Declaration.Output), step.Schedule.Scheduled());
 
     // What a step says of how its run goes, as a run of FitOptions: every door that trains a declared network's layers

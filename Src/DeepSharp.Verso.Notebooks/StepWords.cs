@@ -50,6 +50,8 @@ internal sealed class StepWords(IReadOnlyList<KnownColumn> scope, IReadOnlyList<
 
     public Words Visit(ShareParameter parameter) => Words.None;
 
+    public Words Visit(NumbersParameter parameter) => Words.None;
+
     public Words Visit<TEnum>(OneOfParameter<TEnum> parameter)
         where TEnum : struct, Enum => new(parameter.Choices, [.. parameter.Choices.Select(Quote)]);
 

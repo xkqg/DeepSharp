@@ -34,6 +34,8 @@
   <ItemGroup>
     <!-- The repository these tests run inside, found as every suite finds it: one file, linked where it is needed. -->
     <Compile Include="..\DeepSharp\Repository.cs" Link="Repository.cs" />
+    <!-- The passengers' preparation, written once beside the tests that share it. -->
+    <Compile Include="..\DeepSharp\Learners\PassengerPreparation.cs" Link="PassengerPreparation.cs" />
   </ItemGroup>
 
 </Project>

@@ -1925,6 +1925,84 @@
           "type": "string",
           "pattern": "\\S",
           "description": "The name of the column it makes; left out, the value's name, 'history' and the key's name."
+        },
+        "near": {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "A second column an earlier row has to lie near a row in to be read: the age of a flock, say. Left out, every earlier row is read."
+        },
+        "width": {
+          "description": "How far apart in the near column a row and an earlier row it reads may lie, in days where it holds moments; left out, nothing: the same value alone.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1.7976931348623157E+308
+        },
+        "curve": {
+          "description": "How much an earlier row counts by how far it lies in the near column: the weights at evenly spaced distances from nothing to the width, read off between them. Left out, every row within the width counts one.",
+          "type": "array",
+          "minItems": 0,
+          "items": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1.7976931348623157E+308
+          }
+        },
+        "summaries": {
+          "description": "What is read of the earlier rows, a column each: their mean, pulled towards the training rows' mean; their median; the spread between their quartiles; their quantiles at the shares; and how many were read. Left out, the mean alone.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "anyOf": [
+              {
+                "enum": [
+                  "mean",
+                  "median",
+                  "iqr",
+                  "quantiles",
+                  "count"
+                ]
+              },
+              {
+                "type": "string",
+                "pattern": "^(?:[Mm][Ee][Aa][Nn]|[Mm][Ee][Dd][Ii][Aa][Nn]|[Ii][Qq][Rr]|[Qq][Uu][Aa][Nn][Tt][Ii][Ll][Ee][Ss]|[Cc][Oo][Uu][Nn][Tt])$"
+              }
+            ]
+          }
+        },
+        "shares": {
+          "description": "The shares the quantiles are read at, each from nought to one: 0.1 and 0.9 for the tenth and the ninetieth percentile.",
+          "type": "array",
+          "minItems": 0,
+          "items": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "least": {
+          "description": "The fewest earlier rows a summary is read from: fewer read a gap, but for their count. Left out, any number.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "values": {
+          "description": "The other columns of a value held as a histogram, one a bin, the value's own column being the first: the share of a flock in each weight class. Left out, the value alone.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        },
+        "centres": {
+          "description": "The centre of each bin of the histogram, smallest first, in the order of its columns.",
+          "type": "array",
+          "minItems": 0,
+          "items": {
+            "type": "number",
+            "minimum": -1.7976931348623157E+308,
+            "maximum": 1.7976931348623157E+308
+          }
         }
       },
       "required": [
@@ -1979,6 +2057,84 @@
           "type": "string",
           "pattern": "\\S",
           "description": "The name of the column it makes; left out, the value's name, 'knownHistory' and the key's name."
+        },
+        "near": {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "A second column an earlier row has to lie near a row in to be read: the age of a flock, say. Left out, every earlier row is read."
+        },
+        "width": {
+          "description": "How far apart in the near column a row and an earlier row it reads may lie, in days where it holds moments; left out, nothing: the same value alone.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1.7976931348623157E+308
+        },
+        "curve": {
+          "description": "How much an earlier row counts by how far it lies in the near column: the weights at evenly spaced distances from nothing to the width, read off between them. Left out, every row within the width counts one.",
+          "type": "array",
+          "minItems": 0,
+          "items": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1.7976931348623157E+308
+          }
+        },
+        "summaries": {
+          "description": "What is read of the earlier rows, a column each: their mean, pulled towards the training rows' mean; their median; the spread between their quartiles; their quantiles at the shares; and how many were read. Left out, the mean alone.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "anyOf": [
+              {
+                "enum": [
+                  "mean",
+                  "median",
+                  "iqr",
+                  "quantiles",
+                  "count"
+                ]
+              },
+              {
+                "type": "string",
+                "pattern": "^(?:[Mm][Ee][Aa][Nn]|[Mm][Ee][Dd][Ii][Aa][Nn]|[Ii][Qq][Rr]|[Qq][Uu][Aa][Nn][Tt][Ii][Ll][Ee][Ss]|[Cc][Oo][Uu][Nn][Tt])$"
+              }
+            ]
+          }
+        },
+        "shares": {
+          "description": "The shares the quantiles are read at, each from nought to one: 0.1 and 0.9 for the tenth and the ninetieth percentile.",
+          "type": "array",
+          "minItems": 0,
+          "items": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "least": {
+          "description": "The fewest earlier rows a summary is read from: fewer read a gap, but for their count. Left out, any number.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "values": {
+          "description": "The other columns of a value held as a histogram, one a bin, the value's own column being the first: the share of a flock in each weight class. Left out, the value alone.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        },
+        "centres": {
+          "description": "The centre of each bin of the histogram, smallest first, in the order of its columns.",
+          "type": "array",
+          "minItems": 0,
+          "items": {
+            "type": "number",
+            "minimum": -1.7976931348623157E+308,
+            "maximum": 1.7976931348623157E+308
+          }
         }
       },
       "required": [

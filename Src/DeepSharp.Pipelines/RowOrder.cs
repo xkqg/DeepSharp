@@ -70,6 +70,20 @@ public interface IReadsAnEarlierValue : IPipelineStep
 }
 
 /// <summary>
+/// A step that reads the earlier rows of several columns as one value: the bins of a histogram.
+/// </summary>
+/// <remarks>
+/// Every column it reads is held to what <see cref="IReadsAnEarlierValue"/> says of one: none may be an answer an output made
+/// from rows ahead. A histogram an answer is read inside the step that reads it, and never as a column made from the answer
+/// beforehand, which a row would hold its own answer in.
+/// </remarks>
+public interface IReadsEarlierValues : IReadsAnEarlierValue
+{
+    /// <summary>Every column whose earlier rows are read, <see cref="IReadsAnEarlierValue.Value"/> first.</summary>
+    IReadOnlyList<string> Values { get; }
+}
+
+/// <summary>
 /// A split that divides the rows by one of their columns.
 /// </summary>
 /// <remarks>

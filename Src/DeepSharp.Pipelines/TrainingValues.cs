@@ -72,17 +72,58 @@ public readonly record struct TrainingValues
     /// <exception cref="ArgumentOutOfRangeException">The share is not one.</exception>
     internal static double Quantile(IReadOnlyList<double> sorted, double at)
     {
-        if (!(at >= 0 && at <= 1))
-        {
-            throw new ArgumentOutOfRangeException(nameof(at), at, "A quantile is a share, from nought to one.");
-        }
-
-        var place = at * (sorted.Count - 1);
+        var place = Share(at) * (sorted.Count - 1);
         var below = (int)Math.Floor(place);
         var above = Math.Min(below + 1, sorted.Count - 1);
 
         return sorted[below] + ((sorted[above] - sorted[below]) * (place - below));
     }
+
+    /// <summary>
+    /// The value a share of some weighed numbers lies below: their weights laid end to end, each number stands at the middle of
+    /// its own, and the share is read off between the first and the last of them — equal weights read as the quantile above.
+    /// </summary>
+    /// <param name="sorted">The numbers, smallest first; one at least.</param>
+    /// <param name="weights">The weight of each, above nothing.</param>
+    /// <param name="at">The share, from nought to one.</param>
+    /// <returns>The value.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">The share is not one.</exception>
+    internal static double Quantile(IReadOnlyList<double> sorted, IReadOnlyList<double> weights, double at)
+    {
+        var equal = true;
+        var total = 0d;
+
+        for (var one = 0; one < weights.Count; one++)
+        {
+            equal &= weights[one] == weights[0];
+            total += weights[one];
+        }
+
+        if (equal)
+        {
+            return Quantile(sorted, at);
+        }
+
+        var middle = weights[0] / 2;
+        var target = middle + (Share(at) * (total - (weights[^1] / 2) - middle));
+
+        for (var below = 0; below < sorted.Count - 1; below++)
+        {
+            var next = middle + ((weights[below] + weights[below + 1]) / 2);
+
+            if (target <= next)
+            {
+                return sorted[below] + ((sorted[below + 1] - sorted[below]) * ((target - middle) / (next - middle)));
+            }
+
+            middle = next;
+        }
+
+        return sorted[^1];
+    }
+
+    private static double Share(double at) =>
+        at is >= 0 and <= 1 ? at : throw new ArgumentOutOfRangeException(nameof(at), at, "A quantile is a share, from nought to one.");
 
     /// <summary>These values, for a step that learns from them: every one a finite number, and at least one.</summary>
     /// <param name="what">What the step learns, for the message: "a scale", "a fill value".</param>

@@ -56,9 +56,9 @@ public class CourseFileTests
     {
         var course = PipelineCourse.Of([CourseStep.Of("settle.gaps", Json("""{"with":"zero"}"""))]);
 
-        const string Expected = "{\n  \"version\": 18,\n  \"course\": [\n    {\n      \"step\": \"settle.gaps\",\n      \"with\": \"zero\"\n    }\n  ]\n}";
+        var expected = $"{{\n  \"version\": {PipelineDeclaration.Version},\n  \"course\": [\n    {{\n      \"step\": \"settle.gaps\",\n      \"with\": \"zero\"\n    }}\n  ]\n}}";
 
-        Assert.Equal(Expected, course.ToJson());
+        Assert.Equal(expected, course.ToJson());
         Assert.Equal(["version", "course"], RootKeys(course.ToJson()));
         Assert.DoesNotContain("\r", PipelineCourse.Table.ToJson(), StringComparison.Ordinal);
     }
@@ -144,10 +144,10 @@ public class CourseFileTests
     public void AFileWrittenAgainstANewerVersion_IsRefusedWhole_AndNothingInItIsRead()
     {
         // Whatever else is wrong with it is not said: it may hold words this reader never had.
-        var faults = Refused("""{"version": 19, "course": "not a list", "surprise": true}""");
+        var faults = Refused($$"""{"version": {{PipelineDeclaration.Version + 1}}, "course": "not a list", "surprise": true}""");
 
         var fault = Assert.Single(faults);
-        Assert.Contains("version 18", fault.Message, StringComparison.Ordinal);
+        Assert.Contains($"version {PipelineDeclaration.Version}", fault.Message, StringComparison.Ordinal);
         Assert.Contains("newer DeepSharp", fault.Message, StringComparison.Ordinal);
     }
 

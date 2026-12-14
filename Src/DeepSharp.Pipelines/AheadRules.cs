@@ -107,12 +107,18 @@ internal sealed class EarlierAnswersFollowTime : IDeclarationRule
                 }
             }
 
-            if (steps[at] is IReadsAnEarlierValue reads && madeFromRowsAhead.Contains(reads.Value))
+            if (steps[at] is IReadsAnEarlierValue reads)
             {
-                yield return new DeclarationFault(
-                    at, steps[at].Verb,
-                    $"reads '{reads.Value}' as the column whose earlier rows it reads, and that column is an answer made from "
-                    + "rows ahead: it already holds a value from later than the row it stands on.");
+                foreach (var value in (reads as IReadsEarlierValues)?.Values ?? [reads.Value])
+                {
+                    if (madeFromRowsAhead.Contains(value))
+                    {
+                        yield return new DeclarationFault(
+                            at, steps[at].Verb,
+                            $"reads '{value}' as a column whose earlier rows it reads, and that column is an answer made from "
+                            + "rows ahead: it already holds a value from later than the row it stands on.");
+                    }
+                }
             }
         }
     }

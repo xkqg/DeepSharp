@@ -97,6 +97,9 @@ public readonly record struct PartDeclaration(string Kind, IReadOnlyList<PartSet
     /// <exception cref="KeyNotFoundException">This part holds no such setting.</exception>
     public bool YesOrNo(string key) => Setting(key).YesOrNo;
 
+    // This part as the list of one a step's parameter that holds a single part writes it as.
+    internal IReadOnlyList<PartDeclaration> Listed() => [this];
+
     /// <summary>Whether this part holds a setting under that key.</summary>
     /// <param name="key">The setting's key.</param>
     /// <returns>Whether it holds one.</returns>
@@ -542,6 +545,8 @@ public sealed class PartsParameter : StepParameter<IReadOnlyList<PartDeclaration
         public PartValue Visit(ColumnsParameter parameter) => throw Several(parameter);
 
         public PartValue Visit(NumberParameter parameter) => PartValue.Of(parameter.Read(part));
+
+        public PartValue Visit(NumbersParameter parameter) => throw Several(parameter);
 
         public PartValue Visit(WholeNumberParameter parameter) => PartValue.Of(parameter.Read(part));
 

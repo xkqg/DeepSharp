@@ -23,7 +23,7 @@ public sealed class MLTrainerLine
     /// <param name="leastRows">The fewest training rows a leaf may stand for.</param>
     /// <param name="rate">How much of each tree's correction is taken.</param>
     /// <returns>This line, so the sentence reads on.</returns>
-    public MLTrainerLine FastTree(int leaves = 20, int trees = 100, int leastRows = 10, double rate = 0.2) =>
+    public MLTrainerLine FastTree(int leaves = MLWords.Leaves, int trees = MLWords.Trees, int leastRows = MLWords.LeastRows, double rate = MLWords.Rate) =>
         Named("fastTree",
         [
             new PartSetting("leaves", PartValue.Of(leaves)),
@@ -37,7 +37,7 @@ public sealed class MLTrainerLine
     /// <param name="trees">How many trees are grown.</param>
     /// <param name="leastRows">The fewest training rows a leaf may stand for.</param>
     /// <returns>This line, so the sentence reads on.</returns>
-    public MLTrainerLine FastForest(int leaves = 20, int trees = 100, int leastRows = 10) =>
+    public MLTrainerLine FastForest(int leaves = MLWords.Leaves, int trees = MLWords.Trees, int leastRows = MLWords.LeastRows) =>
         Named("fastForest",
         [
             new PartSetting("leaves", PartValue.Of(leaves)),

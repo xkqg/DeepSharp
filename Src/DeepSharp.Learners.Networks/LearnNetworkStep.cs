@@ -22,6 +22,10 @@ public sealed record LearnNetworkStep : IPipelineStep<LearnNetworkStep>, INamesT
     /// <summary>The engine a declaration names when it names none of its own: the light one DeepSharp ships.</summary>
     public const string LightEngine = "light";
 
+    internal const int DefaultEpochs = 100;
+    internal const int DefaultBatch = 32;
+    internal const int DefaultStepEvery = 1;
+
     private static readonly PartsParameter LayersKey = new(
         "layers",
         "The layers, from the one the prepared rows reach first.",
@@ -37,11 +41,11 @@ public sealed record LearnNetworkStep : IPipelineStep<LearnNetworkStep>, INamesT
     private static readonly PartsParameter ScheduleKey = new(
         "schedule",
         "How the rate changes from epoch to epoch; left out, the optimizer's own rate every epoch.",
-        [NetworkWords.Schedules[0].Declared()],
+        [NetworkWords.NoSchedule],
         NetworkWords.Schedules)
     {
         Single = true,
-        LeftOut = [NetworkWords.Schedules[0].Declared()],
+        LeftOut = [NetworkWords.NoSchedule],
     };
 
     private static readonly NumberParameter ClipKey = new(
@@ -59,10 +63,10 @@ public sealed record LearnNetworkStep : IPipelineStep<LearnNetworkStep>, INamesT
     };
 
     private static readonly WholeNumberParameter StepEveryKey = new(
-        "stepEvery", "How many batches' gradients are averaged into one step; left out, a step every batch.", 1)
+        "stepEvery", "How many batches' gradients are averaged into one step; left out, a step every batch.", DefaultStepEvery)
     {
         AtLeast = 1,
-        LeftOut = 1,
+        LeftOut = DefaultStepEvery,
     };
 
     private static readonly NumberParameter AverageKey = new(
@@ -104,7 +108,7 @@ public sealed record LearnNetworkStep : IPipelineStep<LearnNetworkStep>, INamesT
     };
 
     private static readonly PartsParameter StoppingKey = new(
-        "stopping", "When the run stops: at its last pass, or once the validation loss stops falling.", [NetworkWords.Stopping[0].Declared()], NetworkWords.Stopping)
+        "stopping", "When the run stops: at its last pass, or once the validation loss stops falling.", [NetworkWords.NoStopping], NetworkWords.Stopping)
     {
         Single = true,
     };
@@ -117,9 +121,9 @@ public sealed record LearnNetworkStep : IPipelineStep<LearnNetworkStep>, INamesT
     private static readonly WholeNumberParameter SeedKey = new(
         "seed", "The number every random draw of the run is worked out from, so the same declaration gives the same run.", DeclaredSeeds.Run);
 
-    private static readonly WholeNumberParameter EpochsKey = new("epochs", "How many times the run goes over the training rows, at most.", 100) { AtLeast = 1 };
+    private static readonly WholeNumberParameter EpochsKey = new("epochs", "How many times the run goes over the training rows, at most.", DefaultEpochs) { AtLeast = 1 };
 
-    private static readonly WholeNumberParameter BatchKey = new("batch", "How many rows one step of the run is worked out from.", 32) { AtLeast = 1 };
+    private static readonly WholeNumberParameter BatchKey = new("batch", "How many rows one step of the run is worked out from.", DefaultBatch) { AtLeast = 1 };
 
     /// <summary>Declares that this pipeline's rows train this network.</summary>
     /// <param name="layers">The layers, from the one the prepared rows reach first.</param>
@@ -150,7 +154,7 @@ public sealed record LearnNetworkStep : IPipelineStep<LearnNetworkStep>, INamesT
     {
         get;
         init => field = ScheduleKey.Require([value])[0];
-    } = NetworkWords.Schedules[0].Declared();
+    } = NetworkWords.NoSchedule;
 
     /// <summary>The most norm a step's gradients may have together before they move the network; nought, unless said, for none.</summary>
     /// <remarks>A file written before the key was known says nothing of it, and is read as a run whose gradients are not clipped, as it ran.</remarks>
@@ -173,7 +177,7 @@ public sealed record LearnNetworkStep : IPipelineStep<LearnNetworkStep>, INamesT
     {
         get;
         init => field = StepEveryKey.Require(value);
-    } = 1;
+    } = DefaultStepEvery;
 
     /// <summary>The share an average of the weights keeps of itself at every step; nought, unless said, for none kept.</summary>
     /// <exception cref="ArgumentOutOfRangeException">It is below nothing, or one or more.</exception>
@@ -218,7 +222,7 @@ public sealed record LearnNetworkStep : IPipelineStep<LearnNetworkStep>, INamesT
     {
         get;
         init => field = StoppingKey.Require([value])[0];
-    } = NetworkWords.Stopping[0].Declared();
+    } = NetworkWords.NoStopping;
 
     /// <summary>The name of the engine the run happens on; the light one, unless said.</summary>
     public string Engine
@@ -239,14 +243,14 @@ public sealed record LearnNetworkStep : IPipelineStep<LearnNetworkStep>, INamesT
     {
         get;
         init => field = EpochsKey.Require(value);
-    } = 100;
+    } = DefaultEpochs;
 
     /// <summary>How many rows one step of the run is worked out from.</summary>
     public int Batch
     {
         get;
         init => field = BatchKey.Require(value);
-    } = 32;
+    } = DefaultBatch;
 
     /// <inheritdoc />
     public static string Name => "learn.network";
@@ -261,8 +265,8 @@ public sealed record LearnNetworkStep : IPipelineStep<LearnNetworkStep>, INamesT
     /// <inheritdoc />
     public static StepParameters<LearnNetworkStep> Parameters { get; } = new StepParameters<LearnNetworkStep>()
         .With(LayersKey, step => step.Layers)
-        .With(OptimizerKey, step => One(step.Optimizer))
-        .With(ScheduleKey, step => One(step.Schedule))
+        .With(OptimizerKey, step => step.Optimizer.Listed())
+        .With(ScheduleKey, step => step.Schedule.Listed())
         .With(ClipKey, step => step.Clip)
         .With(ClipValueKey, step => step.ClipValue)
         .With(StepEveryKey, step => step.StepEvery)
@@ -270,8 +274,8 @@ public sealed record LearnNetworkStep : IPipelineStep<LearnNetworkStep>, INamesT
         .With(JudgedByAverageKey, step => step.JudgedByAverage)
         .With(LossScaleKey, step => step.LossScaleStart)
         .With(RecomputeKey, step => step.Recompute)
-        .With(LossKey, step => One(step.Loss))
-        .With(StoppingKey, step => One(step.Stopping))
+        .With(LossKey, step => step.Loss.Listed())
+        .With(StoppingKey, step => step.Stopping.Listed())
         .With(EngineKey, step => step.Engine)
         .With(SeedKey, step => step.Seed)
         .With(EpochsKey, step => step.Epochs)
@@ -279,9 +283,6 @@ public sealed record LearnNetworkStep : IPipelineStep<LearnNetworkStep>, INamesT
 
     /// <inheritdoc />
     public string Verb => Name;
-
-    // The one part a key holds, as the parameter that writes it takes them: a list of one.
-    private static IReadOnlyList<PartDeclaration> One(PartDeclaration part) => [part];
 
     // Judging epochs by the average of the weights asks for an average to judge by.
     private static ArgumentException NothingToJudgeBy() =>

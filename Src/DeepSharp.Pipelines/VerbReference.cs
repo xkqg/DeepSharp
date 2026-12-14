@@ -132,6 +132,13 @@ internal static class VerbReference
                     : "a number",
                 parameter.LeftOut is { } left ? string.Create(CultureInfo.InvariantCulture, $"; left out, {left}") : string.Empty))];
 
+        public IReadOnlyList<Row> Visit(NumbersParameter parameter) =>
+            [new(parameter.Key, string.Concat(
+                "a list of numbers",
+                parameter.AtMost is { } most ? string.Create(CultureInfo.InvariantCulture, $", each from {parameter.AtLeast ?? 0} to {most}")
+                    : parameter.AtLeast is { } least ? string.Create(CultureInfo.InvariantCulture, $", each {least} or more") : string.Empty,
+                parameter.Optional ? "; may be left out" : string.Empty))];
+
         public IReadOnlyList<Row> Visit(WholeNumberParameter parameter) =>
             [new(parameter.Key, string.Concat(
                 "a whole number",
@@ -151,7 +158,7 @@ internal static class VerbReference
 
         public IReadOnlyList<Row> Visit<TEnum>(SeveralOfParameter<TEnum> parameter)
             where TEnum : struct, Enum =>
-            [new(parameter.Key, $"a list of one or more of {Choices(parameter.Choices)}")];
+            [new(parameter.Key, $"a list of one or more of {Choices(parameter.Choices)}{(parameter.LeftOut is { } left ? $"; left out, {string.Join(", ", left.Select(word => word.Word()))}" : string.Empty)}")];
 
         public IReadOnlyList<Row> Visit(FillStrategyParameter parameter)
         {

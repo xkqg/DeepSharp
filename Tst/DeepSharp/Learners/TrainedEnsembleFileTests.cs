@@ -22,12 +22,7 @@ public class TrainedEnsembleFileTests
         var pipeline = Pdd.Create().ReadCsv(Repository.Data("titanic.csv"))
             .Declare(schema => schema.Integer("survived", "sibsp", "parch").Category("sex").Optional("age", ColumnKind.Number).Number("fare"))
             .SplitAtRandom(0.70, 0.15, 100, 7)
-            .FillMissing("age", With.Median)
-            .EncodeCategories()
-            .Normalise("age", Scale.MidRange)
-            .Normalise("fare", Scale.MidRange)
-            .Normalise("sibsp", Scale.MidRange)
-            .Normalise("parch", Scale.MidRange)
+            .Prepared(With.Median)
             .Target("survived")
             .WithTorch(network => network.Dense(4).Relu().Dense(1).Adam(0.01).BinaryCrossEntropy().Run(1, 3))
             .Build();

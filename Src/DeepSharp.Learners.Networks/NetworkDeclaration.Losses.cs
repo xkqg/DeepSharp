@@ -41,7 +41,7 @@ public sealed partial class NetworkDeclaration
     /// <summary>Judges the answers by half the square of the difference near them and its size further off: an amount with outliers.</summary>
     /// <param name="delta">How far from the answer the loss stops being squared; one, as both libraries leave it, unless said.</param>
     /// <returns>The declaration.</returns>
-    public NetworkDeclaration Huber(double delta = 1) => Judged("huber", new PartSetting("delta", PartValue.Of(delta)));
+    public NetworkDeclaration Huber(double delta = NetworkWords.HuberDelta) => Judged("huber", new PartSetting("delta", PartValue.Of(delta)));
 
     /// <summary>Judges the answers by the pinball loss of a quantile: the value the answer stays below that share of the time.</summary>
     /// <param name="quantile">The share: above nought and below one.</param>
@@ -55,7 +55,7 @@ public sealed partial class NetworkDeclaration
     /// unless said: a quarter in torchvision, none in Keras.
     /// </param>
     /// <returns>The declaration.</returns>
-    public NetworkDeclaration Focal(double gamma = 2, double? alpha = null) => Judged(
+    public NetworkDeclaration Focal(double gamma = NetworkWords.FocalGamma, double? alpha = null) => Judged(
         "focal",
         new PartSetting("gamma", PartValue.Of(gamma)),
         new PartSetting("alpha", PartValue.Of(alpha ?? _words.Unsaid(NetworkWords.FocalAlpha))));

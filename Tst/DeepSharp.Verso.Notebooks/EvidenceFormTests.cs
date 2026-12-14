@@ -8,9 +8,9 @@ using Verso.Abstractions;
 namespace DeepSharp.Tests.Notebooks;
 
 /// <summary>
-/// The keys evidence gained that a file may leave out: which coefficient a correlation shows, and how alike in order two
-/// columns of a profile may be. The form shows what leaving each out means, and clearing or picking it takes it out of the
-/// text again, so a text that never had it stays as it was.
+/// The keys evidence and a history gained that a file may leave out: which coefficient a correlation shows, how alike in
+/// order two columns of a profile may be, and what a history reads and how near. The form shows what leaving each out means,
+/// and clearing or picking it takes it out of the text again, so a text that never had it stays as it was.
 /// </summary>
 public sealed class EvidenceFormTests : IDisposable
 {
@@ -107,5 +107,34 @@ public sealed class EvidenceFormTests : IDisposable
 
         Assert.Equal(before, profile.Source);
         Assert.Contains("rankAbove", (await SectionAsync(notebook, profile)).Description, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task SeveralNumbersAHistoryMayLeaveOut_AreTypedAsAList_AndWhatItReadsShowsTheMeanLeavingItOutMeans()
+    {
+        await using var notebook = await NotebookAsync("""{"step": "history", "key": "farm", "value": "weight", "orderBy": ["when"], "shrink": 0, "window": 2}""");
+        var history = notebook.Scaffold.Cells[0];
+
+        Assert.Equal(string.Empty, Field(await SectionAsync(notebook, history), "curve").CurrentValue);
+        Assert.Equal("mean", Field(await SectionAsync(notebook, history), "summaries").CurrentValue);
+
+        await ChangeAsync(notebook, history, "near", "age");
+        await ChangeAsync(notebook, history, "width", "2");
+        await ChangeAsync(notebook, history, "curve", "[1, 0.5]");
+        await ChangeAsync(notebook, history, "summaries", "median,count");
+        Assert.Equal([1, 0.5], ((HistoryStep)Step(history)).Near!.Curve);
+        Assert.Equal([HistorySummary.Median, HistorySummary.Count], ((HistoryStep)Step(history)).Summaries);
+        Assert.Equal("[1, 0.5]", Field(await SectionAsync(notebook, history), "curve").CurrentValue);
+
+        var before = history.Source;
+
+        await ChangeAsync(notebook, history, "curve", "1, 0.5");
+        Assert.Equal(before, history.Source);
+        Assert.Contains("is not a list of numbers written as JSON", (await SectionAsync(notebook, history)).Description, StringComparison.Ordinal);
+
+        await ChangeAsync(notebook, history, "curve", string.Empty);
+        await ChangeAsync(notebook, history, "summaries", "mean");
+        Assert.DoesNotContain("curve", history.Source, StringComparison.Ordinal);
+        Assert.DoesNotContain("summaries", history.Source, StringComparison.Ordinal);
     }
 }

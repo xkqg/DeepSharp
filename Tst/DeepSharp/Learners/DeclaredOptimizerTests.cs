@@ -17,18 +17,6 @@ namespace DeepSharp.Tests.Learners;
 /// </summary>
 public class DeclaredOptimizerTests
 {
-    private static FittingBuilder Passengers() => Pdd.Create()
-        .ReadCsv(Repository.Data("titanic.csv"))
-        .Declare(schema => schema.Integer("survived", "sibsp", "parch").Category("sex").Optional("age", ColumnKind.Number).Number("fare"))
-        .SplitStratified("survived", 0.70, 0.15)
-        .FillMissing("age", With.Median)
-        .EncodeCategories()
-        .Normalise("age", Scale.MidRange)
-        .Normalise("fare", Scale.MidRange)
-        .Normalise("sibsp", Scale.MidRange)
-        .Normalise("parch", Scale.MidRange)
-        .Target("survived");
-
     [Fact]
     public void EveryOptimizerAndLossTheCatalogShips_HasADeclaredWord_AndEveryDeclaredWordIsOneItShips()
     {
@@ -104,17 +92,17 @@ public class DeclaredOptimizerTests
         // Keras's AdamW decays as PyTorch's does and only leaves other numbers unsaid, which a caller can name; Keras's
         // RMSprop adds its epsilon under the root and its Nadam holds its momentum decay fixed, so the Keras words cannot say
         // the optimizers this library runs, and a declaration in them is refused rather than written as something else.
-        var keras = Assert.IsType<LearnNetworkStep>(Passengers().WithTensorflow(network => network.Dense(1).AdamW().MeanSquaredError().Run(1)).Build().Declaration.Learner);
+        var keras = Assert.IsType<LearnNetworkStep>(DeclaredNetworkTests.Passengers().WithTensorflow(network => network.Dense(1).AdamW().MeanSquaredError().Run(1)).Build().Declaration.Learner);
 
         Assert.Equal(Word("adamw").Declared(), keras.Optimizer);
-        Assert.Contains("WithTorch", Assert.Throws<NotSupportedException>(() => Passengers().WithTensorflow(network => network.Dense(1).RmsProp())).Message, StringComparison.Ordinal);
-        Assert.Contains("WithTorch", Assert.Throws<NotSupportedException>(() => Passengers().WithTensorflow(network => network.Dense(1).Nadam())).Message, StringComparison.Ordinal);
+        Assert.Contains("WithTorch", Assert.Throws<NotSupportedException>(() => DeclaredNetworkTests.Passengers().WithTensorflow(network => network.Dense(1).RmsProp())).Message, StringComparison.Ordinal);
+        Assert.Contains("WithTorch", Assert.Throws<NotSupportedException>(() => DeclaredNetworkTests.Passengers().WithTensorflow(network => network.Dense(1).Nadam())).Message, StringComparison.Ordinal);
         Assert.Equal(
             "Keras's RMSprop works its steps out otherwise than PyTorch's, which this library runs, so a network declared in Keras's words cannot say it: declare it in PyTorch's, .WithTorch(network => network.RmsProp(…)).",
-            Assert.Throws<NotSupportedException>(() => Passengers().WithTensorflow(network => network.Dense(1).RmsProp())).Message);
+            Assert.Throws<NotSupportedException>(() => DeclaredNetworkTests.Passengers().WithTensorflow(network => network.Dense(1).RmsProp())).Message);
         Assert.Equal(
             "WeightDecay adds a share of every number to its gradient, which Keras's weight_decay does not: it decays the number itself, and this library runs it as PyTorch's optimizers do, so a network declared in Keras's words cannot say it: declare it in PyTorch's, .WithTorch(network => network.WeightDecay(…)).",
-            Assert.Throws<NotSupportedException>(() => Passengers().WithTensorflow(network => network.Dense(1).Adam().WeightDecay(0.1))).Message);
+            Assert.Throws<NotSupportedException>(() => DeclaredNetworkTests.Passengers().WithTensorflow(network => network.Dense(1).Adam().WeightDecay(0.1))).Message);
     }
 
     [Theory]
@@ -124,9 +112,13 @@ public class DeclaredOptimizerTests
     [InlineData("radam")]
     [InlineData("lion")]
     [InlineData("adan")]
-    public void ANetworkDeclaredWithANewOptimizer_IsTheNetworkTheSameWordsWrittenAsCodeGive_NumberForNumber(string kind)
+    [InlineData("sgd with options")]
+    [InlineData("adam with options")]
+    [InlineData("adamw with options")]
+    [InlineData("rmsprop with options")]
+    public void ANetworkDeclaredWithAnOptimizerAndItsOptions_IsTheNetworkTheSameWordsWrittenAsCodeGive_NumberForNumber(string kind)
     {
-        var declared = Passengers()
+        var declared = DeclaredNetworkTests.Passengers()
             .WithTorch(network => (kind switch
             {
                 "adamw" => network.Dense(4).Relu().Dense(1).AdamW(0.01, weightDecay: 0.1),
@@ -134,6 +126,10 @@ public class DeclaredOptimizerTests
                 "radam" => network.Dense(4).Relu().Dense(1).RAdam(0.01),
                 "lion" => network.Dense(4).Relu().Dense(1).Lion(0.001, weightDecay: 0.01),
                 "adan" => network.Dense(4).Relu().Dense(1).Adan(0.01),
+                "sgd with options" => network.Dense(4).Relu().Dense(1).Sgd(0.1, momentum: 0.9).Nesterov().WeightDecay(0.001),
+                "adam with options" => network.Dense(4).Relu().Dense(1).Adam(0.01).AmsGrad().WeightDecay(0.01),
+                "adamw with options" => network.Dense(4).Relu().Dense(1).AdamW(0.01, weightDecay: 0.1).AmsGrad(),
+                "rmsprop with options" => network.Dense(4).Relu().Dense(1).RmsProp(0.001, momentum: 0.9).Centered().WeightDecay(0.01),
                 _ => network.Dense(4).Relu().Dense(1).Nadam(0.01),
             })
             .BinaryCrossEntropy()
@@ -147,16 +143,18 @@ public class DeclaredOptimizerTests
             "radam" => new RAdam(0.01),
             "lion" => new Lion(0.001) { WeightDecay = 0.01 },
             "adan" => new Adan(0.01),
+            "sgd with options" => new Sgd(0.1) { Momentum = 0.9, Nesterov = true, WeightDecay = 0.001 },
+            "adam with options" => new Adam(0.01) { AmsGrad = true, WeightDecay = 0.01 },
+            "adamw with options" => new AdamW(0.01) { WeightDecay = 0.1, AmsGrad = true },
+            "rmsprop with options" => new RmsProp(0.001) { Momentum = 0.9, Centered = true, WeightDecay = 0.01 },
             _ => new Nadam(0.01),
         };
-        var written = new Sequential().Dense(4).Relu().Dense(1)
-            .Compile(optimizer, new BinaryCrossEntropy())
-            .Fit(Passengers().Build().RunFor(Needs.OneScale), new FitOptions(20260929) { Epochs = 3 });
+        var written = DeclaredNetworkTests.Written(new Sequential().Dense(4).Relu().Dense(1)
+            .Compile(optimizer, new BinaryCrossEntropy()),
+            new FitOptions(20260929) { Epochs = 3 });
 
         Assert.Equal(written.History!.Epochs.Select(epoch => epoch.Loss), declared.History!.Epochs.Select(epoch => epoch.Loss));
-        Assert.Equal(
-            written.Network.Parameters().Select(parameter => parameter.Value.Values.ToArray()),
-            declared.Network.Parameters().Select(parameter => parameter.Value.Values.ToArray()));
+        Assert.Equal(DeclaredNetworkTests.Weights(written), DeclaredNetworkTests.Weights(declared));
     }
 
     [Fact]
@@ -237,11 +235,11 @@ public class DeclaredOptimizerTests
         Assert.Equal(0.1, centred.Optimizer.Number("weightDecay"));
         Assert.Equal(0.1, nadam.Optimizer.Number("weightDecay"));
 
-        var text = Passengers().WithTorch(network => network.Dense(1).Sgd(0.1, momentum: 0.9).MeanSquaredError().Run(1)).Build().Declaration.ToJson();
+        var text = DeclaredNetworkTests.Passengers().WithTorch(network => network.Dense(1).Sgd(0.1, momentum: 0.9).MeanSquaredError().Run(1)).Build().Declaration.ToJson();
 
         Assert.DoesNotContain("nesterov", text, StringComparison.Ordinal);
         Assert.DoesNotContain("dampening", text, StringComparison.Ordinal);
-        Assert.Contains("\"nesterov\": true", Passengers().WithTorch(network => network.Dense(1).Sgd(0.1, momentum: 0.9).Nesterov().MeanSquaredError().Run(1)).Build().Declaration.ToJson(), StringComparison.Ordinal);
+        Assert.Contains("\"nesterov\": true", DeclaredNetworkTests.Passengers().WithTorch(network => network.Dense(1).Sgd(0.1, momentum: 0.9).Nesterov().MeanSquaredError().Run(1)).Build().Declaration.ToJson(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -279,7 +277,7 @@ public class DeclaredOptimizerTests
             network => network.Adam().Centered(),
         })
         {
-            Assert.Contains("WithTorch", Assert.Throws<NotSupportedException>(() => Passengers().WithTensorflow(network => option(network.Dense(1)))).Message, StringComparison.Ordinal);
+            Assert.Contains("WithTorch", Assert.Throws<NotSupportedException>(() => DeclaredNetworkTests.Passengers().WithTensorflow(network => option(network.Dense(1)))).Message, StringComparison.Ordinal);
         }
     }
 
@@ -289,42 +287,6 @@ public class DeclaredOptimizerTests
         var refused = Assert.ThrowsAny<ArgumentException>(() => Learner(network => network.Sgd(0.1).Nesterov()));
 
         Assert.Contains("Nesterov", refused.Message, StringComparison.Ordinal);
-    }
-
-    [Theory]
-    [InlineData("sgd")]
-    [InlineData("adam")]
-    [InlineData("adamw")]
-    [InlineData("rmsprop")]
-    public void ANetworkDeclaredWithOptions_IsTheNetworkTheSameWordsWrittenAsCodeGive_NumberForNumber(string kind)
-    {
-        var declared = Passengers()
-            .WithTorch(network => (kind switch
-            {
-                "sgd" => network.Dense(4).Relu().Dense(1).Sgd(0.1, momentum: 0.9).Nesterov().WeightDecay(0.001),
-                "adam" => network.Dense(4).Relu().Dense(1).Adam(0.01).AmsGrad().WeightDecay(0.01),
-                "adamw" => network.Dense(4).Relu().Dense(1).AdamW(0.01, weightDecay: 0.1).AmsGrad(),
-                _ => network.Dense(4).Relu().Dense(1).RmsProp(0.001, momentum: 0.9).Centered().WeightDecay(0.01),
-            })
-            .BinaryCrossEntropy()
-            .Run(seed: 20260929, epochs: 3))
-            .Build()
-            .Train();
-        Optimizer optimizer = kind switch
-        {
-            "sgd" => new Sgd(0.1) { Momentum = 0.9, Nesterov = true, WeightDecay = 0.001 },
-            "adam" => new Adam(0.01) { AmsGrad = true, WeightDecay = 0.01 },
-            "adamw" => new AdamW(0.01) { WeightDecay = 0.1, AmsGrad = true },
-            _ => new RmsProp(0.001) { Momentum = 0.9, Centered = true, WeightDecay = 0.01 },
-        };
-        var written = new Sequential().Dense(4).Relu().Dense(1)
-            .Compile(optimizer, new BinaryCrossEntropy())
-            .Fit(Passengers().Build().RunFor(Needs.OneScale), new FitOptions(20260929) { Epochs = 3 });
-
-        Assert.Equal(written.History!.Epochs.Select(epoch => epoch.Loss), declared.History!.Epochs.Select(epoch => epoch.Loss));
-        Assert.Equal(
-            written.Network.Parameters().Select(parameter => parameter.Value.Values.ToArray()),
-            declared.Network.Parameters().Select(parameter => parameter.Value.Values.ToArray()));
     }
 
     // Every kind of a role the core assembly holds, by the name it is registered under: each of them is in the catalog the
@@ -345,7 +307,7 @@ public class DeclaredOptimizerTests
     private static PartKind Word(string name) => NetworkWords.Optimizers.Single(kind => kind.Name == name);
 
     private static LearnNetworkStep Learner(Func<NetworkDeclaration, NetworkDeclaration> optimizer) =>
-        Assert.IsType<LearnNetworkStep>(Passengers()
+        Assert.IsType<LearnNetworkStep>(DeclaredNetworkTests.Passengers()
             .WithTorch(network => optimizer(network.Dense(1)).MeanSquaredError().Run(1))
             .Build().Declaration.Learner);
 
