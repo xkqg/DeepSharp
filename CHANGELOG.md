@@ -41,6 +41,8 @@ its newest release. The flock team's eighth letter is answered in the same relea
   a finite number or below nought is refused by its number where the rows are handed over, and so is a part none of whose
   rows counts. `TrainingData.Weights` takes them for rows of your own; `loss.Of(outputs, rows, backend)` weighs a batch.
   The conformal interval and what a step fits on the training rows still take every row alike.
+  Rows of doubles become one tensor of floats through `rows.Floats(width)` (`RowsOfNumbersExtensions`), the one
+  conversion every learner hands a network its rows through.
 
 - **`CpuBackend.Light()`, `DeclaredSeeds.Run` and `RowIdentity.Number`.** The light engine a run takes when none is named, the
   number a person reads for a row (where it was read, counted from one), and the seed a declaration takes when
