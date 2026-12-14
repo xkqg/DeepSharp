@@ -190,7 +190,7 @@ public sealed record LikenessStep : IPipelineStep<LikenessStep>, IProducesEviden
 
     private ColumnLikeness Measured(Table table, IReadOnlyList<Standing> standings, string name, Pair[] pairs)
     {
-        Tally In(Standing part) => Tally.Of(table, name, [.. Enumerable.Range(0, table.RowCount).Where(row => standings[row] == part)]);
+        Tally In(Standing part) => Tally.Of(table, name, standings.RowsOf(part));
 
         var tallies = pairs.SelectMany(pair => new[] { pair.First, pair.Second }).Distinct().ToDictionary(part => part, In);
         var distance = table[name] is TextColumn ? Distance.TotalVariation : Distance.KolmogorovSmirnov;

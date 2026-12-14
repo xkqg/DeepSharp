@@ -162,7 +162,7 @@ internal static class Blending
             {
                 throw new InvalidOperationException(string.Create(
                     CultureInfo.InvariantCulture,
-                    $"Row {readAt[row] + 1} of '{output.Answers[column]}' is {actual[row][column]}, which is no class: votes are counted of classes, each nought or one. The members' answers to an amount are averaged."));
+                    $"Row {RowIdentity.NumberAt(readAt[row])} of '{output.Answers[column]}' is {actual[row][column]}, which is no class: votes are counted of classes, each nought or one. The members' answers to an amount are averaged."));
             }
         }
     }

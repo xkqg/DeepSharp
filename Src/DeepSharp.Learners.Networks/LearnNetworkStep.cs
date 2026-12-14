@@ -115,7 +115,7 @@ public sealed record LearnNetworkStep : IPipelineStep<LearnNetworkStep>, INamesT
         LightEngine);
 
     private static readonly WholeNumberParameter SeedKey = new(
-        "seed", "The number every random draw of the run is worked out from, so the same declaration gives the same run.", 20260929);
+        "seed", "The number every random draw of the run is worked out from, so the same declaration gives the same run.", DeclaredSeeds.Run);
 
     private static readonly WholeNumberParameter EpochsKey = new("epochs", "How many times the run goes over the training rows, at most.", 100) { AtLeast = 1 };
 
@@ -232,7 +232,7 @@ public sealed record LearnNetworkStep : IPipelineStep<LearnNetworkStep>, INamesT
     {
         get;
         init => field = SeedKey.Require(value);
-    } = 20260929;
+    } = DeclaredSeeds.Run;
 
     /// <summary>How many times the run goes over the training rows, at most.</summary>
     public int Epochs

@@ -23,6 +23,12 @@ its newest release. The flock team's eighth letter is answered in the same relea
   nothing but the tensor it makes, so each run on a shared engine comes to the very bits it comes to alone. An engine that
   keeps a buffer of its own between operations needs one per thread. Both engines DeepSharp ships are held to it by a test.
 
+### Added
+
+- **`CpuBackend.Light()`, `DeclaredSeeds.Run` and `RowIdentity.Number`.** The light engine a run takes when none is named, the
+  number a person reads for a row (where it was read, counted from one), and the seed a declaration takes when
+  it names none (`20260929`), are each said once; nothing a file or a run does changes.
+
 ### Fixed
 
 - **The libtorch engine no longer hands libtorch a number it does not hold**, the cause of a `toFloat` error when several

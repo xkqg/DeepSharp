@@ -77,7 +77,7 @@ public static class TrainWithMLExtensions
         /// <exception cref="ArgumentException">
         /// There are no rows, the answer is not one column wide, or an answer is not a finite number.
         /// </exception>
-        public FittedMLModel TrainWithML(Action<MLTrainerLine> trainer, int seed = 20260929)
+        public FittedMLModel TrainWithML(Action<MLTrainerLine> trainer, int seed = DeclaredSeeds.Run)
         {
             ArgumentNullException.ThrowIfNull(train);
 

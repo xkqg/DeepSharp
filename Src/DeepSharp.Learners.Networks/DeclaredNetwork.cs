@@ -52,7 +52,7 @@ public sealed class Engines
 
         if (name == LearnNetworkStep.LightEngine)
         {
-            return new CpuBackend();
+            return CpuBackend.Light();
         }
 
         var known = _engines.Keys.Append(LearnNetworkStep.LightEngine).Order(StringComparer.Ordinal);
@@ -68,6 +68,13 @@ public sealed class Engines
 /// </summary>
 public static class TrainExtensions
 {
+    extension(Engines? engines)
+    {
+        /// <summary>The engine a name stands for among these engines; the light engine alone, when there are none.</summary>
+        /// <param name="name">The name a declaration uses.</param>
+        internal ITensorBackend Backend(string name) => (engines ?? new Engines()).Named(name);
+    }
+
     extension(Pipeline pipeline)
     {
         /// <summary>Runs the pipeline for the network it declares, and trains that network on what it hands over.</summary>
@@ -205,7 +212,7 @@ public static class TrainExtensions
         JudgedByAverage = step.JudgedByAverage,
         LossScale = step.LossScaleStart > 0 ? LossScale.Dynamic(step.LossScaleStart) : null,
         Recompute = step.Recompute ? Recompute.Everything : null,
-        Backend = (controls.Engines ?? new Engines()).Named(step.Engine),
+        Backend = controls.Engines.Backend(step.Engine),
         Cancellation = controls.Cancellation,
         OnEpoch = controls.OnEpoch,
     };

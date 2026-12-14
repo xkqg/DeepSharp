@@ -87,7 +87,7 @@ public sealed partial class NetworkDeclaration
     private bool _amsgrad;
     private bool _centered;
     private string _engine = LearnNetworkStep.LightEngine;
-    private int _seed = 20260929;
+    private int _seed = DeclaredSeeds.Run;
     private int _epochs = 100;
     private int _batch = 32;
 

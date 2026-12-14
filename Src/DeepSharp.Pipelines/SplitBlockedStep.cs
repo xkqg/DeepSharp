@@ -177,7 +177,7 @@ public sealed record SplitBlockedStep : ISplitStep, IDividesByAColumn, IPipeline
 
         foreach (var part in Part.Dealt.Where(part => parts.Contains(part)))
         {
-            seen.Learned($"blocks.{part.Word()}", Enumerable.Range(0, table.RowCount).Where(row => parts[row] == part).Select(row => blocks[row]).Distinct().Count());
+            seen.Learned($"blocks.{part.Word()}", parts.RowsOf(part).Select(row => blocks[row]).Distinct().Count());
         }
     }
 
@@ -215,7 +215,7 @@ public sealed record SplitBlockedStep : ISplitStep, IDividesByAColumn, IPipeline
         moments[row] ?? throw new InvalidOperationException(
             string.Create(
                 CultureInfo.InvariantCulture,
-                $"Row {table.Identities[row].ReadAt + 1} has no '{Column}', and a row with no moment cannot be placed in a block of time. Fill it above the split, or drop the rows without one."));
+                $"Row {table.Identities[row].Number} has no '{Column}', and a row with no moment cannot be placed in a block of time. Fill it above the split, or drop the rows without one."));
 
     // Every training row within the embargo of a row a model is chosen, calibrated or measured on is left out of the training,
     // on both sides of it, after every part is dealt: the rows measured on stay where they were dealt.

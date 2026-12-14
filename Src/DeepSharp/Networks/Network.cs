@@ -300,7 +300,7 @@ public sealed class LayerStack : Network, ISaved<LayerStack>
 
     private List<StepShapes> Shaped(Shape each, Shape? mask)
     {
-        var pass = Pass.Evaluation(new CpuBackend());
+        var pass = Pass.Evaluation(CpuBackend.Light());
         var made = new Dictionary<string, Tensor>(StringComparer.Ordinal) { [Step.Input] = Tensor.Zeros(new Shape([1, .. each.Axes])) };
         var shapes = new List<StepShapes>(_steps.Length);
 

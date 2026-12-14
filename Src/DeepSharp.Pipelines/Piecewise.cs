@@ -123,7 +123,7 @@ public sealed record PiecewiseLinearStep : IFittedStep, IPipelineStep<PiecewiseL
         if (OutOfRange == OutOfRange.Refuse
             && Enumerable.Range(0, values.Length).FirstOrDefault(row => values[row] is { } value && (value < edges[0] || value > edges[last]), -1) is var beyond and >= 0)
         {
-            throw new InvalidOperationException($"Row {table.Identities[beyond].ReadAt + 1} of '{Column}' is beyond the edges this pipeline was fitted on.");
+            throw new InvalidOperationException($"Row {table.Identities[beyond].Number} of '{Column}' is beyond the edges this pipeline was fitted on.");
         }
 
         table.Remove(Column);

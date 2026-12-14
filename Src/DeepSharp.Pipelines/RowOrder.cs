@@ -167,7 +167,7 @@ public sealed record OrderByStep : IPipelineStep<OrderByStep>, IOrdersRows, IDes
                 var second = Math.Max(order[at - 1], order[at]);
 
                 throw new InvalidOperationException(
-                    $"Rows {table.Identities[first].ReadAt + 1} and {table.Identities[second].ReadAt + 1} are the same in "
+                    $"Rows {table.Identities[first].Number} and {table.Identities[second].Number} are the same in "
                     + $"{string.Join(" and ", Columns.Select(column => $"'{column}'"))}, so nothing says which came first. "
                     + "Order by another column as well, one that tells them apart.");
             }

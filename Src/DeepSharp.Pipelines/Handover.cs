@@ -291,7 +291,7 @@ public static partial class Handover
         /// <param name="part">Which part.</param>
         /// <returns>The places; none, for a pipeline that holds no rows.</returns>
         /// <remarks>The one answer to which rows a part holds, that every reader of a part's rows reads.</remarks>
-        internal int[] RowsOf(Part part) => [.. Enumerable.Range(0, prepared.Table.RowCount).Where(row => prepared.Parts[row] == part)];
+        internal int[] RowsOf(Part part) => prepared.Parts.RowsOf(part);
 
         /// <summary>Where each row of one part was read, from nought, in the order the part hands them over.</summary>
         /// <param name="part">Which part.</param>
@@ -382,7 +382,7 @@ public static partial class Handover
                 if (features[at] is MediaColumn media)
                 {
                     var array = media.ValuesAt(row) ?? throw new InvalidOperationException(
-                        string.Create(CultureInfo.InvariantCulture, $"Row {readAt + 1} of '{media.Name}' has no array. Drop the rows that lack one, or leave the column out."));
+                        string.Create(CultureInfo.InvariantCulture, $"Row {RowIdentity.NumberAt(readAt)} of '{media.Name}' has no array. Drop the rows that lack one, or leave the column out."));
 
                     for (var number = 0; number < array.Length; number++)
                     {
@@ -449,7 +449,7 @@ public static partial class Handover
 
             if (output.Refusal(rowAnswers) is { } refusal)
             {
-                throw new InvalidOperationException($"Row {readAt + 1} is refused by the output '{output.Verb}': {refusal}");
+                throw new InvalidOperationException($"Row {RowIdentity.NumberAt(readAt)} is refused by the output '{output.Verb}': {refusal}");
             }
 
             answered.Add(rowAnswers);
@@ -508,16 +508,16 @@ public static partial class Handover
         // stood there. So the refusal names where the gap came from rather than only that it is one.
         null => throw new InvalidOperationException(
             madeFrom.TryGetValue(column, out var sources) && sources.Count > 0
-                ? $"Row {readAt + 1} of '{column}' is still a gap. It is worked out from "
+                ? $"Row {RowIdentity.NumberAt(readAt)} of '{column}' is still a gap. It is worked out from "
                   + $"{string.Join(" and ", sources.Select(source => $"'{source}'"))}, so a gap there is a gap here: "
                   + "settle those rows above the step that works it out, or leave the column out."
-                : $"Row {readAt + 1} of '{column}' is still a gap. Fill it, drop it, or leave the column out."),
+                : $"Row {RowIdentity.NumberAt(readAt)} of '{column}' is still a gap. Fill it, drop it, or leave the column out."),
 
         // A model handed an infinity or a not-a-number learns nothing from that row and says nothing about
         // it. Either is a fault upstream, and the verb for it is fill.nan.
         { } number when !double.IsFinite(number) => throw new InvalidOperationException(string.Create(
             CultureInfo.InvariantCulture,
-            $"Row {readAt + 1} of '{column}' is not a finite number ({number}). Declare fill.nan for it, or leave the column out.")),
+            $"Row {RowIdentity.NumberAt(readAt)} of '{column}' is not a finite number ({number}). Declare fill.nan for it, or leave the column out.")),
 
         { } number => number,
     };

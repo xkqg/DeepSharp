@@ -20,7 +20,15 @@ namespace DeepSharp.Pipelines;
 /// handed-in row a served one is — and the key is how the same row is known across runs, when the same file
 /// arrives in another order.
 /// </remarks>
-public readonly record struct RowIdentity(int ReadAt, RowKey Key);
+public readonly record struct RowIdentity(int ReadAt, RowKey Key)
+{
+    /// <summary>The number a person reads for the row: where it was read, counted from one.</summary>
+    public int Number => NumberAt(ReadAt);
+
+    /// <summary>The number a person reads for a row read at a place.</summary>
+    /// <param name="readAt">The row's place among the rows as they were read, counting from nought.</param>
+    internal static int NumberAt(int readAt) => readAt + 1;
+}
 
 /// <summary>
 /// A digest of what a record says: every cell with the name of its column, whatever order the columns came in.

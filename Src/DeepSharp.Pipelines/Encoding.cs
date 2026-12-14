@@ -262,7 +262,7 @@ public sealed record EncodeStep : IFittedStep, IPipelineStep<EncodeStep>, IDescr
                 ? at
                 : Unseen == Unseen.Refuse
                     ? throw new InvalidOperationException(
-                        $"Row {table.Identities[row].ReadAt + 1} of '{Column}' holds '{column.TextAt(row)}', which the training rows never held.")
+                        $"Row {table.Identities[row].Number} of '{Column}' holds '{column.TextAt(row)}', which the training rows never held.")
                     : categories.Count;
         }
 

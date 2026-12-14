@@ -32,11 +32,11 @@ namespace DeepSharp.Pipelines;
 public sealed record ShuffleStep : IPipelineStep<ShuffleStep>, IOrdersRows, IRanksRows, IDescribesColumns
 {
     private static readonly WholeNumberParameter SeedKey = new(
-        "seed", "The number that makes the shuffle repeatable: the same seed puts the same rows in the same order.", 20260929);
+        "seed", "The number that makes the shuffle repeatable: the same seed puts the same rows in the same order.", DeclaredSeeds.Run);
 
     /// <summary>Declares that the rows are shuffled before they are divided.</summary>
     /// <param name="seed">The number the order is drawn from.</param>
-    public ShuffleStep(int seed = 20260929) => Seed = SeedKey.Require(seed);
+    public ShuffleStep(int seed = DeclaredSeeds.Run) => Seed = SeedKey.Require(seed);
 
     /// <summary>The number the order is drawn from.</summary>
     public int Seed { get; }

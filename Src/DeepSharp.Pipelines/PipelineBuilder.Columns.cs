@@ -284,7 +284,7 @@ public sealed partial class PipelineBuilder
     /// never written beside <see cref="OrderBy(string[])"/>; the training loop shuffles again within each epoch, from
     /// its own seed, which is a different question from which rows end up beside which.
     /// </remarks>
-    public PipelineBuilder Shuffle(int seed = 20260929) =>
+    public PipelineBuilder Shuffle(int seed = DeclaredSeeds.Run) =>
         Add(new ShuffleStep(seed).RankedWhereAnIdStands(_chain.Steps));
 
     /// <summary>Says where the features of this pipeline land, for every scaling that names no kind.</summary>

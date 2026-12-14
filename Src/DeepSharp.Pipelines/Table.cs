@@ -505,7 +505,7 @@ internal static class RowOrdering
                 if (column.IsMissing(row))
                 {
                     throw new InvalidOperationException(
-                        $"Row {table.Identities[row].ReadAt + 1} has no '{name}', so it has no place in the order.");
+                        $"Row {table.Identities[row].Number} has no '{name}', so it has no place in the order.");
                 }
             }
 
@@ -527,7 +527,7 @@ internal static class RowOrdering
             if (double.IsNaN(numbers[row]!.Value))
             {
                 throw new InvalidOperationException(
-                    $"Row {table.Identities[row].ReadAt + 1} of '{name}' is not a number, so it has no place in the order.");
+                    $"Row {table.Identities[row].Number} of '{name}' is not a number, so it has no place in the order.");
             }
         }
 

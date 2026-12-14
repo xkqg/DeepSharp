@@ -106,7 +106,7 @@ public sealed record KnownHistoryStep : EarlierRowsStep<KnownHistoryStep>, IFitt
         var members = kept.ToHashSet(StringComparer.Ordinal);
         var isMember = Enumerable.Range(0, table.RowCount).Select(row => members.Contains(MemberOf(table, row))).ToArray();
         var context = Enumerable.Range(0, table.RowCount)
-            .Where(row => !isMember[row] && !keys.IsMissing(row) && values[row] is { } v && double.IsFinite(v))
+            .Where(row => !isMember[row] && !keys.IsMissing(row) && values[row].IsFiniteNumber)
             .GroupBy(row => keys.TextAt(row)!, StringComparer.Ordinal)
             .ToDictionary(group => group.Key, group => group.Select(row => new Held(order[row], values[row]!.Value)).ToArray(), StringComparer.Ordinal);
 
@@ -121,7 +121,7 @@ public sealed record KnownHistoryStep : EarlierRowsStep<KnownHistoryStep>, IFitt
         var values = table.NumbersOf(Value);
         var horizon = floor.ToDictionary(group => group.Key, group => group.Value.Select(row => row.Place).Aggregate((latest, place) => Earlier.Compared(place, latest) > 0 ? place : latest), StringComparer.Ordinal);
         var context = Enumerable.Range(0, table.RowCount)
-            .Where(row => !keys.IsMissing(row) && values[row] is { } v && double.IsFinite(v))
+            .Where(row => !keys.IsMissing(row) && values[row].IsFiniteNumber)
             .GroupBy(row => keys.TextAt(row)!, StringComparer.Ordinal)
             .ToDictionary(
                 group => group.Key,

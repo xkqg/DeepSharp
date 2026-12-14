@@ -496,7 +496,7 @@ public sealed record NormaliseStep : IFittedStep, IUndoesItself, IPipelineStep<N
     // rule Handover.cs uses for the rows it hands over, rather than where a row now stands in a table a split
     // may have put in a different order.
     private InvalidOperationException Outside(Table table, int row) =>
-        new($"Row {table.Identities[row].ReadAt + 1} of '{Column}' is outside the range this pipeline was fitted on.");
+        new($"Row {table.Identities[row].Number} of '{Column}' is outside the range this pipeline was fitted on.");
 
     /// <summary>Reads this step back out of a file.</summary>
     /// <param name="element">The JSON object the step was written as.</param>

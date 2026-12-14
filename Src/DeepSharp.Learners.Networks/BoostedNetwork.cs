@@ -87,7 +87,7 @@ public sealed class BoostedNetwork
     /// <summary>What the pair predicts for rows that arrived after training, in the answer's own units, on a light engine of its own.</summary>
     /// <param name="rows">The rows, without the answer: it is what is being asked.</param>
     /// <returns>For each row, a number for each answer, and where the row stood among those handed in.</returns>
-    public Predictions Predict(IRowSource rows) => Predict(rows, new CpuBackend());
+    public Predictions Predict(IRowSource rows) => Predict(rows, CpuBackend.Light());
 
     /// <summary>What the pair predicts for rows that arrived after training, in the answer's own units, on the engine handed in.</summary>
     /// <param name="rows">The rows, without the answer: it is what is being asked.</param>
@@ -247,7 +247,7 @@ public static class BoostedExtensions
     private static TrainedNetwork Corrected(PreparedData prepared, TrainedNetwork basisTrained, LearnNetworkStep correction, BoostedOptions settings)
     {
         var controls = new TrainExtensions.RunControls(settings.Engines, null, settings.Cancellation);
-        var backend = (settings.Engines ?? new Engines()).Named(correction.Engine);
+        var backend = settings.Engines.Backend(correction.Engine);
         var trainBatch = prepared.Batch(Part.Train, TrainedNetwork.FeatureNeeds);
         var chunking = new Chunking(backend, TrainedNetwork.ServingBatchSize) { Example = trainBatch.ExampleShape };
         var trainingData = ResidualOf(trainBatch, basisTrained, chunking);
@@ -282,7 +282,7 @@ public static class BoostedExtensions
             return null;
         }
 
-        var backend = (settings.Engines ?? new Engines()).Named(LearnNetworkStep.LightEngine);
+        var backend = settings.Engines.Backend(LearnNetworkStep.LightEngine);
         var chunking = new Chunking(backend, TrainedNetwork.ServingBatchSize);
 
         IReadOnlyList<PartPredictions> said =

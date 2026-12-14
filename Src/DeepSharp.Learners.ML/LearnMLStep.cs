@@ -39,7 +39,7 @@ public sealed record LearnMLStep : IPipelineStep<LearnMLStep>, INamesTheLearner,
     };
 
     private static readonly WholeNumberParameter SeedKey = new(
-        "seed", "The number the trainer's own random draws are worked out from, so the same declaration gives the same model.", 20260929);
+        "seed", "The number the trainer's own random draws are worked out from, so the same declaration gives the same model.", DeclaredSeeds.Run);
 
     /// <summary>Declares that this pipeline's rows train this trainer.</summary>
     /// <param name="trainer">The trainer, and the settings it takes.</param>
@@ -73,7 +73,7 @@ public sealed record LearnMLStep : IPipelineStep<LearnMLStep>, INamesTheLearner,
     {
         get;
         init => field = SeedKey.Require(value);
-    } = 20260929;
+    } = DeclaredSeeds.Run;
 
     /// <inheritdoc />
     public static string Name => "learn.ml";

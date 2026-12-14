@@ -97,6 +97,17 @@ internal static class PartFacts
         /// <param name="among">The rows to choose from, by their place.</param>
         internal int[] LearningRows(IEnumerable<int> among) => [.. among.Where(row => parts[row].Learns)];
     }
+
+    extension<T>(IReadOnlyList<T> labels) where T : struct, Enum
+    {
+        /// <summary>The rows with one label, by their place, in row order: the one answer to which rows a part, or a standing, holds.</summary>
+        /// <param name="label">Which part, or which standing.</param>
+        internal int[] RowsOf(T label) => [.. Enumerable.Range(0, labels.Count).Where(row => EqualityComparer<T>.Default.Equals(labels[row], label))];
+
+        /// <summary>How many rows have one label.</summary>
+        /// <param name="label">Which part, or which standing.</param>
+        internal int CountOf(T label) => labels.Count(each => EqualityComparer<T>.Default.Equals(each, label));
+    }
 }
 
 /// <summary>

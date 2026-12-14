@@ -125,6 +125,12 @@ public readonly record struct TrainingValues
 /// </remarks>
 public static class TableExtensions
 {
+    extension(double? value)
+    {
+        /// <summary>Whether a cell holds a finite number: not a gap, not a not-a-number, not an infinity.</summary>
+        internal bool IsFiniteNumber => value is { } number && double.IsFinite(number);
+    }
+
     extension(Table table)
     {
         /// <summary>The column's values as numbers, with a gap where a cell is a gap.</summary>

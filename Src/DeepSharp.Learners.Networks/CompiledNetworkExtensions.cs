@@ -117,6 +117,6 @@ public static class CompiledNetworkExtensions
     private static TrainingData Handed(Batch batch, PreparedData prepared) =>
         new(batch.Features.Floats(batch.Width, batch.ExampleShape), batch.Answers!.Floats(batch.AnswerNames!.Count))
         {
-            RowNames = [.. prepared.ReadAtOf(batch.Part!.Value).Select(readAt => string.Create(CultureInfo.InvariantCulture, $"Row {readAt + 1}"))],
+            RowNames = [.. prepared.ReadAtOf(batch.Part!.Value).Select(readAt => string.Create(CultureInfo.InvariantCulture, $"Row {RowIdentity.NumberAt(readAt)}"))],
         };
 }
