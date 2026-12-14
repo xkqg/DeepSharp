@@ -545,17 +545,7 @@ public class NetworkBridgeTests
 
     // Titanic as the walks prepared it: fourteen features on one scale, and whether the passenger survived.
     private static PreparedData Passengers(string path) =>
-        Pdd.Create()
-            .ReadCsv(path)
-            .Declare(schema => schema.Integer("survived", "sibsp", "parch").Category("pclass", "sex").Optional("age", ColumnKind.Number).Number("fare"))
-            .SplitStratified("survived", train: 0.70, validation: 0.15)
-            .FillMissing("age", With.Median)
-            .EncodeCategories()
-            .Normalise("age", Scale.MidRange)
-            .Normalise("fare", Scale.MidRange)
-            .Normalise("sibsp", Scale.MidRange)
-            .Normalise("parch", Scale.MidRange)
-            .Target("survived")
+        PassengerPreparation.Stratified(path)
             .Build()
             .Run();
 

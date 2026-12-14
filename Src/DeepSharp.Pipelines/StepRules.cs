@@ -37,28 +37,25 @@ internal sealed class AtMostOne<TStep>(string what) : IDeclarationRule, IHoldsAt
 }
 
 /// <summary>
-/// Every step does something the run acts on, except an output that only names the answer, a report that only names
-/// what a model's answers are measured by, and a step that only names the learner the pipeline is declared for.
+/// A rule every step of a kind breaks: each is a fault with the one message, unless the steps hold what excuses the kind.
 /// </summary>
-/// <remarks>
-/// A step with no acting capability used to be carried along and ignored: it was in the file and in the
-/// chain, and in nothing the pipeline did. Two capabilities on one step cannot compile outside this library,
-/// so what this rule has left to find is a step that does nothing. Naming the answer, naming its measures and naming the
-/// learner change no row, and each is read by what comes after the pipeline: the handover, the measures of a trained
-/// model, and the package that trains it.
-/// </remarks>
-internal sealed class EveryStepActs : IDeclarationRule
+/// <param name="breaks">Whether a step is of the kind that breaks the rule.</param>
+/// <param name="message">What is wrong, in the words a person reads it in.</param>
+/// <param name="unless">Whether the steps hold what keeps the kind from breaking the rule; nothing when no steps do.</param>
+internal sealed class FaultsEvery(Func<IPipelineStep, bool> breaks, string message, Func<IReadOnlyList<IPipelineStep>, bool>? unless = null) : IDeclarationRule
 {
     public IEnumerable<DeclarationFault> FaultsIn(IReadOnlyList<IPipelineStep> steps)
     {
+        if (unless?.Invoke(steps) is true)
+        {
+            yield break;
+        }
+
         for (var at = 0; at < steps.Count; at++)
         {
-            if (steps[at] is not (IActsInAWalk or INamesTheAnswer or INamesTheMeasures or INamesTheLearner or CorrectStep))
+            if (breaks(steps[at]))
             {
-                yield return new DeclarationFault(
-                    at, steps[at].Verb,
-                    "does nothing a pipeline runs: it opens no rows, declares no columns, adds, drops or orders "
-                    + "nothing, divides nothing and learns nothing. A step says what it does by what it implements.");
+                yield return new DeclarationFault(at, steps[at].Verb, message);
             }
         }
     }

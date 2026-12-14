@@ -24,17 +24,23 @@ namespace DeepSharp.Learners.ML;
 /// </remarks>
 public static class MLWords
 {
+    // What a trainer's door leaves a setting at when it is not said: the key of the same setting starts at it too.
+    internal const int Leaves = 20;
+    internal const int Trees = 100;
+    internal const int LeastRows = 10;
+    internal const double Rate = 0.2;
+
     private static readonly WholeNumberParameter LeavesKey = new(
-        "leaves", "How many leaves one tree may grow to: the larger it is, the finer the splits and the easier it is to learn the training rows by heart.", 20) { AtLeast = 2 };
+        "leaves", "How many leaves one tree may grow to: the larger it is, the finer the splits and the easier it is to learn the training rows by heart.", Leaves) { AtLeast = 2 };
 
     private static readonly WholeNumberParameter TreesKey = new(
-        "trees", "How many trees are grown.", 100) { AtLeast = 1 };
+        "trees", "How many trees are grown.", Trees) { AtLeast = 1 };
 
     private static readonly WholeNumberParameter LeastRowsKey = new(
-        "leastRows", "The fewest training rows a leaf may stand for, which is what keeps a split from being one passenger's story.", 10) { AtLeast = 1 };
+        "leastRows", "The fewest training rows a leaf may stand for, which is what keeps a split from being one passenger's story.", LeastRows) { AtLeast = 1 };
 
     private static readonly NumberParameter StepKey = new(
-        "rate", "How much of each tree's correction is taken: smaller is slower and steadier.", 0.2) { Above = 0 };
+        "rate", "How much of each tree's correction is taken: smaller is slower and steadier.", Rate) { Above = 0 };
 
     /// <summary>The trainers a declaration may name, each with the settings it takes.</summary>
     public static IReadOnlyList<PartKind> Trainers { get; } =

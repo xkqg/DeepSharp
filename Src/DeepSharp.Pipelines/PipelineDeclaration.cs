@@ -27,7 +27,11 @@ public sealed class PipelineDeclaration : IEquatable<PipelineDeclaration>
     // rule is added by writing one and listing it here, and the declaration itself does not change shape.
     private static readonly IDeclarationRule[] Rules =
     [
-        new EveryStepActs(),
+        // Every step does something a run acts on, but for naming the answer, its measures, the learner or the correction.
+        new FaultsEvery(
+            step => step is not (IActsInAWalk or INamesTheAnswer or INamesTheMeasures or INamesTheLearner or CorrectStep),
+            "does nothing a pipeline runs: it opens no rows, declares no columns, adds, drops or orders "
+            + "nothing, divides nothing and learns nothing. A step says what it does by what it implements."),
         new AtMostOne<IOpensRows>("source"),
         new TheSourceComesFirst(),
         new AtMostOne<IBindsColumns>("schema"),
@@ -40,9 +44,21 @@ public sealed class PipelineDeclaration : IEquatable<PipelineDeclaration>
         new RowOrderIsDeclaredBeforeItIsRead(),
         new AtMostOne<INamesTheAnswer>("output"),
         new ACarriedColumnIsNoAnswer(),
-        new ARankByIdHasAnId(),
-        new AnActingOutputMakesItsAnswer(),
-        new OnlyAnOutputReadsAhead(),
+        // A step asked to rank by the declared id has one declared above it.
+        new FaultsEvery(
+            step => step is IRanksRows { ById: true },
+            "ranks by the declared id, and no schema above it names one: declare an id, or do not ask to rank by it.",
+            unless: steps => steps.IdColumn() is not null),
+        // An output that acts on the rows makes its answer from them.
+        new FaultsEvery(
+            step => step is INamesTheAnswer and IActsInAWalk and not IMakesTheAnswer,
+            "is an output that acts on the rows, and the one thing an output does is name its answer or make it: "
+            + "an output that acts makes its answer."),
+        // Only an output reads rows after its own.
+        new FaultsEvery(
+            step => step is IReadsRowsAhead and not INamesTheAnswer,
+            "reads rows after the row it is on, and only an output may: a feature that knows the future is a leak "
+            + "that scores well on every row it is measured on and on none it is asked about."),
         new RowsAheadAreKeptApart(),
         new EarlierAnswersFollowTime(),
         new AReturnIsMadeFromItsColumnAsRead(),
@@ -62,7 +78,11 @@ public sealed class PipelineDeclaration : IEquatable<PipelineDeclaration>
             "corrects a model's answers",
             "corrects the answers the output at step {0} names, and stands above it",
             "a correction stands below the output whose answers it corrects"),
-        new AReportMeasuresDividedRows(),
+        // A report measures the parts a split makes, so a pipeline with a report divides its rows.
+        new FaultsEvery(
+            step => step is INamesTheMeasures,
+            "measures a model on the parts a split divides the rows into, and this pipeline never divides them: split the rows above it.",
+            unless: steps => steps.FirstIndexOf<ISplitStep>() >= 0),
         new ClassesAreCountedWhereTheAnswersAreClasses(),
         new SharesAreMeasuredWhereTheAnswersAreShares(),
         new ColumnsAreThereWhereTheyAreRead(),
@@ -259,8 +279,7 @@ public sealed class PipelineDeclaration : IEquatable<PipelineDeclaration>
 
         var walked = KeyAt(WalkedFor(position + 1) - 1);
 
-        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
-            string.Create(CultureInfo.InvariantCulture, $"{walked}@{position}")))).ToLowerInvariant();
+        return string.Create(CultureInfo.InvariantCulture, $"{walked}@{position}").Fingerprint();
     }
 
     /// <summary>How many steps the rows after the first so many are worked out through.</summary>
@@ -280,7 +299,7 @@ public sealed class PipelineDeclaration : IEquatable<PipelineDeclaration>
             hash.AppendData(previous);
             hash.AppendData(steps[at].Canonical());
             previous = hash.GetHashAndReset();
-            keys[at] = Convert.ToHexString(previous).ToLowerInvariant();
+            keys[at] = previous.AsHex();
         }
 
         return keys;

@@ -6,55 +6,6 @@ using System.Globalization;
 namespace DeepSharp.Pipelines;
 
 /// <summary>
-/// An output that acts on the rows makes its answer from them.
-/// </summary>
-/// <remarks>
-/// Naming the answer is not doing something to the data; the one thing an output may do is make its answer, and it
-/// says so by making it. An output acting on the rows any other way would change the data a model is shown under the
-/// name of saying what it is asked.
-/// </remarks>
-internal sealed class AnActingOutputMakesItsAnswer : IDeclarationRule
-{
-    public IEnumerable<DeclarationFault> FaultsIn(IReadOnlyList<IPipelineStep> steps)
-    {
-        for (var at = 0; at < steps.Count; at++)
-        {
-            if (steps[at] is INamesTheAnswer and IActsInAWalk and not IMakesTheAnswer)
-            {
-                yield return new DeclarationFault(
-                    at, steps[at].Verb,
-                    "is an output that acts on the rows, and the one thing an output does is name its answer or make it: "
-                    + "an output that acts makes its answer.");
-            }
-        }
-    }
-}
-
-/// <summary>
-/// Only an output reads rows after its own.
-/// </summary>
-/// <remarks>
-/// A feature that knows the future is a leak in mathematical dress: it scores beautifully on every row it is measured
-/// on, and on no row it is ever asked about, since those have no later rows yet.
-/// </remarks>
-internal sealed class OnlyAnOutputReadsAhead : IDeclarationRule
-{
-    public IEnumerable<DeclarationFault> FaultsIn(IReadOnlyList<IPipelineStep> steps)
-    {
-        for (var at = 0; at < steps.Count; at++)
-        {
-            if (steps[at] is IReadsRowsAhead and not INamesTheAnswer)
-            {
-                yield return new DeclarationFault(
-                    at, steps[at].Verb,
-                    "reads rows after the row it is on, and only an output may: a feature that knows the future is a leak "
-                    + "that scores well on every row it is measured on and on none it is asked about.");
-            }
-        }
-    }
-}
-
-/// <summary>
 /// An answer read from later rows stands below a split in time whose gap is at least as wide, the rows ordered by the
 /// column that split divides by, alone.
 /// </summary>
@@ -76,7 +27,7 @@ internal sealed class RowsAheadAreKeptApart : IDeclarationRule
                 continue;
             }
 
-            if (split < 0 || split > at || steps[split] is not IDividesInTime time)
+            if (!at.StandsBelow(split) || steps[split] is not IDividesInTime time)
             {
                 yield return new DeclarationFault(
                     at, ahead.Verb,
@@ -95,7 +46,7 @@ internal sealed class RowsAheadAreKeptApart : IDeclarationRule
             }
 
             // Without an order declared at all, RowOrderIsDeclaredBeforeItIsRead already says so, once.
-            if (order is not null && !order.StandsByAlone(time.Column))
+            if (order.StandsApartFrom(time.Column))
             {
                 yield return new DeclarationFault(
                     at, ahead.Verb,
@@ -119,7 +70,7 @@ internal sealed class RowsAheadAreKeptApart : IDeclarationRule
 /// columns and knows which rows are training rows, so it is not held to this. Separately, a column an output already made
 /// from rows ahead holds a value from later than the row it stands on; reading it as the value whose earlier rows are read
 /// carries that later value back in through every earlier row that holds it, however many rows stand between — the same
-/// leak <see cref="OnlyAnOutputReadsAhead"/> refuses directly, reached here by a step that is not itself reading ahead.
+/// leak the rule that only an output reads rows ahead refuses directly, reached here by a step that is not itself reading ahead.
 /// </remarks>
 internal sealed class EarlierAnswersFollowTime : IDeclarationRule
 {
@@ -139,7 +90,7 @@ internal sealed class EarlierAnswersFollowTime : IDeclarationRule
             // until a step actually stands below one, and NothingLearnsBeforeTheSplit is the rule that says so for a step
             // that must. Dropping rows is a position, never a value read from another row, so IDropsRows is not this rule's
             // concern either way. Without an order declared at all, RowOrderIsDeclaredBeforeItIsRead already says so, once.
-            if (steps[at] is IReadsRowOrder and not IReadsRowsAhead and not IDropsRows && split >= 0 && split < at)
+            if (steps[at] is IReadsRowOrder and not IReadsRowsAhead and not IDropsRows && at.StandsBelow(split))
             {
                 if (steps[split] is not IDividesInTime time)
                 {
@@ -147,7 +98,7 @@ internal sealed class EarlierAnswersFollowTime : IDeclarationRule
                         at, steps[at].Verb,
                         "reads a column's earlier rows, and only a split in time keeps every part a contiguous run: split.byTime.");
                 }
-                else if (order is not null && !order.StandsByAlone(time.Column))
+                else if (order.StandsApartFrom(time.Column))
                 {
                     yield return new DeclarationFault(
                         at, steps[at].Verb,
@@ -194,7 +145,7 @@ internal sealed class StandsBelowTheOutput<TStep>(string withoutAnOutput, string
 
         for (var at = 0; at < steps.Count; at++)
         {
-            if (steps[at] is not TStep || (output >= 0 && output < at))
+            if (steps[at] is not TStep || at.StandsBelow(output))
             {
                 continue;
             }

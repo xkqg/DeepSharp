@@ -88,5 +88,5 @@ public sealed class MetricJudge : EpochJudge
     private PartPredictions Answered(CompiledNetwork network, int at, ITensorBackend backend) =>
         new(
             _validation[at],
-            TrainedNetwork.Answered(network.Network, network.Loss, _validation[at].Features, new Chunking(backend, TrainedNetwork.ServingBatchSize) { Example = _validation[at].ExampleShape }));
+            TrainedNetwork.Answered(network.Network, network.Loss, _validation[at].Features, Chunking.Serving(backend) with { Example = _validation[at].ExampleShape }));
 }

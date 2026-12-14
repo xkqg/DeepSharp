@@ -12,7 +12,7 @@ public sealed partial class NetworkDeclaration
     /// <param name="rate">How far one step moves them; each library's own, unless said.</param>
     /// <param name="momentum">How much of the last step's velocity carries on; none, unless said.</param>
     /// <returns>The declaration.</returns>
-    public NetworkDeclaration Sgd(double? rate = null, double momentum = 0)
+    public NetworkDeclaration Sgd(double? rate = null, double momentum = NetworkWords.Carried)
     {
         _optimizer = new PartDeclaration("sgd", [
             new PartSetting("rate", PartValue.Of(rate ?? _words.Unsaid(NetworkWords.SgdRate))),
@@ -26,7 +26,7 @@ public sealed partial class NetworkDeclaration
     /// <param name="rate">How far one step moves them; a thousandth, unless said, as both libraries leave it.</param>
     /// <param name="epsilon">The small number added so nothing is divided by nought; each library's own, unless said.</param>
     /// <returns>The declaration.</returns>
-    public NetworkDeclaration Adam(double rate = 0.001, double? epsilon = null)
+    public NetworkDeclaration Adam(double rate = NetworkWords.StepRate, double? epsilon = null)
     {
         _optimizer = new PartDeclaration("adam", [
             new PartSetting("rate", PartValue.Of(rate)),
@@ -51,7 +51,7 @@ public sealed partial class NetworkDeclaration
     /// The numbers left unsaid are PyTorch's in both vocabularies. Keras's AdamW decays the same way and leaves a decay of
     /// 0.004 and an epsilon of a ten-millionth unsaid; a declaration in Keras's words that wants those names them.
     /// </remarks>
-    public NetworkDeclaration AdamW(double rate = 0.001, double weightDecay = 0.01, Betas? betas = null, double epsilon = AdamFamily.DefaultEpsilon)
+    public NetworkDeclaration AdamW(double rate = NetworkWords.StepRate, double weightDecay = NetworkWords.Decay, Betas? betas = null, double epsilon = AdamFamily.DefaultEpsilon)
     {
         var said = betas ?? AdamFamily.DefaultBetas;
 
@@ -79,7 +79,7 @@ public sealed partial class NetworkDeclaration
     /// The network is declared in Keras's words: Keras's RMSprop adds its epsilon under the root and carries the rate in its
     /// momentum, so its words would name an optimizer this library does not run.
     /// </exception>
-    public NetworkDeclaration RmsProp(double rate = 0.01, double alpha = 0.99, double momentum = 0, double epsilon = 1e-8)
+    public NetworkDeclaration RmsProp(double rate = NetworkWords.SquaresRate, double alpha = NetworkWords.SquaresAlpha, double momentum = NetworkWords.Carried, double epsilon = AdamFamily.DefaultEpsilon)
     {
         RequirePyTorchsWords("RMSprop", "RmsProp");
 
@@ -106,7 +106,7 @@ public sealed partial class NetworkDeclaration
     /// The network is declared in Keras's words: Keras's Nadam holds its momentum's decay fixed and leaves other numbers
     /// unsaid, so its words would name an optimizer this library does not run.
     /// </exception>
-    public NetworkDeclaration Nadam(double rate = 0.002, Betas? betas = null, double momentumDecay = 0.004, double epsilon = AdamFamily.DefaultEpsilon)
+    public NetworkDeclaration Nadam(double rate = NetworkWords.NesterovRate, Betas? betas = null, double momentumDecay = NetworkWords.WarmingDecay, double epsilon = AdamFamily.DefaultEpsilon)
     {
         RequirePyTorchsWords("Nadam", "Nadam");
 
@@ -133,7 +133,7 @@ public sealed partial class NetworkDeclaration
     /// <param name="decoupledWeightDecay">Whether a weight decay said after shrinks the parameter first, decoupled from the gradient, as AdamW's does; it is not, unless said.</param>
     /// <returns>The declaration.</returns>
     /// <exception cref="NotSupportedException">The network is declared in Keras's words, which names no RAdam.</exception>
-    public NetworkDeclaration RAdam(double rate = 0.001, Betas? betas = null, double epsilon = AdamFamily.DefaultEpsilon, bool decoupledWeightDecay = false)
+    public NetworkDeclaration RAdam(double rate = NetworkWords.StepRate, Betas? betas = null, double epsilon = AdamFamily.DefaultEpsilon, bool decoupledWeightDecay = false)
     {
         RequirePyTorchsWords("RAdam", "RAdam");
 
@@ -159,7 +159,7 @@ public sealed partial class NetworkDeclaration
     /// <param name="weightDecay">How far every number is shrunk towards nought at each step, decoupled from the gradient; nought, unless said.</param>
     /// <returns>The declaration.</returns>
     /// <exception cref="NotSupportedException">The network is declared in Keras's words, which names no Lion this library runs.</exception>
-    public NetworkDeclaration Lion(double rate = 0.0001, Betas? betas = null, double weightDecay = 0)
+    public NetworkDeclaration Lion(double rate = NetworkWords.LionRate, Betas? betas = null, double weightDecay = NetworkWords.CoupledDecay)
     {
         RequirePyTorchsWords("Lion", "Lion");
 
@@ -186,7 +186,7 @@ public sealed partial class NetworkDeclaration
     /// <param name="weightDecay">How far every number is shrunk, by its proximal division after the step; nought, unless said.</param>
     /// <returns>The declaration.</returns>
     /// <exception cref="NotSupportedException">The network is declared in Keras's words, which names no Adan.</exception>
-    public NetworkDeclaration Adan(double rate = 0.001, AdanBetas? betas = null, double epsilon = 1e-8, double weightDecay = 0)
+    public NetworkDeclaration Adan(double rate = NetworkWords.StepRate, AdanBetas? betas = null, double epsilon = AdamFamily.DefaultEpsilon, double weightDecay = NetworkWords.CoupledDecay)
     {
         RequirePyTorchsWords("Adan", "Adan");
 

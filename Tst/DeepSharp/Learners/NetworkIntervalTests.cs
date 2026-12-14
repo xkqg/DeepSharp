@@ -63,7 +63,7 @@ public class NetworkIntervalTests
         Assert.Null(trained.Interval);
         Assert.Equal(Alpha, with.Interval!.Alpha);
         Assert.Equal(300, with.Interval.Rows);
-        Assert.Equal(prepared.IntervalOf(trained.Predicted(prepared.Batch(Part.Calibration, TrainedNetwork.FeatureNeeds), new Chunking(new CpuBackend(), TrainedNetwork.ServingBatchSize)), Alpha).Margins, with.Interval.Margins);
+        Assert.Equal(prepared.IntervalOf(trained.Predicted(prepared.Batch(Part.Calibration, TrainedNetwork.FeatureNeeds), Chunking.Serving(new CpuBackend())), Alpha).Margins, with.Interval.Margins);
         Assert.Same(trained.Network, with.Network);
         Assert.Same(prepared, with.Prepared);
     }
@@ -121,12 +121,7 @@ public class NetworkIntervalTests
             .Declare(schema => schema.Integer("survived", "sibsp", "parch").Category("sex").Optional("age", ColumnKind.Number).Number("fare"))
             .Calibrate(0.20)
             .SplitAtRandom(0.50, 0.10)
-            .FillMissing("age", With.Median)
-            .EncodeCategories()
-            .Normalise("age", Scale.MidRange)
-            .Normalise("fare", Scale.MidRange)
-            .Normalise("sibsp", Scale.MidRange)
-            .Normalise("parch", Scale.MidRange)
+            .Prepared(With.Median)
             .Target("survived")
             .WithTorch(network => network.Dense(3).Relu().Dense(1).Adam(0.01).BinaryCrossEntropy().Run(1, 2))
             .Build()
@@ -192,7 +187,7 @@ public class NetworkIntervalTests
         var prepared = Prepared();
         var ensemble = prepared.TrainEnsemble([.. Enumerable.Range(1, 3).Select(seed => ((LearnNetworkStep)prepared.Declaration.Learner!) with { Seed = seed })], new EnsembleOptions { Cancellation = TestContext.Current.CancellationToken });
         var with = ensemble.WithInterval(Alpha);
-        var chunking = new Chunking(new CpuBackend(), TrainedNetwork.ServingBatchSize);
+        var chunking = Chunking.Serving(new CpuBackend());
         var batch = prepared.Batch(Part.Calibration, TrainedNetwork.FeatureNeeds);
         var expected = prepared.IntervalOf([.. ensemble.Members.Select(member => member.Predicted(batch, chunking))], Blend.Average, Alpha);
 
@@ -228,7 +223,7 @@ public class NetworkIntervalTests
         var plain = TrainedEnsembleTests.Regressed(TrainedEnsembleTests.Regression());
         var logged = TrainedEnsembleTests.Regressed(TrainedEnsembleTests.Regression(logged: true));
         var with = TrainedEnsemble.Of([plain, logged]).WithInterval(Alpha);
-        var chunking = new Chunking(new CpuBackend(), TrainedNetwork.ServingBatchSize);
+        var chunking = Chunking.Serving(new CpuBackend());
 
         IReadOnlyList<double[]> Back(TrainedNetwork member) =>
             member.Prepared.BackToOriginal(member.Predicted(member.Prepared.Batch(Part.Calibration, TrainedNetwork.FeatureNeeds), chunking).Predictions, Part.Calibration);

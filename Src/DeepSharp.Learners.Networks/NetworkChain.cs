@@ -29,7 +29,7 @@ public static class NetworkChainExtensions
             ArgumentNullException.ThrowIfNull(fitting);
             ArgumentNullException.ThrowIfNull(network);
 
-            return fitting.Add(network(new NetworkDeclaration(Vocabularies.Torch)).Step());
+            return fitting.Add(NetworkDeclaration.Written(Vocabularies.Torch, network));
         }
 
         /// <summary>Declares the network this pipeline trains, in the words TensorFlow and Keras use.</summary>
@@ -42,7 +42,7 @@ public static class NetworkChainExtensions
             ArgumentNullException.ThrowIfNull(fitting);
             ArgumentNullException.ThrowIfNull(network);
 
-            return fitting.Add(network(new NetworkDeclaration(Vocabularies.Keras)).Step());
+            return fitting.Add(NetworkDeclaration.Written(Vocabularies.Keras, network));
         }
     }
 }
@@ -73,10 +73,10 @@ public sealed partial class NetworkDeclaration
     private PartDeclaration _optimizer;
     private PartDeclaration _loss;
     private PartDeclaration _stopping;
-    private PartDeclaration _schedule = NetworkWords.Schedules[0].Declared();
+    private PartDeclaration _schedule = NetworkWords.NoSchedule;
     private double _clip;
     private double _clipValue;
-    private int _stepEvery = 1;
+    private int _stepEvery = LearnNetworkStep.DefaultStepEvery;
     private double _average;
     private bool _judgedByAverage;
     private double _lossScale;
@@ -88,16 +88,19 @@ public sealed partial class NetworkDeclaration
     private bool _centered;
     private string _engine = LearnNetworkStep.LightEngine;
     private int _seed = DeclaredSeeds.Run;
-    private int _epochs = 100;
-    private int _batch = 32;
+    private int _epochs = LearnNetworkStep.DefaultEpochs;
+    private int _batch = LearnNetworkStep.DefaultBatch;
 
     internal NetworkDeclaration(Vocabularies words)
     {
         _words = words;
         _optimizer = default;
         _loss = default;
-        _stopping = NetworkWords.Stopping[0].Declared();
+        _stopping = NetworkWords.NoStopping;
     }
+
+    // The step a network written in a vocabulary stands as.
+    internal static LearnNetworkStep Written(Vocabularies words, Func<NetworkDeclaration, NetworkDeclaration> network) => network(new NetworkDeclaration(words)).Step();
 
     // The step this declaration stands as, held to every rule a step written by hand is held to.
     internal LearnNetworkStep Step() => new(_layers, WithOptions(_optimizer), _loss)

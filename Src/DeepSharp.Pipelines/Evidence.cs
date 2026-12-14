@@ -642,15 +642,11 @@ public sealed record ProfileStep : IPipelineStep<ProfileStep>, IProducesEvidence
     // One end of a column's numbers: the value there, the one next to it, and the word for which end it is.
     private readonly record struct End(Held At, Held Next, string Word);
 
-    // The part of each standing: the one of the same name, and none for a row dropped before the split reaches it.
-    private static readonly Part[] PartOf =
-        [.. Enum.GetValues<Standing>().Select(standing => Enum.TryParse<Part>(standing.ToString(), out var part) ? part : Part.Undivided)];
-
     // Among every row where it stands; across parts only where there are parts to be across.
     private static DuplicateRows Duplicates(PipelineView view) =>
         view.Measured == Standing.Undivided
             ? view.Table.Duplicates()
-            : view.Table.Duplicates([.. view.Standings.Select(standing => PartOf[(int)standing])]);
+            : view.Table.Duplicates([.. view.Standings.Select(standing => standing.AsPart())]);
 
     /// <summary>A column's values on the measured rows as numbers standing for them, a gap one of its own.</summary>
     private sealed class Coded

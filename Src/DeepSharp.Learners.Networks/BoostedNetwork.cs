@@ -1,8 +1,6 @@
 // Copyright (c) 2026 H.P. Gansevoort. All rights reserved.
 // Licensed under the MIT License. See LICENSE file in the project root for full license information.
 
-using System.Security.Cryptography;
-using System.Text;
 using DeepSharp.Networks;
 using DeepSharp.Pipelines;
 using DeepSharp.Tensors;
@@ -82,7 +80,7 @@ public sealed class BoostedNetwork
     }
 
     /// <summary>The digest of a trained network's own numbers: what a correction's file records it was fitted against.</summary>
-    internal static string Digest(TrainedNetwork network) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(network.ToJson()))).ToLowerInvariant();
+    internal static string Digest(TrainedNetwork network) => network.ToJson().Fingerprint();
 
     /// <summary>What the pair predicts for rows that arrived after training, in the answer's own units, on a light engine of its own.</summary>
     /// <param name="rows">The rows, without the answer: it is what is being asked.</param>
@@ -100,7 +98,7 @@ public sealed class BoostedNetwork
         // The raw sum is the pair's one answer, brought back once: it has no interval.
         var answered = new ServedAnswer(Prepared, TrainedNetwork.FeatureNeeds, new LearnedFrom("boosted pair", Basis.TrainedOn.Features)).Answered(
             rows,
-            served => Combined(served.Features, new Chunking(backend, TrainedNetwork.ServingBatchSize) { Example = served.ExampleShape }),
+            served => Combined(served.Features, Chunking.Serving(backend) with { Example = served.ExampleShape }),
             interval: null);
 
         return Predictions.Of(answered, Basis.TrainedOn.Answers, TrainedNetwork.Unfamiliar(Basis.TrainedOn, answered.Served.Features));
@@ -249,14 +247,14 @@ public static class BoostedExtensions
         var controls = new TrainExtensions.RunControls(settings.Engines, null, settings.Cancellation);
         var backend = settings.Engines.Backend(correction.Engine);
         var trainBatch = prepared.Batch(Part.Train, TrainedNetwork.FeatureNeeds);
-        var chunking = new Chunking(backend, TrainedNetwork.ServingBatchSize) { Example = trainBatch.ExampleShape };
+        var chunking = Chunking.Serving(backend) with { Example = trainBatch.ExampleShape };
         var trainingData = ResidualOf(trainBatch, basisTrained, chunking);
 
         var validationBatch = prepared.Batch(Part.Validation, TrainedNetwork.FeatureNeeds);
         var validationData = ResidualOf(validationBatch, basisTrained, chunking with { Example = validationBatch.ExampleShape });
 
         var options = TrainExtensions.OptionsFor(correction, controls, measuredOn: null);
-        var compiled = correction.Layers.Described(prepared).Compile(correction.Optimizer.Moved(), TrainExtensions.JudgedFor(correction.Loss, prepared.Declaration.Output), correction.Schedule.Scheduled());
+        var compiled = TrainExtensions.Compiled(correction, prepared);
         var history = compiled.Fit(trainingData, validationData, options);
         var trainedOn = TrainedNetwork.TrainedOnOf(prepared, trainBatch, correction.Seed, history.EpochHeld);
 
@@ -276,29 +274,24 @@ public static class BoostedExtensions
     // The pipeline's report, measured on the pair's combined answer, part by part; nothing when the pipeline declares no report.
     private static Measures? Measured(PreparedData prepared, TrainedNetwork basisTrained, TrainedNetwork correctionTrained, BoostedOptions settings)
     {
-        if (prepared.Declaration.Report is not { } report)
+        if (prepared.Declaration.Report is null)
         {
             return null;
         }
 
         var backend = settings.Engines.Backend(LearnNetworkStep.LightEngine);
-        var chunking = new Chunking(backend, TrainedNetwork.ServingBatchSize);
+        var chunking = Chunking.Serving(backend);
 
-        IReadOnlyList<PartPredictions> said =
-        [
-            .. report.Parts.Distinct().Select(part =>
+        return prepared.MeasureEach(part =>
+        {
+            var batch = prepared.Batch(part, TrainedNetwork.FeatureNeeds);
+            var basisAnswered = TrainedNetwork.Answered(basisTrained.Network, basisTrained.Loss, batch.Features, chunking with { Example = batch.ExampleShape });
+            var correctionAnswered = TrainedNetwork.Answered(correctionTrained.Network, correctionTrained.Loss, batch.Features, chunking with { Example = batch.ExampleShape });
+
+            return new PartPredictions(batch, basisAnswered.Combined(correctionAnswered, (basis, correction) => basis + correction))
             {
-                var batch = prepared.Batch(part, TrainedNetwork.FeatureNeeds);
-                var basisAnswered = TrainedNetwork.Answered(basisTrained.Network, basisTrained.Loss, batch.Features, chunking with { Example = batch.ExampleShape });
-                var correctionAnswered = TrainedNetwork.Answered(correctionTrained.Network, correctionTrained.Loss, batch.Features, chunking with { Example = batch.ExampleShape });
-
-                return new PartPredictions(batch, basisAnswered.Combined(correctionAnswered, (basis, correction) => basis + correction))
-                {
-                    Unfamiliar = TrainedNetwork.Unfamiliar(basisTrained.TrainedOn, batch.Features),
-                };
-            }),
-        ];
-
-        return prepared.Measure(said);
+                Unfamiliar = TrainedNetwork.Unfamiliar(basisTrained.TrainedOn, batch.Features),
+            };
+        });
     }
 }

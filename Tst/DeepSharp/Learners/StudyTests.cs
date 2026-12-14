@@ -24,12 +24,7 @@ public class StudyTests
             .Declare(schema => schema.Integer("survived", "sibsp", "parch").Category("sex").Optional("age", ColumnKind.Number).Number("fare"));
 
         return (testSeed is { } locked ? declared.SplitAtRandom(0.70, validation, 100 + deal, locked) : declared.SplitAtRandom(0.70, validation, 100 + deal))
-            .FillMissing("age", With.Median)
-            .EncodeCategories()
-            .Normalise("age", Scale.MidRange)
-            .Normalise("fare", Scale.MidRange)
-            .Normalise("sibsp", Scale.MidRange)
-            .Normalise("parch", Scale.MidRange)
+            .Prepared(With.Median)
             .Target("survived")
             .Report(report => report.Measure(Metric.Accuracy).On(Part.Train, Part.Validation, Part.Test).As(Shown.Numbers))
             .Build();
@@ -411,12 +406,7 @@ public class StudyTests
         Pdd.Create().ReadCsv(Repository.Data("titanic.csv"))
             .Declare(schema => schema.Integer("survived", "sibsp", "parch").Category("sex").Optional("age", ColumnKind.Number).Number("fare"))
             .SplitAtRandom(0.70, 0.15)
-            .FillMissing("age", With.Median)
-            .EncodeCategories()
-            .Normalise("age", Scale.MidRange)
-            .Normalise("fare", Scale.MidRange)
-            .Normalise("sibsp", Scale.MidRange)
-            .Normalise("parch", Scale.MidRange)
+            .Prepared(With.Median)
             .Target("survived")
             .WithTorch(network => network.Dense(2).Relu().Dense(1).Adam(0.01).BinaryCrossEntropy().Run(3, 2))
             .Build()

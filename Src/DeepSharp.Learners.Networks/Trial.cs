@@ -1,6 +1,8 @@
 // Copyright (c) 2026 H.P. Gansevoort. All rights reserved.
 // Licensed under the MIT License. See LICENSE file in the project root for full license information.
 
+using DeepSharp.Pipelines;
+
 namespace DeepSharp.Learners.Networks;
 
 /// <summary>
@@ -169,16 +171,6 @@ internal static class SampleStatistics
         internal double Mean() => values.Count == 0 ? double.NaN : values.Average();
 
         /// <summary>The sample standard deviation of the numbers, over one fewer than there are; none, where there are fewer than two.</summary>
-        internal double SampleSpread()
-        {
-            if (values.Count < 2)
-            {
-                return 0;
-            }
-
-            var mean = values.Average();
-
-            return Math.Sqrt(values.Sum(value => (value - mean) * (value - mean)) / (values.Count - 1));
-        }
+        internal double SampleSpread() => new Spread(values).Sample;
     }
 }

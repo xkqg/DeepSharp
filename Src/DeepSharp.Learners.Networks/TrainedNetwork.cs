@@ -30,10 +30,6 @@ public sealed class TrainedNetwork
     internal const string PipelineKey = ModelFileFrame.PipelineKey;
     internal const string TrainingKey = "training";
 
-    // How many rows a serving pass takes at once, unless a caller says otherwise: Keras's own default for `model.predict`,
-    // the same default FitOptions.BatchSize holds for a run unless it is told another.
-    internal const int ServingBatchSize = 32;
-
     /// <summary>
     /// What a network needs of the features it is handed, stated once for every place it is handed them: every feature on one
     /// scale, between minus one and one, so it is handed only a run of every step, or one made for it.
@@ -117,7 +113,7 @@ public sealed class TrainedNetwork
     {
         ArgumentNullException.ThrowIfNull(backend);
 
-        var chunking = new Chunking(backend, ServingBatchSize);
+        var chunking = Chunking.Serving(backend);
         var interval = Conformal.Of([Serving], (_, batch) => Predicted(batch, chunking), Blend.Average, alpha);
 
         return new TrainedNetwork(Network, Loss, Prepared, TrainedOn)
@@ -135,7 +131,7 @@ public sealed class TrainedNetwork
     // The report measured again, with the interval's margins, when it names the coverage or the width of one; as it was otherwise.
     private Measures? Report(Chunking chunking, ConformalInterval interval) =>
         Prepared.Declaration.Report is { } report && report.NamesAnInterval()
-            ? Prepared.Measure([.. report.Parts.Distinct().Select(part => Predicted(Prepared.Batch(part, FeatureNeeds), chunking) with { Margins = interval.Margins })])
+            ? Prepared.MeasureEach(part => Predicted(Prepared.Batch(part, FeatureNeeds), chunking) with { Margins = interval.Margins })
             : Measures;
 
     /// <summary>What the network predicts for rows that arrived after training, in the answer's own units, on a light engine of its own.</summary>
@@ -175,7 +171,7 @@ public sealed class TrainedNetwork
 
         var answered = Serving.Answered(
             rows,
-            served => Answered(Network, Loss, served.Features, new Chunking(backend, ServingBatchSize) { Example = served.ExampleShape }),
+            served => Answered(Network, Loss, served.Features, Chunking.Serving(backend) with { Example = served.ExampleShape }),
             Interval);
 
         return Predictions.Of(answered, TrainedOn.Answers, Unfamiliar(TrainedOn, answered.Served.Features));
@@ -453,6 +449,14 @@ internal readonly record struct FileFault(string Key, string Message);
 /// </remarks>
 internal readonly record struct Chunking(ITensorBackend Backend, int BatchSize)
 {
+    // How many rows a serving pass takes at once, unless a caller says otherwise: Keras's own default for `model.predict`.
+    private const int ServingBatchSize = 32;
+
+    /// <summary>The chunking serving answers rows by.</summary>
+    /// <param name="backend">Where the arithmetic runs.</param>
+    /// <returns>Thirty-two rows a pass.</returns>
+    public static Chunking Serving(ITensorBackend backend) => new(backend, ServingBatchSize);
+
     /// <summary>The shape of one example the rows are laid out as, when the pipeline hands them over with one; flat rows, otherwise.</summary>
     public IReadOnlyList<int>? Example { get; init; }
 }

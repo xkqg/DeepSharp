@@ -192,11 +192,11 @@ internal static class Blending
         var mean = MeanOf(members, row);
         var votes = new int[width];
 
-        foreach (var member in members)
+        foreach (var named in members.Select(member => Classed.Named(member[row], ones)))
         {
-            foreach (var column in Named(member[row], ones))
+            for (var column = 0; column < width; column++)
             {
-                votes[column]++;
+                votes[column] += named[column] ? 1 : 0;
             }
         }
 
@@ -206,7 +206,7 @@ internal static class Blending
         {
             for (var column = 0; column < width; column++)
             {
-                answer[column] = (votes[column] * 2 > members.Count || (votes[column] * 2 == members.Count && mean[column] >= 0.5)) ? 1 : 0;
+                answer[column] = (votes[column] * 2 > members.Count || (votes[column] * 2 == members.Count && Classed.IsNamed(mean[column]))) ? 1 : 0;
             }
 
             return answer;
@@ -219,9 +219,4 @@ internal static class Blending
 
         return answer;
     }
-
-    private static IEnumerable<int> Named(double[] said, int ones) =>
-        ones == 0
-            ? Enumerable.Range(0, said.Length).Where(column => said[column] >= 0.5)
-            : Enumerable.Range(0, said.Length).OrderByDescending(column => said[column]).Take(ones);
 }

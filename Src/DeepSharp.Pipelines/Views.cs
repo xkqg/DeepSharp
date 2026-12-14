@@ -146,6 +146,23 @@ internal static class Standings
     // before the split reaches it — so the one follows from the other with no rule to forget for a new part.
     private static readonly Standing[] OfPart = [.. Enum.GetValues<Part>().Select(part => Enum.Parse<Standing>(part.ToString()))];
 
+    private static readonly Part[] PartOf =
+        [.. Enum.GetValues<Standing>().Select(standing => Enum.TryParse<Part>(standing.ToString(), out var part) ? part : Part.Undivided)];
+
+    extension(Part part)
+    {
+        /// <summary>Where a row the split put in this part stands.</summary>
+        /// <returns>The standing of the same name.</returns>
+        internal Standing AsStanding() => OfPart[(int)part];
+    }
+
+    extension(Standing standing)
+    {
+        /// <summary>The part a row that stands so is in.</summary>
+        /// <returns>The part of the same name; undivided for a row dropped before the split reaches it, which no part holds.</returns>
+        internal Part AsPart() => PartOf[(int)standing];
+    }
+
     /// <summary>Where each row of a table stands, given the rows the split divided and the part each landed in.</summary>
     /// <param name="rows">The rows to place.</param>
     /// <param name="divided">The table the split divided, or nothing when no split was reached.</param>
@@ -162,7 +179,7 @@ internal static class Standings
 
         for (var row = 0; row < divided.RowCount; row++)
         {
-            landed[divided.Identities[row].ReadAt] = OfPart[(int)parts[row]];
+            landed[divided.Identities[row].ReadAt] = parts[row].AsStanding();
         }
 
         return [.. rows.Identities.Select(identity => landed.GetValueOrDefault(identity.ReadAt, Standing.Dropped))];

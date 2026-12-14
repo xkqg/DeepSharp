@@ -1,9 +1,7 @@
 // Copyright (c) 2026 H.P. Gansevoort. All rights reserved.
 // Licensed under the MIT License. See LICENSE file in the project root for full license information.
 
-using System.Buffers;
 using System.Globalization;
-using System.Text;
 using System.Text.Json;
 
 namespace DeepSharp.Pipelines;
@@ -76,10 +74,9 @@ internal sealed partial class PipelineDocument
     /// <returns>The file, indented, with a line feed between lines on every system.</returns>
     public static string Write(Course course, IReadOnlyDictionary<int, FittedStepValues>? fitted)
     {
-        var buffer = new ArrayBufferWriter<byte>();
         var declaration = course.Declaration;
 
-        using (var writer = new Utf8JsonWriter(buffer, new JsonWriterOptions { Indented = true }))
+        return JsonText.Written(writer =>
         {
             writer.WriteStartObject();
             writer.WriteNumber(VersionKey, PipelineDeclaration.Version);
@@ -128,10 +125,7 @@ internal sealed partial class PipelineDocument
             }
 
             writer.WriteEndObject();
-        }
-
-        // A writer ends its lines the way the machine does on some runtimes; a file is the same file everywhere.
-        return Encoding.UTF8.GetString(buffer.WrittenSpan).ReplaceLineEndings("\n");
+        });
     }
 
     private int NoVersion(string file)

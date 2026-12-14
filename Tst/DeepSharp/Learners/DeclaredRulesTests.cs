@@ -124,17 +124,15 @@ public class DeclaredRulesTests
             .WithTorch(network => network.Dense(4).L1(0.001).L2(0.01).MaxNorm(3).Relu().Dense(1).Held().Adam(0.01).BinaryCrossEntropy().Run(seed: 20260929, epochs: 3))
             .Build()
             .Train();
-        var written = new Sequential().Dense(4).Ruled(new SlotRules { L1 = 0.001, L2 = 0.01, MaxNorm = 3 }).Relu().Dense(1).Held()
-            .Compile(new Adam(0.01), new BinaryCrossEntropy())
-            .Fit(DeclaredNetworkTests.Passengers().Build().RunFor(Needs.OneScale), new FitOptions(20260929) { Epochs = 3 });
-        var free = new Sequential().Dense(4).Relu().Dense(1)
-            .Compile(new Adam(0.01), new BinaryCrossEntropy())
-            .Fit(DeclaredNetworkTests.Passengers().Build().RunFor(Needs.OneScale), new FitOptions(20260929) { Epochs = 3 });
+        var written = DeclaredNetworkTests.Written(new Sequential().Dense(4).Ruled(new SlotRules { L1 = 0.001, L2 = 0.01, MaxNorm = 3 }).Relu().Dense(1).Held()
+            .Compile(new Adam(0.01), new BinaryCrossEntropy()),
+            new FitOptions(20260929) { Epochs = 3 });
+        var free = DeclaredNetworkTests.Written(new Sequential().Dense(4).Relu().Dense(1)
+            .Compile(new Adam(0.01), new BinaryCrossEntropy()),
+            new FitOptions(20260929) { Epochs = 3 });
 
         Assert.Equal(written.History!.Epochs, declared.History!.Epochs);
-        Assert.Equal(
-            written.Network.Parameters().Select(parameter => parameter.Value.Values.ToArray()),
-            declared.Network.Parameters().Select(parameter => parameter.Value.Values.ToArray()));
+        Assert.Equal(DeclaredNetworkTests.Weights(written), DeclaredNetworkTests.Weights(declared));
         Assert.NotEqual(free.History!.Epochs, declared.History.Epochs);
     }
 }

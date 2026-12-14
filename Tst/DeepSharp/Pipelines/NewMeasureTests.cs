@@ -152,4 +152,14 @@ public class NewMeasureTests
     }
 
     private static string Written(double value) => value.ToString(CultureInfo.InvariantCulture);
+
+    [Theory]
+    [InlineData(0.49, false, false)]
+    [InlineData(0.5, false, true)]
+    [InlineData(0.51, true, true)]
+    public void AHalf_IsNoClassHeld_ButNamesTheClassPredicted(double value, bool held, bool named)
+    {
+        Assert.Equal(held, Classed.IsHeld(value));
+        Assert.Equal(named, Classed.IsNamed(value));
+    }
 }

@@ -28,6 +28,27 @@ public static partial class NetworkWords
     // The word of a layer that reads a category from its block of columns: lowered only where a pipeline hands its rows over.
     private const string EmbeddingWord = "embedding";
 
+    // What each door of NetworkDeclaration leaves a setting at when it is not said: the key of the same setting starts at it too.
+    internal const double StepRate = 0.001;
+    internal const double Carried = 0;
+    internal const double Decay = 0.01;
+    internal const double CoupledDecay = 0;
+    internal const double SquaresRate = 0.01;
+    internal const double SquaresAlpha = 0.99;
+    internal const double NesterovRate = 0.002;
+    internal const double WarmingDecay = 0.004;
+    internal const double LionRate = 0.0001;
+    internal const double HuberDelta = 1;
+    internal const double FocalGamma = 2;
+    internal const double FallFactor = 0.1;
+    internal const double FallLeast = 0;
+    internal const double WarmupStart = 1.0 / 3;
+    internal const int PlateauWait = 10;
+    internal const double PlateauFactor = 0.1;
+    internal const double PlateauLeast = 0;
+    internal const double StoppingLeast = 0;
+    internal const bool StoppingBest = true;
+
     // What every layer but the embedding may say of its step: a name, so a later step can take what it made and its numbers are found
     // under it, and the names of the steps it takes instead of the one before it, written with a comma between them.
     private static readonly TextParameter NameKey =
@@ -81,9 +102,9 @@ public static partial class NetworkWords
 
     private static readonly NumberParameter EpsilonKey = new("epsilon", "The small number added so nothing is divided by nought.", 1e-5) { Above = 0 };
 
-    private static readonly NumberParameter StepKey = new("rate", "How far one step moves the numbers.", 0.001) { Above = 0 };
+    private static readonly NumberParameter StepKey = new("rate", "How far one step moves the numbers.", StepRate) { Above = 0 };
 
-    private static readonly NumberParameter CarriedKey = new("momentum", "How much of the last step's velocity carries into the next.", 0) { AtLeast = 0 };
+    private static readonly NumberParameter CarriedKey = new("momentum", "How much of the last step's velocity carries into the next.", Carried) { AtLeast = 0 };
 
     private static readonly NumberParameter FirstKey = new("firstMoment", "How much of the running mean of the gradients carries on.", AdamFamily.DefaultBetas.First) { Above = 0 };
 
@@ -91,10 +112,10 @@ public static partial class NetworkWords
 
     private static readonly NumberParameter TinyKey = new("epsilon", "The small number added so nothing is divided by nought.", AdamFamily.DefaultEpsilon) { Above = 0 };
 
-    private static readonly NumberParameter DecayKey = new("weightDecay", "How far every number is shrunk towards nought at each step, as a share of the step's rate.", 0.01) { AtLeast = 0 };
+    private static readonly NumberParameter DecayKey = new("weightDecay", "How far every number is shrunk towards nought at each step, as a share of the step's rate.", Decay) { AtLeast = 0 };
 
     private static readonly NumberParameter CoupledDecayKey =
-        new("weightDecay", "How much of every number is added to its gradient before the step, as a share of the number itself; none, unless said.", 0) { AtLeast = 0, LeftOut = 0 };
+        new("weightDecay", "How much of every number is added to its gradient before the step, as a share of the number itself; none, unless said.", CoupledDecay) { AtLeast = 0, LeftOut = 0 };
 
     private static readonly NumberParameter DampeningKey =
         new("dampening", "How little of each new gradient the velocity takes in, from nothing to one; none, unless said.", 0) { AtLeast = 0, LeftOut = 0 };
@@ -108,18 +129,18 @@ public static partial class NetworkWords
     private static readonly TrueOrFalseParameter CenteredKey =
         new("centered", "Whether the root is taken of the mean of the squares less the square of the mean of the gradients; it is not, unless said.", false) { LeftOut = false };
 
-    private static readonly NumberParameter SquaresRateKey = new("rate", "How far one step moves the numbers.", 0.01) { Above = 0 };
+    private static readonly NumberParameter SquaresRateKey = new("rate", "How far one step moves the numbers.", SquaresRate) { Above = 0 };
 
-    private static readonly NumberParameter AlphaKey = new("alpha", "How much of the running mean of the squares of the gradients carries on.", 0.99) { AtLeast = 0 };
+    private static readonly NumberParameter AlphaKey = new("alpha", "How much of the running mean of the squares of the gradients carries on.", SquaresAlpha) { AtLeast = 0 };
 
-    private static readonly NumberParameter NesterovRateKey = new("rate", "How far one step moves the numbers.", 0.002) { Above = 0 };
+    private static readonly NumberParameter NesterovRateKey = new("rate", "How far one step moves the numbers.", NesterovRate) { Above = 0 };
 
-    private static readonly NumberParameter WarmingKey = new("momentumDecay", "How fast the momentum warms up over the steps.", 0.004) { AtLeast = 0 };
+    private static readonly NumberParameter WarmingKey = new("momentumDecay", "How fast the momentum warms up over the steps.", WarmingDecay) { AtLeast = 0 };
 
     private static readonly TrueOrFalseParameter DecoupledDecayKey =
         new("decoupledWeightDecay", "Whether the weight decay shrinks the parameter first, decoupled from the gradient, as AdamW's does; it is added to the gradient, unless said.", false) { LeftOut = false };
 
-    private static readonly NumberParameter LionStepKey = new("rate", "How far one step moves the numbers.", 0.0001) { Above = 0 };
+    private static readonly NumberParameter LionStepKey = new("rate", "How far one step moves the numbers.", LionRate) { Above = 0 };
 
     private static readonly NumberParameter LionFirstKey = new("firstMoment", "How much of the kept momentum the step's interpolation takes.", 0.9) { Above = 0 };
 
@@ -133,33 +154,33 @@ public static partial class NetworkWords
 
     private static readonly WholeNumberParameter EveryKey = new("every", "How many epochs pass between two falls of the rate.", 10) { AtLeast = 1 };
 
-    private static readonly NumberParameter FallKey = new("factor", "What the rate is multiplied by at each fall.", 0.1) { Above = 0 };
+    private static readonly NumberParameter FallKey = new("factor", "What the rate is multiplied by at each fall.", FallFactor) { Above = 0 };
 
     private static readonly NumberParameter EpochFactorKey = new("factor", "What the rate is multiplied by from one epoch to the next.", 0.9) { Above = 0 };
 
     private static readonly WholeNumberParameter CosineKey = new("epochs", "How many epochs the rate falls over, along half a cosine.", 100) { AtLeast = 1 };
 
-    private static readonly NumberParameter LeastRateKey = new("minimum", "The least rate, reached at the end of the fall.", 0) { AtLeast = 0 };
+    private static readonly NumberParameter LeastRateKey = new("minimum", "The least rate, reached at the end of the fall.", FallLeast) { AtLeast = 0 };
 
     private static readonly WholeNumberParameter WarmupKey = new("epochs", "How many epochs the rate warms up over.", 5) { AtLeast = 1 };
 
-    private static readonly NumberParameter StartKey = new("start", "The share of the rate the first epoch takes: above nought, and at most one.", 1.0 / 3) { Above = 0 };
+    private static readonly NumberParameter StartKey = new("start", "The share of the rate the first epoch takes: above nought, and at most one.", WarmupStart) { Above = 0 };
 
-    private static readonly WholeNumberParameter PlateauWaitKey = new("patience", "How many epochs without a fall of the training loss are waited out before the rate is lowered.", 10) { AtLeast = 0 };
+    private static readonly WholeNumberParameter PlateauWaitKey = new("patience", "How many epochs without a fall of the training loss are waited out before the rate is lowered.", PlateauWait) { AtLeast = 0 };
 
-    private static readonly NumberParameter PlateauFactorKey = new("factor", "What the rate is multiplied by when it is lowered: above nought and below one.", 0.1) { Above = 0 };
+    private static readonly NumberParameter PlateauFactorKey = new("factor", "What the rate is multiplied by when it is lowered: above nought and below one.", PlateauFactor) { Above = 0 };
 
     private static readonly NumberParameter PlateauThresholdKey = new("threshold", "How far below the best a training loss has to be, as a share of the best, to count as a fall.", 1e-4) { AtLeast = 0 };
 
     private static readonly WholeNumberParameter PlateauCooldownKey = new("cooldown", "How many epochs after a lowering the epochs without a fall are not counted.", 0) { AtLeast = 0 };
 
-    private static readonly NumberParameter PlateauLeastKey = new("minimum", "The least rate the rate is lowered to.", 0) { AtLeast = 0 };
+    private static readonly NumberParameter PlateauLeastKey = new("minimum", "The least rate the rate is lowered to.", PlateauLeast) { AtLeast = 0 };
 
     private static readonly WholeNumberParameter PatienceKey = new("patience", "How many passes without a better one the run waits before it stops.", 10) { AtLeast = 0 };
 
-    private static readonly NumberParameter LeastKey = new("least", "How far the validation loss has to fall below the best for a pass to count as better.", 0) { AtLeast = 0 };
+    private static readonly NumberParameter LeastKey = new("least", "How far the validation loss has to fall below the best for a pass to count as better.", StoppingLeast) { AtLeast = 0 };
 
-    private static readonly TrueOrFalseParameter BestKey = new("best", "Whether the run ends holding the numbers of its best pass rather than its last.", true);
+    private static readonly TrueOrFalseParameter BestKey = new("best", "Whether the run ends holding the numbers of its best pass rather than its last.", StoppingBest);
 
     private static readonly TextParameter WatchKey = new(
         "watch",
@@ -236,11 +257,11 @@ public static partial class NetworkWords
     private static readonly NumberParameter SpreadKey =
         new("spread", "The standard deviation of the normal noise added to every number.", 0.1) { AtLeast = 0 };
 
-    private static readonly NumberParameter DeltaKey = new("delta", "How far from the answer the loss stops being squared and grows in a straight line.", 1) { Above = 0 };
+    private static readonly NumberParameter DeltaKey = new("delta", "How far from the answer the loss stops being squared and grows in a straight line.", HuberDelta) { Above = 0 };
 
     private static readonly NumberParameter QuantileKey = new("quantile", "The share of the time the answer is to stay below the value the model gives: above nought and below one.", 0.5) { Above = 0 };
 
-    private static readonly NumberParameter GammaKey = new("gamma", "How hard a label the network is already sure of is weighed down.", 2) { AtLeast = 0 };
+    private static readonly NumberParameter GammaKey = new("gamma", "How hard a label the network is already sure of is weighed down.", FocalGamma) { AtLeast = 0 };
 
     private static readonly NumberParameter BalanceKey =
         new("alpha", "What a one is weighed by, and a nought by one less it — or minus one for no weight, as torchvision writes it.", 0.25) { AtLeast = -1 };
@@ -492,6 +513,11 @@ public static partial class NetworkWords
                 Minimum = schedule.Number(PlateauLeastKey.Key),
             }),
     ], Refused);
+
+    // What a declaration says of the rate and of the stopping when it says nothing: the rate as the optimizer has it, and a run to its last pass.
+    internal static PartDeclaration NoSchedule => ScheduleVocabulary.Kind("constant").Declared();
+
+    internal static PartDeclaration NoStopping => StoppingVocabulary.Kind("never").Declared();
 
     /// <summary>The ways a run stops, each with the stopping it makes: nothing for a run that goes on to its last pass.</summary>
     internal static KindVocabulary<Func<PartDeclaration, PreparedData?, EarlyStopping?>> StoppingVocabulary { get; } = new(

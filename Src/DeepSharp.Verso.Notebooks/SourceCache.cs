@@ -138,7 +138,7 @@ internal sealed class SourceCache
     private static string Fingerprint(IReadOnlyList<byte[]> files) =>
         files is [var one]
             ? one.Fingerprint()
-            : Convert.ToHexString(SHA256.HashData([.. files.SelectMany(file => SHA256.HashData(file))])).ToLowerInvariant();
+            : files.SelectMany(file => SHA256.HashData(file)).ToArray().Fingerprint();
 
     // Every verb of the notebook's own that reads a file or several, as its catalog knows them, in the order of their names.
     private static string Readers()

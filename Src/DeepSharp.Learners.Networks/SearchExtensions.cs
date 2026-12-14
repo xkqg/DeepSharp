@@ -34,7 +34,7 @@ internal static class SearchExtensions
         // value is one its dimension takes: a sampler is the caller's, and nothing is to learn from what it gave by mistake.
         internal void Require(Candidate candidate)
         {
-            var there = space.Where(dimension => dimension.IsThereAmong(candidate.Settings)).Select(dimension => dimension.Name).ToArray();
+            var there = space.There(candidate.Settings).Select(dimension => dimension.Name).ToArray();
 
             if (!candidate.Settings.Select(each => each.Name).SequenceEqual(there, StringComparer.Ordinal))
             {

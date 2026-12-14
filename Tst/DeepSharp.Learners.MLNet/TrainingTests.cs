@@ -111,17 +111,34 @@ public class TrainingTests
             tree.Prepared.Batch(Part.Test, global::DeepSharp.Learners.ML.LearnMLStep.FeatureNeeds).Keys);
     }
 
-    // The same passengers with a report declared, for a tree or for a network: the two differ in one line.
-    private static Pipeline Reported(bool forTree)
+    [Fact]
+    public void AReportThatNamesAPartTwice_MeasuresTheTreeOnThatPartOnce_AsItDoesANetwork()
     {
-        var chain = Pdd.Create()
+        var tree = Stratified()
+            .Report(report => report.Measure(Metric.Accuracy).On(Part.Test, Part.Test).As(Shown.Numbers))
+            .WithML(trainer => trainer.FastTree(trees: 10))
+            .Build()
+            .TrainWithML();
+
+        Assert.All(tree.Measures!.Parts, part => Assert.Equal(Part.Test, part.Part));
+    }
+
+    /// <summary>The passengers divided by who survived, the age filled, the categories one-hot, age and fare scaled, and the answer named.</summary>
+    /// <returns>The builder, its learner still to be declared.</returns>
+    internal static FittingBuilder Stratified() =>
+        Pdd.Create()
             .ReadCsv(Repository.Data("titanic.csv"))
             .Declare(schema => schema.Integer("survived", "sibsp").Category("sex").Optional("age", ColumnKind.Number).Number("fare"))
             .SplitStratified("survived", train: 0.70, validation: 0.15)
             .FillMissing(fill => fill.Median("age"))
             .EncodeCategories()
             .Normalise("age", "fare")
-            .Target("survived")
+            .Target("survived");
+
+    // The same passengers with a report declared, for a tree or for a network: the two differ in one line.
+    private static Pipeline Reported(bool forTree)
+    {
+        var chain = Stratified()
             .Report(report => report.Measure(Metric.Accuracy, Metric.Precision).On(Part.Validation, Part.Test).As(Shown.Numbers));
 
         return (forTree
@@ -150,14 +167,7 @@ public class TrainingTests
 
     // The same passengers, learned by a forest, whose trees are grown from rows it bags at random.
     private static Pipeline Forest(int seed = 20260929) =>
-        Pdd.Create()
-            .ReadCsv(Repository.Data("titanic.csv"))
-            .Declare(schema => schema.Integer("survived", "sibsp").Category("sex").Optional("age", ColumnKind.Number).Number("fare"))
-            .SplitStratified("survived", train: 0.70, validation: 0.15)
-            .FillMissing(fill => fill.Median("age"))
-            .EncodeCategories()
-            .Normalise("age", "fare")
-            .Target("survived")
+        Stratified()
             .WithML(trainer => trainer.FastForest(trees: 30), seed)
             .Build();
 }

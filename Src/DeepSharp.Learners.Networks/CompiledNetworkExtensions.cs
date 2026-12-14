@@ -90,8 +90,8 @@ public static class CompiledNetworkExtensions
             var (compiled, options) = (Member.Network, Member.Options);
             var trainedOn = TrainedNetwork.TrainedOnOf(_prepared, _train, options.Seed, history.EpochHeld);
             var chunking = new Chunking(options.Backend, options.BatchSize);
-            var measures = _prepared.Declaration.Report is { } report
-                ? _prepared.Measure([.. report.Parts.Distinct().Select(part => Predicted(compiled, _prepared.Batch(part, TrainedNetwork.FeatureNeeds), chunking, trainedOn))])
+            var measures = _prepared.Declaration.Report is not null
+                ? _prepared.MeasureEach(part => Predicted(compiled, _prepared.Batch(part, TrainedNetwork.FeatureNeeds), chunking, trainedOn))
                 : null;
 
             return new TrainedNetwork(compiled.Network, compiled.Loss, _prepared, trainedOn)

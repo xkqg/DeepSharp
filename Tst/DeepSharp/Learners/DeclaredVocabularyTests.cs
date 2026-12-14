@@ -1,6 +1,7 @@
 // Copyright (c) 2026 H.P. Gansevoort. All rights reserved.
 // Licensed under the MIT License. See LICENSE file in the project root for full license information.
 
+using DeepSharp.Learners.ML;
 using DeepSharp.Learners.Networks;
 using DeepSharp.Networks;
 using DeepSharp.Pipelines;
@@ -216,6 +217,55 @@ public class DeclaredVocabularyTests
             "train the network behind its pipeline",
             Assert.Throws<InvalidOperationException>(() => Assert.IsType<LearnNetworkStep>(late.Declaration.Learner).Layers.Skip(1).Prepend(new PartDeclaration("embedding", [new PartSetting("column", PartValue.Of("sex")), new PartSetting("width", PartValue.Of(3))])).ToList().Described()).Message,
             StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("Sgd", "optimizers", "sgd")]
+    [InlineData("Adam", "optimizers", "adam")]
+    [InlineData("AdamW", "optimizers", "adamw")]
+    [InlineData("RmsProp", "optimizers", "rmsprop")]
+    [InlineData("Nadam", "optimizers", "nadam")]
+    [InlineData("RAdam", "optimizers", "radam")]
+    [InlineData("Lion", "optimizers", "lion")]
+    [InlineData("Adan", "optimizers", "adan")]
+    [InlineData("Huber", "losses", "huber")]
+    [InlineData("Focal", "losses", "focal")]
+    [InlineData("StepDecay", "schedules", "stepDecay")]
+    [InlineData("CosineDecay", "schedules", "cosineDecay")]
+    [InlineData("WarmUp", "schedules", "linearWarmup")]
+    [InlineData("Plateau", "schedules", "trainingPlateau")]
+    [InlineData("StoppingAfter", "stopping", "patience")]
+    [InlineData("FastTree", "trainers", "fastTree")]
+    [InlineData("FastForest", "trainers", "fastForest")]
+    public void EveryDoorsDefault_IsTheDefaultOfTheKeyItLowersThrough(string door, string family, string word)
+    {
+        var kinds = family switch
+        {
+            "optimizers" => NetworkWords.Optimizers,
+            "losses" => NetworkWords.Losses,
+            "schedules" => NetworkWords.Schedules,
+            "trainers" => MLWords.Trainers,
+            _ => NetworkWords.Stopping,
+        };
+        var written = kinds.Single(kind => kind.Name == word).Declared();
+        var defaults = (family == "trainers" ? typeof(MLTrainerLine) : typeof(NetworkDeclaration)).GetMethods()
+            .Where(method => method.Name == door)
+            .SelectMany(method => method.GetParameters())
+            .Where(parameter => parameter.HasDefaultValue && parameter.DefaultValue is not null)
+            .ToList();
+
+        Assert.NotEmpty(defaults);
+
+        foreach (var parameter in defaults)
+        {
+            var key = parameter.Name == "restoreBest" ? "best" : parameter.Name!;
+
+            Assert.True(written.Holds(key), $"{door}: '{parameter.Name}' has a default and no key of that name.");
+            object kept = parameter.ParameterType == typeof(bool) ? written.YesOrNo(key)
+                : parameter.ParameterType == typeof(int) ? written.Whole(key)
+                : written.Number(key);
+            Assert.True(Equals(Convert.ChangeType(parameter.DefaultValue!, kept.GetType(), System.Globalization.CultureInfo.InvariantCulture), kept), $"{door}: '{parameter.Name}' defaults to {parameter.DefaultValue}, its key to {kept}.");
+        }
     }
 
     private static LearnNetworkStep Declared(Vocabularies words) =>
