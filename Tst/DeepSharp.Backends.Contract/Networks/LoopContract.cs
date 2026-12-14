@@ -478,12 +478,7 @@ public abstract partial class LoopContract(ITensorBackend engine)
     {
         // The pipeline's own handover, a hidden layer of sixteen, Adam, and Keras's early stopping keeping its best epoch:
         // PyTorch reached 0.805 to 0.820 on these validation rows; the most common answer alone gets 0.615 of them right.
-        var prepared = Pdd.Create()
-            .ReadCsv(Repository.Data("titanic.csv"))
-            .Declare(schema => schema.Integer("survived", "sibsp", "parch").Category("pclass", "sex").Optional("age", ColumnKind.Number).Number("fare"))
-            .SplitStratified("survived", train: 0.70, validation: 0.15)
-            .Prepared(With.Median)
-            .Target("survived")
+        var prepared = PassengerPreparation.Stratified(Repository.Data("titanic.csv"))
             .Build()
             .Run();
         var train = Handed(prepared.Batch(Part.Train, Needs.OneScale));

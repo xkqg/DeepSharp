@@ -13,12 +13,7 @@ internal static class WikiTitanic
 {
     /// <summary>The steps, reading <c>titanic.csv</c> from where the pipeline stands.</summary>
     public static PipelineDeclaration Declaration { get; } =
-        Pdd.Create()
-            .ReadCsv("titanic.csv")
-            .Declare(schema => schema.Integer("survived", "sibsp", "parch").Category("pclass", "sex").Optional("age", ColumnKind.Number).Number("fare"))
-            .SplitStratified("survived", train: 0.70, validation: 0.15)
-            .Prepared(With.Median)
-            .Target("survived")
+        PassengerPreparation.Stratified("titanic.csv")
             .Report(report => report
                 .Measure(Metric.Accuracy, Metric.Precision, Metric.Recall, Metric.ConfusionMatrix)
                 .On(Part.Train, Part.Validation, Part.Test)

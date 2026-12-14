@@ -48,12 +48,7 @@ public abstract class TitanicStepContract(ITensorBackend engine)
     // The loop's first batch of the first epoch: the run's shuffle of the training rows, the first thirty-two of it.
     private static TitanicBatch FirstBatch()
     {
-        var train = Pdd.Create()
-            .ReadCsv(Repository.Data("titanic.csv"))
-            .Declare(schema => schema.Integer("survived", "sibsp", "parch").Category("pclass", "sex").Optional("age", ColumnKind.Number).Number("fare"))
-            .SplitStratified("survived", train: 0.70, validation: 0.15)
-            .Prepared(With.Median)
-            .Target("survived")
+        var train = PassengerPreparation.Stratified(Repository.Data("titanic.csv"))
             .Build()
             .Run()
             .Batch(Part.Train, Needs.OneScale);
