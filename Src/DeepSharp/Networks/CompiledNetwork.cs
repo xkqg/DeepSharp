@@ -123,7 +123,7 @@ public sealed partial class CompiledNetwork
             RequireAnswers(validation!);
         }
 
-        var takes = Takes(train, validation);
+        var takes = Takes(train, watched ? validation : null);
 
         if (options.ResumeFrom?.State.Unlike(options) is { } unlike)
         {
@@ -270,7 +270,7 @@ public sealed partial class CompiledNetwork
 
         RequireExamples(train, takes, nameof(train));
 
-        if (validation is { Count: > 0 })
+        if (validation is not null)
         {
             RequireExamples(validation, takes, nameof(validation));
         }
@@ -278,7 +278,7 @@ public sealed partial class CompiledNetwork
         return takes;
     }
 
-    private static Shape Example(TrainingData rows) => new([.. rows.Features.Shape.Axes[1..]]);
+    private static Shape Example(TrainingData rows) => rows.Features.Shape.Example;
 
     private static void RequireExamples(TrainingData rows, Shape takes, string name)
     {
@@ -301,7 +301,7 @@ public sealed partial class CompiledNetwork
             throw new ArgumentException("The checkpoint was taken of another network: its slots are not this one's.", "options");
         }
 
-        var held = named.Where(slot => slot.Slot is Parameter { Learns: false }).Select(slot => slot.Path).Order(StringComparer.Ordinal).ToArray();
+        var held = HeldPaths(network);
 
         if (state.Held is { } was && !was.SequenceEqual(held))
         {
@@ -353,6 +353,10 @@ public sealed partial class CompiledNetwork
             }
         }
     }
+
+    // The paths of the parameters held still, in the order of the paths: what a checkpoint is taken under.
+    internal static string[] HeldPaths(Network network) =>
+        [.. network.Slots().Where(named => named.Slot is Parameter { Learns: false }).Select(named => named.Path).Order(StringComparer.Ordinal)];
 
     // The share of the run's rate each parameter that has one moves at, by path in the order of the paths: what a checkpoint is taken under.
     internal static IReadOnlyDictionary<string, double> Shared(Network network) =>

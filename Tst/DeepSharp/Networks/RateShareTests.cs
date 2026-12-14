@@ -301,6 +301,33 @@ public class RateShareTests
     }
 
     [Fact]
+    public void ARunGoneOnWithOtherParametersHeldStill_ThanItsCheckpointWasTakenWith_IsRefusedNamingWhatWasHeld_AndAFileKeepsWhatWasHeld()
+    {
+        var first = Network();
+        var kept = new List<Checkpoint>();
+        string? file = null;
+
+        first.Hidden.Hold();
+
+        var compiled = first.Network.Compile(new Sgd(0.1), new BinaryCrossEntropy());
+
+        compiled.Fit(Rows(), validation: null, new FitOptions(seed: 1) { Epochs = 1, BatchSize = 2, Checkpoints = new Checkpoints(checkpoint => { kept.Add(checkpoint); file = WrittenWith(compiled, checkpoint); }) });
+
+        Assert.Equal(["0.bias", "0.weight"], kept[0].State.Held);
+        Assert.Equal(kept[0].State.Held, NetworkDocument.ReadCheckpoint(file!, "network", "training", NetworkCatalog.BuiltIn()).Run.Checkpoint.State.Held);
+
+        var refused = Assert.Throws<ArgumentException>(
+            () => Network().Network.Compile(new Sgd(0.1), new BinaryCrossEntropy()).Fit(Rows(), validation: null, new FitOptions(seed: 1) { Epochs = 2, BatchSize = 2, ResumeFrom = kept[0] }));
+
+        Assert.Contains("'0.weight' were held still", refused.Message, StringComparison.Ordinal);
+
+        var same = Network();
+
+        same.Hidden.Hold();
+        same.Network.Compile(new Sgd(0.1), new BinaryCrossEntropy()).Fit(Rows(), validation: null, new FitOptions(seed: 1) { Epochs = 2, BatchSize = 2, ResumeFrom = kept[0] });
+    }
+
+    [Fact]
     public void ARunGoneOnWithAShareWhereItsCheckpointHadNone_IsRefused()
     {
         var first = Network();

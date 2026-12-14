@@ -498,7 +498,7 @@ public static class NetworkDocument
         var compiled = new CompiledNetwork(network.Network, optimizer!, network.Loss, schedule);
         var resumable = new Resumable(seed, history!, slots.ToDictionary(named => named.Key, named => named.Value.Value), memory)
         {
-            Held = [.. slots.Where(each => each.Value is Parameter { Learns: false }).Select(each => each.Key).Order(StringComparer.Ordinal)],
+            Held = CompiledNetwork.HeldPaths(network.Network),
             RateShares = CompiledNetwork.Shared(network.Network),
             Judgement = judgement,
             Pace = pace,

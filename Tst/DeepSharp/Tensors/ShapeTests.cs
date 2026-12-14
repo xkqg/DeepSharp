@@ -116,6 +116,18 @@ public class ShapeTests
         Assert.False(new Shape(2, 3) != new Shape(2, 3));
     }
 
+    [Theory]
+    [InlineData(new[] { 4, 3, 2 }, new[] { 3, 2 }, 6)]
+    [InlineData(new[] { 4, 3 }, new[] { 3 }, 3)]
+    [InlineData(new[] { 4 }, new int[0], 1)]
+    public void ARowFirstShape_KnowsTheShapeOfOneExampleAndTheWidthOfOneRow(int[] axes, int[] example, int width)
+    {
+        var shape = new Shape(axes);
+
+        Assert.Equal(new Shape(example), shape.Example);
+        Assert.Equal(width, shape.RowWidth);
+    }
+
     [Fact]
     public void AxesAreNeverNull()
     {

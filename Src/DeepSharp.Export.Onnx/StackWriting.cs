@@ -2,7 +2,6 @@
 // Licensed under the MIT License. See LICENSE file in the project root for full license information.
 
 using DeepSharp.Networks;
-using DeepSharp.Tensors;
 
 namespace DeepSharp.Export.Onnx;
 
@@ -32,7 +31,7 @@ internal sealed class StackWriting(GraphDraft graph)
         {
             var step = stack.Steps[at];
             var path = inside.Length == 0 ? step.Name : $"{inside}.{step.Name}";
-            var each = new Shape([.. shapes[at].Made.Axes[1..]]);
+            var each = shapes[at].Made.Example;
 
             last = ExportKinds.For(step.Layer).Write(new Writing(graph, step.Layer, path, [.. step.Takes.Select(name => made[name])], each));
             made[step.Name] = last;

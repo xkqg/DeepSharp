@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE file in the project root for full license information.
 
 using DeepSharp.Networks;
+using DeepSharp.Tensors;
 
 namespace DeepSharp.Tests.Networks;
 
@@ -115,14 +116,12 @@ public class QuantitiesTests
         { "Huber", () => _ = new Huber(0) },
         { "Orthogonal", () => _ = new Orthogonal(0) },
         { "GradientClip", () => _ = new GradientClip(0) },
-        { "Optimizer rate", () => _ = new Sgd(0) },
         { "Optimizer epsilon", () => _ = new Adam { Epsilon = 0 } },
         { "FitOptions.ClipValue", () => _ = new FitOptions(1) { ClipValue = 0 } },
         { "SlotRules.MaxNorm", () => _ = new SlotRules { MaxNorm = 0 } },
         { "SlotRules.RateShare", () => _ = new SlotRules { RateShare = -1 } },
         { "LowRank", () => _ = new LowRank(2, 0) },
         { "Poisson", () => _ = new Poisson(true) { Epsilon = 0 } },
-        { "Rate schedule", () => new ConstantRate().RateAt(0, 0) },
     };
 
     [Theory]
@@ -134,6 +133,25 @@ public class QuantitiesTests
         Assert.True(
             refused.Message.Contains(" is a finite number above nothing. (Parameter '", StringComparison.Ordinal),
             $"{guard} said: {refused.Message}");
+    }
+
+    public static TheoryData<string, Action> LearningRateDoors => new()
+    {
+        { "Optimizer", () => _ = new Sgd(0) },
+        { "Optimizer.Step", () => new Sgd().Step([], new Gradients(new Dictionary<Tensor, Tensor>()), 0, new CpuBackend()) },
+        { "Schedule.RateAt", () => new ConstantRate().RateAt(0, 0) },
+        { "Schedule.RateAfter", () => new ConstantRate().RateAfter([], 0) },
+    };
+
+    [Theory]
+    [MemberData(nameof(LearningRateDoors))]
+    public void EveryDoorOfALearningRate_SaysWhatIsRefusedInThatSettingsWords(string door, Action make)
+    {
+        var refused = Assert.Throws<ArgumentOutOfRangeException>(make);
+
+        Assert.True(
+            refused.Message.StartsWith("A learning rate is a finite number above nothing. (Parameter '", StringComparison.Ordinal),
+            $"{door} said: {refused.Message}");
     }
 
     public static TheoryData<string, Action> AtLeastNothingGuards => new()

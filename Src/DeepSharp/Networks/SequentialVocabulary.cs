@@ -157,7 +157,7 @@ public sealed partial class Sequential
     public Sequential Periodic(Periodicity periodicity)
     {
         // Built once, so a periodicity it cannot hold is refused where it is written rather than where it is lowered.
-        _ = new Periodic(1, periodicity, new RandomStream(0).Draw("periodicity", 0, 0));
+        _ = new Periodic(1, periodicity, RandomStream.Unkept.Draw("periodicity", 0, 0));
 
         return Append(new PeriodicWord(periodicity));
     }

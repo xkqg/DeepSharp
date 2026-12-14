@@ -190,7 +190,7 @@ internal sealed class EveryStepKind : ExportKind<EveryStep>
         var channels = at.Input.Each[at.Input.Each.Rank - 1];
         var turned = at.Transposed(at.Input.Name, [0, 2, 1], "Transpose.in");
         var rows = at.Reshaped(turned, graph.Wholes(at.Number("rows"), -1, channels), "Reshape.in");
-        var each = new Shape(at.Made.Axes[1..].ToArray());
+        var each = at.Made.Example;
 
         if (each.Rank != 1)
         {

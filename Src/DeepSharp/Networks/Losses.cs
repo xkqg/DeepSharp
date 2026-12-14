@@ -192,7 +192,7 @@ public sealed class Reduction
             throw new ArgumentException($"A mean over rows takes a value or more for each of the {_weights.Count} rows, the row first; these are {values.Shape}.", nameof(values));
         }
 
-        var width = values.Shape.Count / values.Shape[0];
+        var width = values.Shape.RowWidth;
         var spread = new float[values.Shape.Count];
 
         for (var row = 0; row < _weights.Count; row++)

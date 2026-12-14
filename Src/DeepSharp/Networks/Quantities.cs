@@ -35,6 +35,12 @@ internal static class Quantities
         public double AboveNothing(string name, string what) =>
             value.IsAboveNothing() ? value : throw new ArgumentOutOfRangeException(name, value, $"{what} is a finite number above nothing.");
 
+        /// <summary>The number, when it is a learning rate: a finite number above nothing.</summary>
+        /// <param name="name">The parameter it was handed in as.</param>
+        /// <returns>The number.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">It is nothing or below, or not a finite number.</exception>
+        public double LearningRate(string name) => value.AboveNothing(name, "A learning rate");
+
         /// <summary>The number, when it is a finite number of at least nothing.</summary>
         /// <param name="name">The parameter it was handed in as.</param>
         /// <param name="what">What the setting is, as the refusal names it: the start of a sentence.</param>

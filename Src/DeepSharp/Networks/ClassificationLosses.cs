@@ -60,9 +60,7 @@ public sealed class CrossEntropy : Loss, ISaved<CrossEntropy>
     {
         var backend = reduction.Backend;
         var classes = outputs.Shape.Rank == 2 ? outputs.Shape[1] : 1;
-        var compared = Smoothing is 0d
-            ? answers
-            : backend.Add(backend.Scale(answers, backend.Scalar(1 - Smoothing)), backend.Fill(answers.Shape, (float)(Smoothing / classes)));
+        var compared = Smoothing.Softened(backend, answers, classes);
 
         return backend.Scale(reduction.Mean(backend.Multiply(compared, backend.LogSoftmax(outputs))), backend.Fill(new Shape(), -outputs.Shape[1]));
     }
@@ -125,9 +123,7 @@ public sealed class BinaryCrossEntropy : Loss, ISaved<BinaryCrossEntropy>
     protected override Tensor Computed(Tensor outputs, Tensor answers, Reduction reduction)
     {
         var backend = reduction.Backend;
-        var compared = Smoothing is 0d
-            ? answers
-            : backend.Add(backend.Scale(answers, backend.Scalar(1 - Smoothing)), backend.Fill(answers.Shape, (float)(Smoothing / 2)));
+        var compared = Smoothing.Softened(backend, answers, 2);
 
         return reduction.Mean(backend.Subtract(backend.Softplus(outputs), backend.Multiply(outputs, compared)));
     }
@@ -152,6 +148,15 @@ internal static class SmoothingExtensions
                 ? smoothing
                 : throw new ArgumentOutOfRangeException(parameter, smoothing, "How much the answers are softened is a share of nothing or more, below one.");
 
+        /// <summary>The answers with this share of each row spread evenly over its classes: as they are, where there is no smoothing.</summary>
+        /// <param name="backend">The backend the arithmetic runs on.</param>
+        /// <param name="answers">The answers, a row for each example.</param>
+        /// <param name="classes">How many classes a row's share is spread over.</param>
+        internal Tensor Softened(ITensorBackend backend, Tensor answers, int classes) =>
+            smoothing is 0d
+                ? answers
+                : backend.Add(backend.Scale(answers, backend.Scalar(1 - smoothing)), backend.Fill(answers.Shape, (float)(smoothing / classes)));
+
         /// <summary>The version of a network's part that can say this smoothing: the sixth where there is some, the second where there is none.</summary>
         internal int VersionOfSmoothing() => smoothing is 0d ? NetworkDocument.SecondVersion : NetworkDocument.SixthVersion;
     }
@@ -170,6 +175,11 @@ internal static class SmoothingExtensions
         }
     }
 
+}
+
+/// <summary>What a row's answers must be for a loss to be trained against them, said when they are not.</summary>
+internal static class AnswerExtensions
+{
     extension(IReadOnlyList<double> answers)
     {
         /// <summary>Why a row's answers are not each between nothing and one, when they are not.</summary>
@@ -183,6 +193,30 @@ internal static class SmoothingExtensions
             answers.FirstOrDefault(answer => answer is not (0 or 1), 0) is var other and not (0 or 1)
                 ? string.Create(CultureInfo.InvariantCulture, $"an answer of {other} is no label: it is nought or one.")
                 : null;
+
+        /// <summary>Why a row's answers are not each a count, nothing or more, when they are not.</summary>
+        internal string? NotCounts() =>
+            answers.FirstOrDefault(answer => answer < 0, 0) is var below and < 0
+                ? string.Create(CultureInfo.InvariantCulture, $"an answer of {below} is below nothing, and a count never is.")
+                : null;
+
+        /// <summary>Why a row's answers are no shares of one whole, when they are not.</summary>
+        /// <returns>
+        /// The reason — a share below nothing, or shares that do not sum to one within the rounding of their sum — or nothing.
+        /// </returns>
+        internal string? NotShares()
+        {
+            if (answers.FirstOrDefault(share => share < 0) is var below and < 0)
+            {
+                return string.Create(CultureInfo.InvariantCulture, $"a share of {below} is below nothing, and a class's share of a row never is.");
+            }
+
+            var sum = answers.Sum();
+
+            return Math.Abs(sum - 1) <= 1e-6 * Math.Max(1, answers.Count)
+                ? null
+                : string.Create(CultureInfo.InvariantCulture, $"its shares sum to {sum}, and a row's classes share one whole.");
+        }
     }
 }
 

@@ -75,6 +75,13 @@ public class RandomStreamTests
     }
 
     [Fact]
+    public void TheUnkeptStream_IsSeedZero_ForNumbersNothingKeeps()
+    {
+        Assert.Equal(0, RandomStream.Unkept.Seed);
+        Assert.Equal(new RandomStream(0).Draw("x", 1, 2).NextDouble(), RandomStream.Unkept.Draw("x", 1, 2).NextDouble());
+    }
+
+    [Fact]
     public void TheSameSeedPurposeEpochAndStep_GivesTheSameDraws()
     {
         var stream = new RandomStream(2026);

@@ -273,7 +273,7 @@ public sealed partial class CompiledNetwork
                 Engine = Engine.Of(options.Backend),
                 Averaged = options.Average is null ? null : Averaged(),
                 Scaler = _scaler?.State,
-                Held = [.. compiled.Network.Slots().Where(named => named.Slot is Parameter { Learns: false }).Select(named => named.Path).Order(StringComparer.Ordinal)],
+                Held = HeldPaths(compiled.Network),
                 RateShares = Shared(compiled.Network),
             });
         }

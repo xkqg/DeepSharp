@@ -120,7 +120,7 @@ public sealed class TrainingData
 
     private static Tensor Gathered(Tensor tensor, ReadOnlySpan<int> places)
     {
-        var width = tensor.Shape.Count / tensor.Shape[0];
+        var width = tensor.Shape.RowWidth;
         var values = new float[places.Length * width];
         var source = tensor.Values;
 
@@ -129,6 +129,6 @@ public sealed class TrainingData
             source.Slice(places[at] * width, width).CopyTo(values.AsSpan(at * width, width));
         }
 
-        return Tensor.From(new Shape([places.Length, .. tensor.Shape.Axes[1..]]), values);
+        return Tensor.From(new Shape([places.Length, .. tensor.Shape.Example.Axes]), values);
     }
 }

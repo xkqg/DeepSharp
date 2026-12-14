@@ -30,8 +30,8 @@ public sealed partial class NetworkDeclaration
     {
         _optimizer = new PartDeclaration("adam", [
             new PartSetting("rate", PartValue.Of(rate)),
-            new PartSetting("firstMoment", PartValue.Of(0.9)),
-            new PartSetting("secondMoment", PartValue.Of(0.999)),
+            new PartSetting("firstMoment", PartValue.Of(AdamFamily.DefaultBetas.First)),
+            new PartSetting("secondMoment", PartValue.Of(AdamFamily.DefaultBetas.Second)),
             new PartSetting("epsilon", PartValue.Of(epsilon ?? _words.Unsaid(NetworkWords.AdamEpsilon))),
         ]);
 
@@ -51,9 +51,9 @@ public sealed partial class NetworkDeclaration
     /// The numbers left unsaid are PyTorch's in both vocabularies. Keras's AdamW decays the same way and leaves a decay of
     /// 0.004 and an epsilon of a ten-millionth unsaid; a declaration in Keras's words that wants those names them.
     /// </remarks>
-    public NetworkDeclaration AdamW(double rate = 0.001, double weightDecay = 0.01, Betas? betas = null, double epsilon = 1e-8)
+    public NetworkDeclaration AdamW(double rate = 0.001, double weightDecay = 0.01, Betas? betas = null, double epsilon = AdamFamily.DefaultEpsilon)
     {
-        var said = betas ?? new Betas(0.9, 0.999);
+        var said = betas ?? AdamFamily.DefaultBetas;
 
         _optimizer = new PartDeclaration("adamw", [
             new PartSetting("rate", PartValue.Of(rate)),
@@ -106,11 +106,11 @@ public sealed partial class NetworkDeclaration
     /// The network is declared in Keras's words: Keras's Nadam holds its momentum's decay fixed and leaves other numbers
     /// unsaid, so its words would name an optimizer this library does not run.
     /// </exception>
-    public NetworkDeclaration Nadam(double rate = 0.002, Betas? betas = null, double momentumDecay = 0.004, double epsilon = 1e-8)
+    public NetworkDeclaration Nadam(double rate = 0.002, Betas? betas = null, double momentumDecay = 0.004, double epsilon = AdamFamily.DefaultEpsilon)
     {
         RequirePyTorchsWords("Nadam", "Nadam");
 
-        var said = betas ?? new Betas(0.9, 0.999);
+        var said = betas ?? AdamFamily.DefaultBetas;
 
         _optimizer = new PartDeclaration("nadam", [
             new PartSetting("rate", PartValue.Of(rate)),
@@ -133,11 +133,11 @@ public sealed partial class NetworkDeclaration
     /// <param name="decoupledWeightDecay">Whether a weight decay said after shrinks the parameter first, decoupled from the gradient, as AdamW's does; it is not, unless said.</param>
     /// <returns>The declaration.</returns>
     /// <exception cref="NotSupportedException">The network is declared in Keras's words, which names no RAdam.</exception>
-    public NetworkDeclaration RAdam(double rate = 0.001, Betas? betas = null, double epsilon = 1e-8, bool decoupledWeightDecay = false)
+    public NetworkDeclaration RAdam(double rate = 0.001, Betas? betas = null, double epsilon = AdamFamily.DefaultEpsilon, bool decoupledWeightDecay = false)
     {
         RequirePyTorchsWords("RAdam", "RAdam");
 
-        var said = betas ?? new Betas(0.9, 0.999);
+        var said = betas ?? AdamFamily.DefaultBetas;
 
         _optimizer = new PartDeclaration("radam", [
             new PartSetting("rate", PartValue.Of(rate)),
