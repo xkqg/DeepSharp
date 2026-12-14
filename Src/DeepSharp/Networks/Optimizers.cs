@@ -42,7 +42,7 @@ public abstract class Optimizer
     private protected Optimizer(double rate, double decay)
     {
         Rate = rate.LearningRate(nameof(rate));
-        _weightDecay = decay;
+        _weightDecay = RequireAtLeastNothing(decay, "Weight decay");
     }
 
     /// <summary>How far a step moves the parameters, before a learning-rate schedule changes it from epoch to epoch.</summary>
@@ -440,6 +440,14 @@ public abstract class AdamFamily : Optimizer
     {
     }
 
+    // A kind of the family as a file wrote it: its rate, betas and epsilon read here, its weight decay as the kind reads it.
+    private protected AdamFamily(JsonElement settings, Rebuilding rebuilding, double decay)
+        : base(rebuilding.Number(settings, "rate"), decay)
+    {
+        _betas = RequireBetas(BetasIn(settings, rebuilding));
+        _epsilon = RequireEpsilon(EpsilonIn(settings, rebuilding));
+    }
+
     /// <summary>How much of each running mean carries on from one step to the next; nine tenths and 0.999, unless said.</summary>
     /// <exception cref="ArgumentOutOfRangeException">Either is not a share from nothing to below one.</exception>
     public Betas Betas
@@ -514,15 +522,13 @@ public sealed class Adam : AdamFamily, ISaved<Adam>
     {
         ArgumentNullException.ThrowIfNull(rebuilding);
 
-        var betas = BetasIn(settings, rebuilding);
+        return new(settings, rebuilding, CoupledDecayIn(settings, rebuilding)) { AmsGrad = rebuilding.Holds(settings, "amsgrad") };
+    }
 
-        return new(rebuilding.Number(settings, "rate"))
-        {
-            Betas = betas,
-            Epsilon = EpsilonIn(settings, rebuilding),
-            WeightDecay = CoupledDecayIn(settings, rebuilding),
-            AmsGrad = rebuilding.Holds(settings, "amsgrad"),
-        };
+    // Read back from a file, as its family reads it.
+    private Adam(JsonElement settings, Rebuilding rebuilding, double decay)
+        : base(settings, rebuilding, decay)
+    {
     }
 
     /// <inheritdoc />
@@ -583,15 +589,13 @@ public sealed class AdamW : AdamFamily, ISaved<AdamW>
     {
         ArgumentNullException.ThrowIfNull(rebuilding);
 
-        var betas = BetasIn(settings, rebuilding);
+        return new(settings, rebuilding, DecayIn(settings, rebuilding)) { AmsGrad = rebuilding.Holds(settings, "amsgrad") };
+    }
 
-        return new(rebuilding.Number(settings, "rate"))
-        {
-            Betas = betas,
-            Epsilon = EpsilonIn(settings, rebuilding),
-            WeightDecay = DecayIn(settings, rebuilding),
-            AmsGrad = rebuilding.Holds(settings, "amsgrad"),
-        };
+    // Read back from a file, as its family reads it.
+    private AdamW(JsonElement settings, Rebuilding rebuilding, double decay)
+        : base(settings, rebuilding, decay)
+    {
     }
 
     /// <inheritdoc />
@@ -836,15 +840,13 @@ public sealed class Nadam : AdamFamily, ISaved<Nadam>
     {
         ArgumentNullException.ThrowIfNull(rebuilding);
 
-        var betas = BetasIn(settings, rebuilding);
+        return new(settings, rebuilding, CoupledDecayIn(settings, rebuilding)) { MomentumDecay = rebuilding.Number(settings, "momentumDecay") };
+    }
 
-        return new(rebuilding.Number(settings, "rate"))
-        {
-            Betas = betas,
-            Epsilon = EpsilonIn(settings, rebuilding),
-            MomentumDecay = rebuilding.Number(settings, "momentumDecay"),
-            WeightDecay = CoupledDecayIn(settings, rebuilding),
-        };
+    // Read back from a file, as its family reads it.
+    private Nadam(JsonElement settings, Rebuilding rebuilding, double decay)
+        : base(settings, rebuilding, decay)
+    {
     }
 
     /// <inheritdoc />
@@ -944,15 +946,13 @@ public sealed class RAdam : AdamFamily, ISaved<RAdam>
     {
         ArgumentNullException.ThrowIfNull(rebuilding);
 
-        var betas = BetasIn(settings, rebuilding);
+        return new(settings, rebuilding, CoupledDecayIn(settings, rebuilding)) { DecoupledWeightDecay = rebuilding.Holds(settings, "decoupledWeightDecay") };
+    }
 
-        return new(rebuilding.Number(settings, "rate"))
-        {
-            Betas = betas,
-            Epsilon = EpsilonIn(settings, rebuilding),
-            WeightDecay = CoupledDecayIn(settings, rebuilding),
-            DecoupledWeightDecay = rebuilding.Holds(settings, "decoupledWeightDecay"),
-        };
+    // Read back from a file, as its family reads it.
+    private RAdam(JsonElement settings, Rebuilding rebuilding, double decay)
+        : base(settings, rebuilding, decay)
+    {
     }
 
     /// <inheritdoc />
