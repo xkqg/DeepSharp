@@ -147,17 +147,7 @@ public class LargeNetworkFileTests
     // The wiki's Titanic pipeline without its report, which would measure the network of four million parameters on every
     // part once the run is over: what is read here is the checkpoint, not the measures.
     private static PreparedData Unreported() =>
-        Pdd.Create()
-            .ReadCsv(Repository.Data("titanic.csv"))
-            .Declare(schema => schema.Integer("survived", "sibsp", "parch").Category("pclass", "sex").Optional("age", ColumnKind.Number).Number("fare"))
-            .SplitStratified("survived", train: 0.70, validation: 0.15)
-            .FillMissing("age", With.Median)
-            .EncodeCategories()
-            .Normalise("age", Scale.MidRange)
-            .Normalise("fare", Scale.MidRange)
-            .Normalise("sibsp", Scale.MidRange)
-            .Normalise("parch", Scale.MidRange)
-            .Target("survived")
+        PassengerPreparation.Stratified(Repository.Data("titanic.csv"))
             .Build()
             .Run();
 

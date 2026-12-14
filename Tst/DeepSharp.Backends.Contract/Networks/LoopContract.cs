@@ -5,6 +5,7 @@ using System.Globalization;
 using DeepSharp.Networks;
 using DeepSharp.Pipelines;
 using DeepSharp.Tensors;
+using DeepSharp.Tests.Learners;
 using DeepSharp.Tests.Networks;
 
 namespace DeepSharp.Tests.Backends.Contract;
@@ -477,17 +478,7 @@ public abstract partial class LoopContract(ITensorBackend engine)
     {
         // The pipeline's own handover, a hidden layer of sixteen, Adam, and Keras's early stopping keeping its best epoch:
         // PyTorch reached 0.805 to 0.820 on these validation rows; the most common answer alone gets 0.615 of them right.
-        var prepared = Pdd.Create()
-            .ReadCsv(Repository.Data("titanic.csv"))
-            .Declare(schema => schema.Integer("survived", "sibsp", "parch").Category("pclass", "sex").Optional("age", ColumnKind.Number).Number("fare"))
-            .SplitStratified("survived", train: 0.70, validation: 0.15)
-            .FillMissing("age", With.Median)
-            .EncodeCategories()
-            .Normalise("age", Scale.MidRange)
-            .Normalise("fare", Scale.MidRange)
-            .Normalise("sibsp", Scale.MidRange)
-            .Normalise("parch", Scale.MidRange)
-            .Target("survived")
+        var prepared = PassengerPreparation.Stratified(Repository.Data("titanic.csv"))
             .Build()
             .Run();
         var train = Handed(prepared.Batch(Part.Train, Needs.OneScale));

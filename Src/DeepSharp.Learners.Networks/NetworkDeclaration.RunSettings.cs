@@ -13,7 +13,7 @@ public sealed partial class NetworkDeclaration
     /// <param name="epochs">How many times the run goes over the training rows, at most; a hundred, unless said.</param>
     /// <param name="batch">How many rows one step is worked out from; thirty-two, unless said, as both libraries leave it.</param>
     /// <returns>The declaration.</returns>
-    public NetworkDeclaration Run(int seed, int epochs = 100, int batch = 32)
+    public NetworkDeclaration Run(int seed, int epochs = LearnNetworkStep.DefaultEpochs, int batch = LearnNetworkStep.DefaultBatch)
     {
         _seed = seed;
         _epochs = epochs;
@@ -27,7 +27,7 @@ public sealed partial class NetworkDeclaration
     /// <param name="least">How far the loss has to fall below the best for a pass to count as better; nothing, unless said.</param>
     /// <param name="restoreBest">Whether the run ends holding the numbers of its best pass; it does, unless said otherwise.</param>
     /// <returns>The declaration.</returns>
-    public NetworkDeclaration StoppingAfter(int patience, double least = 0, bool restoreBest = true)
+    public NetworkDeclaration StoppingAfter(int patience, double least = NetworkWords.StoppingLeast, bool restoreBest = NetworkWords.StoppingBest)
     {
         _stopping = new PartDeclaration("patience", [
             new PartSetting("patience", PartValue.Of(patience)),
@@ -44,7 +44,7 @@ public sealed partial class NetworkDeclaration
     /// <param name="least">How far the measure has to improve on the best for a pass to count as better; nothing, unless said.</param>
     /// <param name="restoreBest">Whether the run ends holding the numbers of its best pass; it does, unless said otherwise.</param>
     /// <returns>The declaration.</returns>
-    public NetworkDeclaration StoppingAfter(int patience, Metric watching, double least = 0, bool restoreBest = true)
+    public NetworkDeclaration StoppingAfter(int patience, Metric watching, double least = NetworkWords.StoppingLeast, bool restoreBest = NetworkWords.StoppingBest)
     {
         StoppingAfter(patience, least, restoreBest);
         _stopping = _stopping with { Settings = [.. _stopping.Settings, new PartSetting("watch", PartValue.Of(watching.Word()))] };
@@ -57,7 +57,7 @@ public sealed partial class NetworkDeclaration
     /// <param name="factor">What the rate is multiplied by at each fall; a tenth, unless said.</param>
     /// <returns>The declaration.</returns>
     /// <remarks>One schedule a declaration: the last that is said is the one written.</remarks>
-    public NetworkDeclaration StepDecay(int every, double factor = 0.1) =>
+    public NetworkDeclaration StepDecay(int every, double factor = NetworkWords.FallFactor) =>
         Scheduled("stepDecay", new PartSetting("every", PartValue.Of(every)), new PartSetting("factor", PartValue.Of(factor)));
 
     /// <summary>Multiplies the rate by a factor every epoch: PyTorch's ExponentialLR.</summary>
@@ -71,7 +71,7 @@ public sealed partial class NetworkDeclaration
     /// <param name="minimum">The least rate, reached at the last of them; nought, unless said.</param>
     /// <returns>The declaration.</returns>
     /// <remarks>One schedule a declaration: the last that is said is the one written.</remarks>
-    public NetworkDeclaration CosineDecay(int epochs, double minimum = 0) =>
+    public NetworkDeclaration CosineDecay(int epochs, double minimum = NetworkWords.FallLeast) =>
         Scheduled("cosineDecay", new PartSetting("epochs", PartValue.Of(epochs)), new PartSetting("minimum", PartValue.Of(minimum)));
 
     /// <summary>
@@ -86,7 +86,7 @@ public sealed partial class NetworkDeclaration
     /// optimizer's own rate. A warm-up that hands over to a decay is written as code, as a <c>LinearWarmup</c> holding the
     /// schedule that follows it.
     /// </remarks>
-    public NetworkDeclaration WarmUp(int epochs, double start = 1.0 / 3) =>
+    public NetworkDeclaration WarmUp(int epochs, double start = NetworkWords.WarmupStart) =>
         Scheduled("linearWarmup", new PartSetting("epochs", PartValue.Of(epochs)), new PartSetting("start", PartValue.Of(start)));
 
     /// <summary>
@@ -102,7 +102,7 @@ public sealed partial class NetworkDeclaration
     /// the best, and no epochs are left uncounted after a lowering; a file says other numbers, and code says them as a
     /// <c>TrainingPlateau</c> with a threshold and a cooldown.
     /// </remarks>
-    public NetworkDeclaration Plateau(int patience = 10, double factor = 0.1, double minimum = 0) =>
+    public NetworkDeclaration Plateau(int patience = NetworkWords.PlateauWait, double factor = NetworkWords.PlateauFactor, double minimum = NetworkWords.PlateauLeast) =>
         Scheduled(
             "trainingPlateau",
             new PartSetting("patience", PartValue.Of(patience)),

@@ -100,7 +100,7 @@ public sealed class BoostedNetwork
         // The raw sum is the pair's one answer, brought back once: it has no interval.
         var answered = new ServedAnswer(Prepared, TrainedNetwork.FeatureNeeds, new LearnedFrom("boosted pair", Basis.TrainedOn.Features)).Answered(
             rows,
-            served => Combined(served.Features, new Chunking(backend, TrainedNetwork.ServingBatchSize) { Example = served.ExampleShape }),
+            served => Combined(served.Features, Chunking.Serving(backend) with { Example = served.ExampleShape }),
             interval: null);
 
         return Predictions.Of(answered, Basis.TrainedOn.Answers, TrainedNetwork.Unfamiliar(Basis.TrainedOn, answered.Served.Features));
@@ -249,14 +249,14 @@ public static class BoostedExtensions
         var controls = new TrainExtensions.RunControls(settings.Engines, null, settings.Cancellation);
         var backend = settings.Engines.Backend(correction.Engine);
         var trainBatch = prepared.Batch(Part.Train, TrainedNetwork.FeatureNeeds);
-        var chunking = new Chunking(backend, TrainedNetwork.ServingBatchSize) { Example = trainBatch.ExampleShape };
+        var chunking = Chunking.Serving(backend) with { Example = trainBatch.ExampleShape };
         var trainingData = ResidualOf(trainBatch, basisTrained, chunking);
 
         var validationBatch = prepared.Batch(Part.Validation, TrainedNetwork.FeatureNeeds);
         var validationData = ResidualOf(validationBatch, basisTrained, chunking with { Example = validationBatch.ExampleShape });
 
         var options = TrainExtensions.OptionsFor(correction, controls, measuredOn: null);
-        var compiled = correction.Layers.Described(prepared).Compile(correction.Optimizer.Moved(), TrainExtensions.JudgedFor(correction.Loss, prepared.Declaration.Output), correction.Schedule.Scheduled());
+        var compiled = TrainExtensions.Compiled(correction, prepared);
         var history = compiled.Fit(trainingData, validationData, options);
         var trainedOn = TrainedNetwork.TrainedOnOf(prepared, trainBatch, correction.Seed, history.EpochHeld);
 
@@ -282,7 +282,7 @@ public static class BoostedExtensions
         }
 
         var backend = settings.Engines.Backend(LearnNetworkStep.LightEngine);
-        var chunking = new Chunking(backend, TrainedNetwork.ServingBatchSize);
+        var chunking = Chunking.Serving(backend);
 
         IReadOnlyList<PartPredictions> said =
         [

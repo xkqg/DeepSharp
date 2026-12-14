@@ -375,7 +375,7 @@ public sealed class TrainedEnsemble
     {
         ArgumentNullException.ThrowIfNull(backend);
 
-        var calibrated = _core.Calibrated(alpha, new Chunking(backend, TrainedNetwork.ServingBatchSize), Measures);
+        var calibrated = _core.Calibrated(alpha, Chunking.Serving(backend), Measures);
 
         return new TrainedEnsemble(Members, _core) { Interval = calibrated.Interval, Measures = calibrated.Measures };
     }
@@ -405,7 +405,7 @@ public sealed class TrainedEnsemble
     {
         ArgumentNullException.ThrowIfNull(backend);
 
-        var answered = _core.Answered(rows, new Chunking(backend, TrainedNetwork.ServingBatchSize), Interval);
+        var answered = _core.Answered(rows, Chunking.Serving(backend), Interval);
         var first = Members[0];
 
         return Predictions.Of(answered, first.TrainedOn.Answers, TrainedNetwork.Unfamiliar(first.TrainedOn, answered.Served.Features));

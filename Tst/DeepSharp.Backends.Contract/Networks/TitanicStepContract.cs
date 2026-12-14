@@ -5,6 +5,7 @@ using System.Globalization;
 using DeepSharp.Networks;
 using DeepSharp.Pipelines;
 using DeepSharp.Tensors;
+using DeepSharp.Tests.Learners;
 
 namespace DeepSharp.Tests.Backends.Contract;
 
@@ -47,17 +48,7 @@ public abstract class TitanicStepContract(ITensorBackend engine)
     // The loop's first batch of the first epoch: the run's shuffle of the training rows, the first thirty-two of it.
     private static TitanicBatch FirstBatch()
     {
-        var train = Pdd.Create()
-            .ReadCsv(Repository.Data("titanic.csv"))
-            .Declare(schema => schema.Integer("survived", "sibsp", "parch").Category("pclass", "sex").Optional("age", ColumnKind.Number).Number("fare"))
-            .SplitStratified("survived", train: 0.70, validation: 0.15)
-            .FillMissing("age", With.Median)
-            .EncodeCategories()
-            .Normalise("age", Scale.MidRange)
-            .Normalise("fare", Scale.MidRange)
-            .Normalise("sibsp", Scale.MidRange)
-            .Normalise("parch", Scale.MidRange)
-            .Target("survived")
+        var train = PassengerPreparation.Stratified(Repository.Data("titanic.csv"))
             .Build()
             .Run()
             .Batch(Part.Train, Needs.OneScale);
