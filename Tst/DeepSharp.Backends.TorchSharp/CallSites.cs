@@ -17,6 +17,9 @@ internal sealed class CallSites(MethodBase method)
         .Select(field => (OpCode)field.GetValue(null)!)
         .ToDictionary(code => code.Value);
 
+    /// <summary>The method the calls are made in.</summary>
+    public MethodBase Method => method;
+
     /// <summary>The methods this one calls, constructors included, in the order they are called.</summary>
     /// <returns>Each method.</returns>
     public IReadOnlyList<MethodBase> Calls()

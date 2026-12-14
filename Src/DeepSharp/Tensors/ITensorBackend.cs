@@ -23,6 +23,10 @@ namespace DeepSharp.Tensors;
 /// <see cref="TensorOperandExtensions"/> asks of its tensors, so every backend refuses what the light one refuses, in the
 /// same words.
 /// </para>
+/// <para>
+/// One engine may be handed to several runs at once, each on a thread of its own: an operation changes nothing but the
+/// tensor it makes, so each run comes to the very bits it comes to alone.
+/// </para>
 /// </remarks>
 public interface ITensorBackend
 {

@@ -1,6 +1,7 @@
 // Copyright (c) 2026 H.P. Gansevoort. All rights reserved.
 // Licensed under the MIT License. See LICENSE file in the project root for full license information.
 
+using DeepSharp.Networks;
 using DeepSharp.Tensors;
 
 namespace DeepSharp.Tests.Backends.Contract;
@@ -262,5 +263,38 @@ public abstract partial class TensorBackendContract(ITensorBackend engine)
 
         Assert.Equal(new Shape(), seed.Shape);
         Assert.Equal<float[]>([1f], seed.Values.ToArray());
+    }
+
+    [Fact]
+    public async Task FourRunsSideBySideOnOneEngine_EachComeToTheBitsItComesToAlone()
+    {
+        var alone = Enumerable.Range(1, 4).Select(Trained).ToArray();
+        using var start = new Barrier(4);
+
+        // Each run on a thread of its own, all four let go at once.
+        var together = await Task.WhenAll(Enumerable.Range(1, 4).Select(seed => Task.Factory.StartNew(
+            () =>
+            {
+                start.SignalAndWait(TestContext.Current.CancellationToken);
+
+                return Trained(seed);
+            },
+            TestContext.Current.CancellationToken,
+            TaskCreationOptions.LongRunning,
+            TaskScheduler.Default)));
+
+        Assert.Equal(alone, together);
+    }
+
+    // What a small network trained on this engine from the seed answers for its rows, as the bits of each answer.
+    private int[] Trained(int seed)
+    {
+        var features = Tensor.From(new Shape(64, 4), [.. Enumerable.Range(0, 256).Select(at => MathF.Sin(at + seed))]);
+        var answers = Tensor.From(new Shape(64, 1), [.. Enumerable.Range(0, 64).Select(row => features.Values[row * 4] > 0 ? 1f : 0f)]);
+        var network = new Sequential().Dense(8).Relu().Dense(1).Compile(new Adam(0.01), new BinaryCrossEntropy());
+
+        network.Fit(new TrainingData(features, answers), null, new FitOptions(seed) { Backend = _backend, Epochs = 20, BatchSize = 16 });
+
+        return [.. network.Predict(features, _backend).Values.ToArray().Select(BitConverter.SingleToInt32Bits)];
     }
 }

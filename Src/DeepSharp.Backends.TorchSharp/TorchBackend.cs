@@ -155,7 +155,7 @@ public sealed class TorchBackend : INamesItsVersionAndDevice, INamesItsPrecision
     {
         left.RequireSameShape(right, nameof(Add));
 
-        return Meeting(left, right, left.Shape, static (a, b) => a.add(b));
+        return Meeting(left, right, left.Shape, static (a, b) => a.add(b, Numbers.One));
     }
 
     /// <inheritdoc />
@@ -221,7 +221,7 @@ public sealed class TorchBackend : INamesItsVersionAndDevice, INamesItsPrecision
 
         var format = FormatOf(matrix);
 
-        return Both(new Reading(matrix, format), new Reading(row, format), matrix.Shape, static (values, added) => values.add(added));
+        return Both(new Reading(matrix, format), new Reading(row, format), matrix.Shape, static (values, added) => values.add(added, Numbers.One));
     }
 
     /// <inheritdoc />
@@ -255,9 +255,10 @@ public sealed class TorchBackend : INamesItsVersionAndDevice, INamesItsPrecision
     /// <inheritdoc />
     public Tensor Fill(Shape shape, float value)
     {
+        using var held = value.ToScalar();
         using (torch.NewDisposeScope())
         {
-            return Made(shape, WithRoom(() => torch.full(shape.Lengths(), value, torch.ScalarType.Float32, _device)));
+            return Made(shape, WithRoom(() => torch.full(shape.Lengths(), held, torch.ScalarType.Float32, _device)));
         }
     }
 
@@ -266,7 +267,7 @@ public sealed class TorchBackend : INamesItsVersionAndDevice, INamesItsPrecision
 
     /// <inheritdoc />
     /// <remarks>The step is made at the width of the values it was taken of.</remarks>
-    public Tensor Positive(Tensor values) => Each(values, static held => held.gt(0f).to_type(held.dtype));
+    public Tensor Positive(Tensor values) => Each(values, static held => held.gt(Numbers.Zero).to_type(held.dtype));
 
     /// <inheritdoc />
     public Tensor Tanh(Tensor values) => Each(values, static held => held.tanh());
@@ -287,8 +288,8 @@ public sealed class TorchBackend : INamesItsVersionAndDevice, INamesItsPrecision
     public Tensor Sqrt(Tensor values) => Wide(values, static held => held.sqrt());
 
     /// <inheritdoc />
-    /// <remarks>As libtorch has it: the value itself above twenty, the logarithm of one plus its exponential below; at full width, whatever width the engine keeps its work in.</remarks>
-    public Tensor Softplus(Tensor values) => Wide(values, static held => held.softplus());
+    /// <remarks>As the light engine works it out: the largest of the value and nothing, plus the logarithm of one plus the exponential of minus its size; at full width, whatever width the engine keeps its work in.</remarks>
+    public Tensor Softplus(Tensor values) => Wide(values, static held => held.relu().add(held.abs().neg().exp().log1p(), Numbers.One));
 
     /// <inheritdoc />
     /// <remarks>Worked out at full width, whatever width the engine keeps its work in.</remarks>
@@ -477,6 +478,14 @@ public sealed class TorchBackend : INamesItsVersionAndDevice, INamesItsPrecision
 
     // A tensor and the width an operation reads it in.
     private readonly record struct Reading(Tensor Tensor, torch.ScalarType Format);
+
+    // The numbers the engine hands libtorch, each made once and held for as long as the process runs: libtorch reads a number
+    // through a Scalar of TorchSharp's, which the collector may finalize on any thread while libtorch still reads it.
+    private static class Numbers
+    {
+        public static readonly Scalar One = 1f.ToScalar();
+        public static readonly Scalar Zero = 0f.ToScalar();
+    }
 
     /// <summary>
     /// A window's walk over a batch of images, channels last, in libtorch's terms: the places it stands, the border it pads
