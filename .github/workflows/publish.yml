@@ -54,10 +54,8 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v6
         with:
-          # Both runtimes: every package ships a build for each, and every suite runs on each.
-          dotnet-version: |
-            8.0.x
-            10.0.x
+          # Every package and every suite is built for .NET 10.
+          dotnet-version: 10.0.x
           dotnet-quality: 'preview'
 
       - name: Restore
@@ -78,9 +76,7 @@ jobs:
       - name: Test
         run: |
           for suite in Tst/*/*.Tests.csproj; do
-            for framework in net8.0 net10.0; do
-              dotnet run --project "$suite" --configuration Release --no-build --framework "$framework" || exit 1
-            done
+            dotnet run --project "$suite" --configuration Release --no-build --framework net10.0 || exit 1
           done
 
       - name: Pack
@@ -93,7 +89,7 @@ jobs:
         run: bash tools/serve/check.sh nupkgs
 
       # Verso installs the notebook package into a folder of its own and loads it apart from everything else: the package
-      # about to be pushed is installed by Verso's own installer and a notebook is run in it, on .NET 8 and on the newest
+      # about to be pushed is installed by Verso's own installer and a notebook is run in it, on the newest
       # runtime, before it leaves.
       - name: Install the notebook from its package as Verso installs it
         timeout-minutes: 10

@@ -29,10 +29,8 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v6
         with:
-          # Both runtimes: every package ships a build for each, and every suite runs on each.
-          dotnet-version: |
-            8.0.x
-            10.0.x
+          # Every package and every suite is built for .NET 10.
+          dotnet-version: 10.0.x
           dotnet-quality: 'preview'
 
       - name: Restore
@@ -81,7 +79,7 @@ jobs:
       # Verso installs the notebook package into a folder of its own and loads it apart from everything else, so a
       # dependency the package does not declare is missing there while every suite, which runs the build, finds it. The
       # package just made is installed by Verso's own installer and loaded by its own loader, in a host holding nothing of
-      # DeepSharp, and a notebook is run in it — on .NET 8, and on the newest runtime, as Verso's VS Code extension runs.
+      # DeepSharp, and a notebook is run in it, on the newest runtime, as Verso's VS Code extension runs it.
       - name: Install the notebook from its package as Verso installs it
         timeout-minutes: 10
         run: bash tools/verso/check.sh nupkgs
@@ -118,17 +116,13 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: |
-            8.0.x
-            10.0.x
+          dotnet-version: 10.0.x
           dotnet-quality: 'preview'
 
       - name: Run the ML.NET learner suite
         shell: bash
         run: |
-          for framework in net8.0 net10.0; do
-            dotnet run --project Tst/DeepSharp.Learners.MLNet/DeepSharp.Learners.MLNet.Tests.csproj --configuration Release --framework "$framework" || exit 1
-          done
+          dotnet run --project Tst/DeepSharp.Learners.MLNet/DeepSharp.Learners.MLNet.Tests.csproj --configuration Release --framework net10.0
 
   # The ONNX writer's suite, which answers every graph it writes through ONNX Runtime and so reaches that runtime's native code, on Windows as well
   # as the ubuntu run the coverage gate already gives it: a graph is run on both the platforms a person serves it on.
@@ -141,17 +135,13 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: |
-            8.0.x
-            10.0.x
+          dotnet-version: 10.0.x
           dotnet-quality: 'preview'
 
       - name: Run the ONNX writer suite
         shell: bash
         run: |
-          for framework in net8.0 net10.0; do
-            dotnet run --project Tst/DeepSharp.Export.Onnx/DeepSharp.Export.Onnx.Tests.csproj --configuration Release --framework "$framework" || exit 1
-          done
+          dotnet run --project Tst/DeepSharp.Export.Onnx/DeepSharp.Export.Onnx.Tests.csproj --configuration Release --framework net10.0
 
   # The engine's own suite, on libtorch, proven on both the platforms a person runs it on: the packages it references
   # for the processor's libtorch differ by platform, and native interop the suite's own run above never leaves
@@ -165,14 +155,10 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: |
-            8.0.x
-            10.0.x
+          dotnet-version: 10.0.x
           dotnet-quality: 'preview'
 
       - name: Run the TorchSharp backend suite
         shell: bash
         run: |
-          for framework in net8.0 net10.0; do
-            dotnet run --project Tst/DeepSharp.Backends.TorchSharp/DeepSharp.Backends.TorchSharp.Tests.csproj --configuration Release --framework "$framework" || exit 1
-          done
+          dotnet run --project Tst/DeepSharp.Backends.TorchSharp/DeepSharp.Backends.TorchSharp.Tests.csproj --configuration Release --framework net10.0

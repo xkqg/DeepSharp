@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
+    <TargetFramework>net10.0</TargetFramework>
     <PackageId>DeepSharp.Backends.TorchSharp</PackageId>
     <Description>A DeepSharp network's arithmetic on libtorch, through TorchSharp: TorchBackend.OnCpu() on the processor or TorchBackend.OnGpu(0) on a graphics card, handed to a run as FitOptions.Backend and to a trained network as it serves. The model does not change a line: every layer, loss, optimizer and gradient is the one DeepSharp runs on its light engine, held to the same contract, operation by operation. The engine keeps what it makes in libtorch's memory and lets it go when nothing holds it. It brings TorchSharp alone; the application brings the libtorch it runs on — libtorch-cpu for its platform, TorchSharp-cpu, or TorchSharp-cuda-windows or TorchSharp-cuda-linux for an NVIDIA card — and the engine names those packages when none is there.</Description>
     <PackageTags>deepsharp;torchsharp;libtorch;pytorch;cuda;gpu;deep-learning;neural-network;tensor;dotnet</PackageTags>

@@ -43,11 +43,6 @@ public sealed class ToolTests : IDisposable
 
     private async Task EndsAsync(string code)
     {
-#if !NET10_0_OR_GREATER
-        // Windows hands a terminal's stop only to a process started in a group of its own, which .NET 8 cannot start.
-        Assert.SkipWhen(OperatingSystem.IsWindows(), "Only .NET 10 starts a process in a group of its own on Windows.");
-#endif
-
         var started = Path.Join(_folder, "started");
         var cell = new CellModel { Type = "code", Language = "csharp", Source = $$"""System.IO.File.WriteAllText(@"{{started}}", "on"); {{code}}""" };
         var notebook = new NotebookModel();
@@ -60,12 +55,11 @@ public sealed class ToolTests : IDisposable
         start.ArgumentList.Add(Path.Join(AppContext.BaseDirectory, "DeepSharp.Verso.Serve.dll"));
         start.ArgumentList.Add(_folder);
         start.ArgumentList.Add("--no-browser");
-#if NET10_0_OR_GREATER
         if (OperatingSystem.IsWindows())
         {
+            // Windows hands a terminal's stop only to a process started in a group of its own.
             start.CreateNewProcessGroup = true;
         }
-#endif
 
         using var tool = Process.Start(start)!;
 

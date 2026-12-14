@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
+    <TargetFramework>net10.0</TargetFramework>
     <PackageId>DeepSharp.Learners.MLNet</PackageId>
     <Description>The half of DeepSharp's ML.NET learner that carries ML.NET: it hands a pipeline's prepared rows to a trainer from Microsoft.ML, fits the tree the declaration names, and writes the model beside the pipeline it was trained behind as one file. The declaration, the trainer's words and that file's reader live in DeepSharp.Learners.ML, which carries nothing of ML.NET — so a notebook or a server that only reads a model never brings this package. It names one trainer family on purpose: a tree repeats from its own seed, which is what a declaration meant to be replayed has to promise.</Description>
     <PackageTags>deepsharp;pipeline;pdd;mlnet;machine-learning;decision-tree;fasttree;training;dotnet</PackageTags>

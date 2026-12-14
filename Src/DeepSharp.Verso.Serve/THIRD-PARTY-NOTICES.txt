@@ -306,12 +306,12 @@ The NuGet package Markdig, its Markdig.dll (github.com/xoofx/markdig), which dra
 Copyright (c) 2018-2019, Alexandre Mutel. BSD 2-Clause License.
 
 
-MatPlotLibNet 1.30.0
+MatPlotLibNet 1.32.0
 The NuGet package MatPlotLibNet, its MatPlotLibNet.dll (github.com/xkqg/MatPlotLibNet): the charts and colour maps.
 Copyright (c) 2026 H.P. Gansevoort (xkqg). MIT License.
 
 
-MatPlotLibNet.DataFrame 1.30.0
+MatPlotLibNet.DataFrame 1.32.0
 The NuGet package MatPlotLibNet.DataFrame, its MatPlotLibNet.DataFrame.dll (github.com/xkqg/MatPlotLibNet).
 Copyright (c) 2026 H.P. Gansevoort (xkqg). MIT License.
 
@@ -375,7 +375,7 @@ translations of its messages (github.com/dotnet/roslyn).
 Copyright (c) .NET Foundation and Contributors. MIT License.
 
 
-Microsoft.Data.Analysis 0.23.1
+Microsoft.Data.Analysis 0.24.0
 The NuGet package Microsoft.Data.Analysis, its Microsoft.Data.Analysis.dll (github.com/dotnet/machinelearning):
 Microsoft's DataFrame.
 Copyright (c) .NET Foundation and Contributors. MIT License.
@@ -386,9 +386,9 @@ The NuGet package Microsoft.DiaSymReader, its Microsoft.DiaSymReader.dll (github
 Copyright (c) .NET Foundation and Contributors. MIT License.
 
 
-Microsoft.Extensions.DependencyInjection.Abstractions 10.0.15
+Microsoft.Extensions.DependencyInjection.Abstractions 11.0.1
 The NuGet package Microsoft.Extensions.DependencyInjection.Abstractions, its
-Microsoft.Extensions.DependencyInjection.Abstractions.dll (github.com/dotnet/dotnet), carried by the build for .NET 8.
+Microsoft.Extensions.DependencyInjection.Abstractions.dll (github.com/dotnet/dotnet), carried by the build.
 Copyright (c) .NET Foundation and Contributors. MIT License.
 
 
@@ -398,7 +398,7 @@ The NuGet package Microsoft.IO.RecyclableMemoryStream, its Microsoft.IO.Recyclab
 Copyright (c) 2015-2016 Microsoft. MIT License.
 
 
-Microsoft.ML.DataView 5.0.1
+Microsoft.ML.DataView 6.0.0
 The NuGet package Microsoft.ML.DataView, its Microsoft.ML.DataView.dll (github.com/dotnet/machinelearning).
 Copyright (c) .NET Foundation and Contributors. MIT License.
 
@@ -451,7 +451,7 @@ Copyright 2011-2024, Google, Inc. and Snappier Authors. BSD 3-Clause License.
 
 System.Collections.Immutable 9.0.4
 The NuGet package System.Collections.Immutable, its System.Collections.Immutable.dll (github.com/dotnet/runtime), carried
-by the build for .NET 8.
+by the build.
 Copyright (c) .NET Foundation and Contributors. MIT License.
 
 
@@ -492,7 +492,7 @@ The NuGet package System.IO.Hashing, its System.IO.Hashing.dll (github.com/dotne
 Copyright (c) .NET Foundation and Contributors. MIT License.
 
 
-System.Numerics.Tensors 10.0.15
+System.Numerics.Tensors 11.0.1
 The NuGet package System.Numerics.Tensors, its System.Numerics.Tensors.dll (github.com/dotnet/dotnet).
 Copyright (c) .NET Foundation and Contributors. MIT License.
 

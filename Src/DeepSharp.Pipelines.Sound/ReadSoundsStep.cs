@@ -136,7 +136,7 @@ public sealed record ReadSoundsStep : IPipelineStep<ReadSoundsStep>, IOpensRows,
 
             while (read < samples.Length)
             {
-                var more = provider.Read(samples, read, samples.Length - read);
+                var more = provider.Read(samples.AsSpan(read));
 
                 if (more == 0)
                 {

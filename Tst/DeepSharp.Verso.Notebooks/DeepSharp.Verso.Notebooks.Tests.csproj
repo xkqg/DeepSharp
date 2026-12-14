@@ -5,7 +5,7 @@
        packages without one of them running on a compiler it was not built for (measured: NU1608). -->
 
   <PropertyGroup>
-    <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
+    <TargetFramework>net10.0</TargetFramework>
     <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
     <RootNamespace>DeepSharp.Tests.Notebooks</RootNamespace>
@@ -20,7 +20,7 @@
     <PackageReference Include="xunit.v3" Version="4.*" />
     <!-- As in the library's suite: a wait that is part of what a test is about ends when the test moves a clock on, not when
          a machine under load gets round to it. -->
-    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" Version="10.*" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.1.0" />
     <!-- Verso's own engine, here only: the package is tested inside a real notebook — its cell type, kernel and
          interactions loaded into Verso's extension host and run by Verso's scaffold — rather than against a
          description of one. The package itself compiles against the abstractions alone. -->
@@ -55,6 +55,8 @@
     <Compile Include="..\DeepSharp\ParameterListTests.cs" Link="ParameterListTests.cs" />
     <!-- No test reaches the network: the notebook runs the wiki's cells, and a cell that fetched from an exchange would be a guest of it. -->
     <Compile Include="..\DeepSharp\NoVenue.cs" Link="NoVenue.cs" />
+    <!-- A chart compared with the figure it draws, as text: the ids of every SVG hashed with one fixed salt, shared with the library's suite. -->
+    <Compile Include="..\DeepSharp\FixedSvgSalt.cs" Link="FixedSvgSalt.cs" />
   </ItemGroup>
 
   <ItemGroup>

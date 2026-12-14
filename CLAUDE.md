@@ -60,8 +60,8 @@ bash tools/live/check.sh nupkgs                  # the Binance landing: lands fr
   - The ML.NET learner's: brings that library and the native side it comes with.
   - The ONNX writer's: answers every graph it writes through ONNX Runtime, so brings that runtime's native side.
   - The core's suite never carries a native library.
-- Every package and every suite is built for .NET 8 and .NET 10 → `dotnet run` needs `-f net8.0` or `-f net10.0`; without it, it refuses to start.
-- The gate measures on .NET 10 and runs every suite on .NET 8 as well.
+- Every package and every suite is built for .NET 10 alone; `-f net10.0` stays accepted.
+- The gate measures on .NET 10.
 - Each test project is an executable — xunit v3 runs in-process, so `dotnet test` is not how a suite is run here.
 - Run one: `-- -class <full name>` or `-- -method <full name>` — single dash; the runner refuses `--class` as an unknown option.
 - `pipeline.schema.json` and `VERBS.md` are written by the steps themselves, never edited by hand. When what a verb takes or writes changes, write them again and commit what changed with the change:

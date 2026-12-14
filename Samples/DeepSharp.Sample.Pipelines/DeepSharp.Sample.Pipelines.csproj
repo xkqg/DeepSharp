@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
+    <TargetFramework>net10.0</TargetFramework>
     <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
     <!-- A sample is read as much as it is run, so it is held to the same build as the library: no warnings, and the
@@ -10,8 +10,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- The same major as the library's container abstractions, the newest that is built for .NET 8. -->
-    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.*" />
+    <!-- The same major as the library's container abstractions. -->
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="11.0.1" />
   </ItemGroup>
 
   <ItemGroup>

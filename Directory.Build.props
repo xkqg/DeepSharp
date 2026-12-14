@@ -12,11 +12,10 @@
 
     <!-- One number for every packable project. It is handed out when the work starts, never invented here,
          and the changelog heading carries the same one. -->
-    <Version>0.19.0</Version>
+    <Version>1.0.0</Version>
 
     <!-- Which frameworks a project targets is the project's own business, said in the project itself. The
-         packages and the two suites are built for .NET 8 and .NET 10, because Verso's hosts run on either;
-         the sample is a program for one. A suite built for two is run with -f, naming which. -->
+         packages, the suites and the samples are all built for .NET 10. -->
     <LangVersion>14</LangVersion>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
@@ -35,10 +34,13 @@
     <EmbedUntrackedSources>true</EmbedUntrackedSources>
     <DebugType>embedded</DebugType>
 
-    <!-- Every package, packed, is checked against itself: its .NET 8 and .NET 10 builds carry the same public surface,
-         and code compiled against one runs against the other. Built into the SDK's own pack, at no cost to a project
-         that is never packed. -->
+    <!-- Every package, packed, is checked against the last release (below). Built into the SDK's own pack, at no cost to a
+         project that is never packed. -->
     <EnablePackageValidation>true</EnablePackageValidation>
+
+    <!-- One suppression file for every package: the missing .NET 8 build is the one break meant, the same for each, so it
+         is said once here rather than beside every project. A break that differs per package is written beside its project. -->
+    <CompatibilitySuppressionFilePath>$(MSBuildThisFileDirectory)CompatibilitySuppressions.xml</CompatibilitySuppressionFilePath>
   </PropertyGroup>
 
   <!-- The packages nuget.org already carries a build of: pack compares this build's public surface against the last
@@ -51,11 +53,11 @@
   </PropertyGroup>
 
   <PropertyGroup Condition="$(PublishedBefore.Contains(';$(MSBuildProjectName);'))">
-    <PackageValidationBaselineVersion>0.18.0</PackageValidationBaselineVersion>
+    <PackageValidationBaselineVersion>0.19.0</PackageValidationBaselineVersion>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.SourceLink.GitHub" Version="10.0.404" PrivateAssets="All" ExcludeAssets="runtime" />
+    <PackageReference Include="Microsoft.SourceLink.GitHub" Version="11.0.101" PrivateAssets="All" ExcludeAssets="runtime" />
   </ItemGroup>
 
 </Project>

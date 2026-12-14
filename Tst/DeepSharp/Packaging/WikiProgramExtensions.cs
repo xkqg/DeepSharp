@@ -25,7 +25,7 @@ internal static class WikiProgramExtensions
         """;
 
     // What the .NET SDK leaves unsaid in every project it builds: that one version of an assembly is taken for another the
-    // runtime unifies it with — on .NET 8, System.Text.Json 8 as referenced beside the 10 a package brings.
+    // runtime unifies it with.
     private static readonly Dictionary<string, ReportDiagnostic> SdkQuiets = new()
     {
         ["CS1701"] = ReportDiagnostic.Suppress,

@@ -279,7 +279,7 @@ public class ReleaseContractTests
         // Verso installs the notebook package into a folder of its own and loads it apart from everything else, while every
         // suite runs the build, where a dependency the package never declared is found all the same. So the package just
         // made is installed by Verso's own installer, loaded by its own loader and run by its own kernel, in a host that
-        // holds nothing of DeepSharp — on .NET 8, and on the newest runtime, where Verso's VS Code extension runs that same
+        // holds nothing of DeepSharp, on the newest runtime, where Verso's VS Code extension runs that same
         // build — after the pack and before anything is pushed.
         string workflow = Read(".github", "workflows", file);
         var check = workflow.IndexOf("bash tools/verso/check.sh nupkgs", StringComparison.Ordinal);
@@ -287,7 +287,7 @@ public class ReleaseContractTests
 
         Assert.True(check > workflow.IndexOf("dotnet pack DeepSharp.slnx", StringComparison.Ordinal), $"{file} does not install the notebook from the package it made");
         Assert.True(push < 0 || check < push, $"{file} pushes the packages before Verso installs the notebook from one");
-        Assert.Contains("dotnet exec --roll-forward LatestMajor", Read("tools", "verso", "check.sh"), StringComparison.Ordinal);
+        Assert.Contains("VersoHost", Read("tools", "verso", "check.sh"), StringComparison.Ordinal);
         Assert.Contains("MarketplaceLoader.InstallLocalFileAsync", Read("tools", "verso", "VersoHost", "Program.cs"), StringComparison.Ordinal);
     }
 
@@ -365,16 +365,15 @@ public class ReleaseContractTests
     }
 
     [Fact]
-    public void TheTorchSharpBackendSuite_RunsOnUbuntuAndWindows_BothFrameworks()
+    public void TheTorchSharpBackendSuite_RunsOnUbuntuAndWindows()
     {
         // The suite's own csproj brings the processor's libtorch for whichever platform it is built on, so `ci.yml`'s
         // one ubuntu job already reaches it through the coverage gate; a second, Windows-only job reaches the native
-        // interop a Linux run never touches, on both frameworks a package ships, without repeating the whole gate there.
+        // interop a Linux run never touches, without repeating the whole gate there.
         string workflow = Read(".github", "workflows", "ci.yml");
 
         Assert.Contains("windows-latest", workflow, StringComparison.Ordinal);
         Assert.Contains("Tst/DeepSharp.Backends.TorchSharp/DeepSharp.Backends.TorchSharp.Tests.csproj", workflow, StringComparison.Ordinal);
-        Assert.Contains("net8.0", workflow, StringComparison.Ordinal);
         Assert.Contains("net10.0", workflow, StringComparison.Ordinal);
     }
 
@@ -415,7 +414,7 @@ public class ReleaseContractTests
 
         // The baseline is the release nuget.org carries, which is the one before this build's. Left behind it, a surface
         // the last release added could be removed with nothing to say so.
-        Assert.Equal("0.18.0", baseline);
+        Assert.Equal("0.19.0", baseline);
         Assert.True(Version.Parse(baseline) < Version.Parse(DeclaredVersion()), "The baseline is the release before this one, never this one.");
     }
 
@@ -450,17 +449,15 @@ public class ReleaseContractTests
     }
 
     [Fact]
-    public void EveryPackage_ShipsABuildForEachRuntimeAVersoSurfaceRuns()
+    public void EveryPackage_IsBuiltForNet10Alone()
     {
-        // Verso's browser host stays on .NET 8 for as long as that runtime is installed, its VS Code host takes the
-        // newest one, and a notebook cell may reference any of these packages. A package built for one runtime alone
-        // fails to load on the other with an error that names neither the package nor the cure. Measured: .NET 8
-        // could not load a build for .NET 10 alone, "System.Runtime, Version=10.0.0.0" not found.
-        var single = PackableProjects()
-            .Where(project => !FrameworksOf(project).SequenceEqual(["net8.0", "net10.0"]))
+        // MatPlotLibNet, which the charts and the indicators build on, is built for .NET 10 alone, and a package that
+        // names a second framework would restore against one that nothing here can resolve.
+        var other = PackableProjects()
+            .Where(project => !FrameworksOf(project).SequenceEqual(["net10.0"]))
             .ToArray();
 
-        Assert.True(single.Length == 0, $"Built for one runtime only: {string.Join(", ", single)}");
+        Assert.True(other.Length == 0, $"Not built for .NET 10 alone: {string.Join(", ", other)}");
     }
 
     /// <summary>The frameworks a project is built for, in the order it names them.</summary>

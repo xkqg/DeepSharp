@@ -752,39 +752,20 @@ public class TorchSaveFileTests
         Assert.InRange(allocated, 0, 4 << 20);
     }
 
-    [Fact]
-    public void ARecordHoldingMoreBytesThanItsHeadersSay_IsRefusedAtTheFirstByteBeyond()
+    [Theory]
+    [InlineData(CompressionLevel.NoCompression, 64 << 10)]
+    [InlineData(CompressionLevel.SmallestSize, 32 << 20)]
+    public void ARecordHoldingMoreBytesThanItsHeadersSay_IsRefusedByItsCheck_HavingReadNoMoreThanTheySay(CompressionLevel level, int holds)
     {
-        // Stored as it is, sixty-four thousand bytes, its headers saying eight.
+        // Stored as it is or deflated, its headers saying eight: eight are read, and their check is not the record's.
         var file = Zip(
                 [
                     new("archive/data.pkl", OneLinearLayersState().Stop()),
                     new("archive/version", Version),
-                    new("archive/data/0", new byte[64 << 10]),
-                    new("archive/data/1", Floats(0.5f)),
-                ])
-            .ToArray();
-        Said(file, "archive/data/0", 8);
-        using var archive = new MemoryStream(file);
-
-        var (refused, allocated) = Refused(archive);
-
-        Assert.Equal("The file's 'archive/data/0' holds more bytes than the 8 it says.", refused.Message);
-        Assert.InRange(allocated, 0, 4 << 20);
-    }
-
-    [Fact]
-    public void ARecordInflatingToMoreThanItsHeadersSay_IsRefusedByItsCheck_HavingInflatedNoMoreThanTheySay()
-    {
-        // Deflated, thirty-two mebibytes, its headers saying eight: eight are inflated, and their check is not the record's.
-        var file = Zip(
-                [
-                    new("archive/data.pkl", OneLinearLayersState().Stop()),
-                    new("archive/version", Version),
-                    new("archive/data/0", new byte[32 << 20]),
+                    new("archive/data/0", new byte[holds]),
                     new("archive/data/1", Floats(0.5f)),
                 ],
-                CompressionLevel.SmallestSize)
+                level)
             .ToArray();
         Said(file, "archive/data/0", 8);
         using var archive = new MemoryStream(file);

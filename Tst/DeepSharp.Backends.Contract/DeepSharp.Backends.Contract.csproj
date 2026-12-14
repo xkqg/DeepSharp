@@ -8,7 +8,7 @@
        nothing measures it and nothing ships it. -->
 
   <PropertyGroup>
-    <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
+    <TargetFramework>net10.0</TargetFramework>
     <IsPackable>false</IsPackable>
     <RootNamespace>DeepSharp.Tests.Backends.Contract</RootNamespace>
     <!-- Tests: a test's name is its documentation, as in the suites, so the file is generated and CS1591 is off here. -->

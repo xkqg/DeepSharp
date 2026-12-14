@@ -13,8 +13,7 @@ namespace DeepSharp.Charts;
 /// <remarks>
 /// A correlation between a column that never changes and another has no coefficient, and a coefficient nobody could work out
 /// is not nought: a cell coloured as nought would read as a measurement. The drawing library takes such a cell through its
-/// colour map like any other, and on .NET 8 asks its map for the colour of a number that is not one and fails, so the cell is
-/// answered here, the same way on every runtime: with no colour at all.
+/// colour map like any other, so the cell is answered here, with no colour at all.
 /// </remarks>
 internal sealed class BlankWhereUndefined(IColorMap colours) : IColorMap
 {

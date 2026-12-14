@@ -1,12 +1,10 @@
 #!/usr/bin/env bash
 # Starts deepsharp-serve from its package, installed the way a person installs it, in a folder of its own, and asks it
 # what a browser would. What a person runs is the package, and a package can lack what the build had while every suite
-# -- which runs the build -- stays green: a file left out, or the build for one runtime finding a dependency only on the
-# other. So each way a person comes to run it is started:
+# -- which runs the build -- stays green: a file left out of the package. So each way a person comes to run it is started:
 #
-#   the command `dotnet tool install` makes     the newest build, on the newest runtime
-#   the .NET 8 build on .NET 8                    what an SDK for .NET 8 installs
-#   the .NET 8 build on the newest runtime        where that build goes once .NET 8 is removed
+#   the command `dotnet tool install` makes     the build, on the newest runtime
+#   the build's own library, run by `dotnet`     what a person starts without the tool's command
 #
 # and each is asked for its page, with and without the token in the address it names, for a file beside the notebook,
 # for the folder's notebooks, and — over the notebook's socket, as its page asks — for a file beside the notebook asked
@@ -96,5 +94,4 @@ check() {
 }
 
 check 'the installed command' "$work/tool/deepsharp-serve"
-check 'the .NET 8 build on .NET 8' dotnet "$work/package/tools/net8.0/any/DeepSharp.Verso.Serve.dll"
-check 'the .NET 8 build on the newest runtime' dotnet exec --roll-forward LatestMajor "$work/package/tools/net8.0/any/DeepSharp.Verso.Serve.dll"
+check 'the .NET 10 build on .NET 10' dotnet "$work/package/tools/net10.0/any/DeepSharp.Verso.Serve.dll"

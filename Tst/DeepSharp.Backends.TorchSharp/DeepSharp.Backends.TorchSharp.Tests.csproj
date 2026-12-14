@@ -6,7 +6,7 @@
        instead, into a folder of its own; the tests that need a card run only where there is one. -->
 
   <PropertyGroup>
-    <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
+    <TargetFramework>net10.0</TargetFramework>
     <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
     <RootNamespace>DeepSharp.Tests.Backends.Torch</RootNamespace>

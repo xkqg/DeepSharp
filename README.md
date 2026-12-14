@@ -18,6 +18,9 @@ engine: getting your data in, the layers, the training loop, the checkpoints and
 learns better than a network does not have to become a network: the same prepared data is meant for ML.NET's trainers
 too.
 
+**1.0.0 is built for .NET 10 alone**, on the newest release of every library it uses: an application on .NET 8 stays
+on 0.19.0, and Verso's browser editor loads it once Verso ships a host for .NET 10.
+
 **0.19.0 answers the flock team's seventh letter.** `SplitBlocked` deals whole blocks of time at random — a week, say —
 and leaves every training row within an embargo of a row a model is measured on out of the training, so the many deals a
 split at random gives no longer flatter a model that interpolates in time; the rows it leaves out are counted in the fit.
@@ -29,18 +32,6 @@ a candidate is chosen on no row its own kind measures on. An ensemble's members 
 its own: every member is served the rows through its own pipeline and comes back through its own way back before the
 answers meet, and the ensemble is measured and calibrated only on rows every member set aside alike. It is built on
 MatPlotLibNet 1.30.0 and Microsoft.ML 6.0.0, and the pipeline file is at version 17.
-
-**0.18.0 answers the flock team's sixth letter.** `Study<TModel>` tries candidates trained by a function of the
-caller's own — handed the deal, returning the score and the model it made — with the sampler, the deals, a pruner, a
-deal stopper and resuming from earlier trials all working exactly as they do for a `Study` of networks;
-`ModelEnsemble<TModel>` answers as several of them blended, trained on the very same rows so no digest ties the
-members together. `history.known` reads a key's rows already answered since the pipeline was fitted — validation and
-test rows included, because by the time a later row of a producer is asked for, an earlier one's own outcome is
-already known — standing only below a split in time. Answering that found two existing leaks nobody had asked about:
-`fill.missing` with `With.Previous` could read a value from across a part, and `history` one from later than the row
-it stood on; both are refused now, by name. `ConformalInterval.FromErrors` and `CorrelationMatrix.From`
-are public, so a margin and a correlation matrix can both be worked out outside any pipeline. The pipeline file is at
-version 16, and a file 0.17.0 wrote is read, written again and served as it was.
 
 Every release that brought something to call, this one and the ones before it, has examples on the wiki: what is new and what was improved, in code that
 is compiled against the library as it is now — see [Examples](https://github.com/xkqg/DeepSharp/wiki/Examples). Earlier
@@ -412,7 +403,7 @@ run the cell again. A cell that ends with `trained.Measures!.Report()` shows the
 | `DeepSharp.Verso.Api` | An application of your own hosting the notebook: one open notebook for each file, however many views show it, with the notebook's parts registered by the package itself — so a program published as a single file has them too. Typing, running, a click on a block's controls and the toolbar's buttons take their turn one at a time; a cell is added after another or at the end, of any kind the engine has, taken away, moved past its neighbour or turned into another kind, each only where the notebook's layout allows it; as a cell's text is typed, its kernel offers what may come next and says what a word means, even while a run is under way; a new notebook is made as one block that reads a CSV file, never over a file that is there already, and a pipeline block added to one arrives as the step of the course that belongs there instead of empty; a run can be stopped, one that never ends or one that still waits for another notebook's C# run, a file a button hands over goes to whoever pressed it, the properties panel comes back field by field, the layout, the theme and the title are changed as Verso's editors change them, and what a person does to the dashboard's tiles goes to the layout's own part. The notebook opens and saves as Verso's browser editor does, writing nothing into it that the engine only falls back on; every view is told what changed, version by version — the cells, the run under way and what runs that no run owns, the toolbar, whether anything is unsaved, what became of the kernels, what the dashboard or the presentation draws, and what the notebook says of itself; a notebook no view shows can close by itself when nothing in it is unsaved, a close stops the run under way instead of waiting for it, and the cells, and what they show, come back as plain values. Brings Verso's engine, 1.2.3. |
 | `DeepSharp.Verso.Serve` | DeepSharp's own server: `deepsharp-serve`, a .NET tool, shows a notebook or a folder of them in your browser, on Verso's engine and built on `DeepSharp.Verso.Api`, with nothing else to install. It listens on this computer alone, answers only the address it prints, makes a change only for its own page, and writes into its folder only the notebooks it serves, what they save beside themselves, and a new notebook a page asks for, never over a file that is there; Ctrl+C ends it at once, whatever a notebook runs. Its page does what Verso's editor does, over one connection a tab, and carries everything it draws with, so it fetches nothing: the blocks, failures, JSON, CSV, progress, Mermaid diagrams and KaTeX formulas drawn as Verso draws them, a widget in a sandboxed frame, the dashboard and the presentation as the engine arranges them; the Metadata, Properties and View panels; Verso's keys, and what a cell's kernel offers and what a word means as its text is typed; the kernels' status, a dot while anything is unsaved, and the Stop where Run All stood. A cell is added, taken away once you say yes, moved or turned into another kind there, where the notebook's layout allows it; a file a button hands over arrives as a download; a dropped connection comes back by itself, keeping what was typed; and a folder's page makes a new notebook. |
 
-`dotnet pack DeepSharp.slnx` makes all twenty-two. They run on .NET 8 and .NET 10. MIT — see
+`dotnet pack DeepSharp.slnx` makes all twenty-two. They run on .NET 10. MIT — see
 [LICENSE](https://github.com/xkqg/DeepSharp/blob/main/LICENSE); each library a package brings comes under the licence its
 own package states. The page `deepsharp-serve` serves carries Mermaid and KaTeX, each under its own MIT licence, and
 DOMPurify under the Apache License 2.0, and the tool's

@@ -27,7 +27,8 @@ namespace DeepSharp.Import.PyTorch;
 /// <para>
 /// The records it reads hold together no more bytes than the file itself does, as the records torch.save writes, stored as
 /// they are, never do; a record saying it holds more than is left of that is refused before a byte of it is inflated, and
-/// one holding more or fewer bytes than it says is refused at the first byte past what it says or at its end. A storage
+/// one holding fewer bytes than it says is refused at its end, and one holding more by its check, no byte past what it says
+/// being read. A storage
 /// saying it holds other bytes than its numbers take is refused before it is read at all.
 /// </para>
 /// </remarks>
@@ -76,7 +77,7 @@ internal sealed class TorchArchive : IDisposable
         }
         catch (Exception refused) when (refused is InvalidDataException or IOException)
         {
-            // A zip archive in memory fails no read of its own; .NET 8 reports some of its corruption as an IOException.
+            // A zip archive in memory fails no read of its own; some of its corruption is reported as an IOException.
             throw new FormatException($"The file is no archive torch.save writes: {refused.Message.Quoted()}", refused);
         }
 
@@ -250,11 +251,6 @@ internal sealed class TorchArchive : IDisposable
         {
             using var stream = entry.Open();
             stream.ReadExactly(bytes);
-
-            if (stream.ReadByte() >= 0)
-            {
-                throw new FormatException($"The file's '{name}' holds more bytes than the {entry.Length} it says.");
-            }
         }
         catch (EndOfStreamException)
         {
@@ -265,7 +261,8 @@ internal sealed class TorchArchive : IDisposable
             throw new FormatException($"The file's '{name}' cannot be read: {refused.Message.Quoted()}", refused);
         }
 
-        // An inflater stops at the length the headers say, so a record inflating to more is caught by its check instead.
+        // A record is read to the length its headers say and no further, stored or deflated, so one holding more is caught by its
+        // check.
         if (bytes.Crc32() is var check && check != entry.Crc32)
         {
             throw new FormatException(

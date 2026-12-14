@@ -2,14 +2,14 @@
 
   <!-- An application of its own, holding nothing of DeepSharp's source: tools/torch/check.sh has it reference
        DeepSharp.Backends.TorchSharp, and what it needs to fit a step, from the packages just packed. Restored from that
-       folder at its own version, $(Version), rather than a number invented here. Built for .NET 8 alone, as the
-       Tst project's suite is when its own restore is checked, and never added to DeepSharp.slnx: unlike a project
+       folder at its own version, $(Version), rather than a number invented here. Built for .NET 10, as the
+       Tst project's suite is, and never added to DeepSharp.slnx: unlike a project
        reference, this package does not exist anywhere before `dotnet pack` has made it, so the plain `dotnet build
        DeepSharp.slnx` that runs before Pack would fail to restore it. Not a package, and not a suite: nothing ships it
        and nothing measures it. -->
 
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
   </PropertyGroup>

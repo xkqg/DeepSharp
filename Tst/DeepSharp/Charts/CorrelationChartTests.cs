@@ -159,8 +159,7 @@ public class CorrelationChartTests
     [Fact]
     public void ACellWithNoNumber_HasNoColour_AndEveryOtherCellTheColourItsMapGivesIt()
     {
-        // The library asks its map for the colour of any cell; on .NET 8 it fails for a number that is not one, so the map
-        // answers for it, the same on every runtime.
+        // The library asks its map for the colour of any cell, so the map answers for a number that is not one.
         var colours = new BlankWhereUndefined(ColorMaps.Coolwarm);
 
         Assert.Equal(0, colours.GetColor(double.NaN).A);

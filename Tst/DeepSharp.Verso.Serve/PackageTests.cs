@@ -10,7 +10,7 @@ namespace DeepSharp.Tests.Serve;
 
 /// <summary>
 /// What <c>deepsharp-serve</c> is as a package: a .NET tool, told to pack at all — the web SDK packs nothing otherwise
-/// and says so only in a warning — told to keep starting on the newer runtime once .NET 8 is gone, and carrying the
+/// and says so only in a warning — told to keep starting on the newer runtime once .NET 10 is gone, and carrying the
 /// runtime, ASP.NET, Verso's engine through the host's package, and a closed list of anything else.
 /// </summary>
 public class PackageTests

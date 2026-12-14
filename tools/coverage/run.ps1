@@ -48,10 +48,7 @@ foreach ($suite in $suites) {
     dotnet build $suite.FullName --configuration Release
     if ($LASTEXITCODE -ne 0) { throw "Build failed: $name" }
 
-    # Every framework the suite was built for, newest first. The newest is measured; every other one is run, and a
-    # failure there fails the gate exactly as one on the newest does. Measuring both and merging them was tried and
-    # is wrong: the two builds of one assembly merge as one module and most of its branches lose their counts, so
-    # every class read as fully branched. The code is one code on both runtimes, so one measurement covers it.
+    # The framework the suite was built for.
     $builds = @(Get-ChildItem (Join-Path $suite.DirectoryName 'bin/Release') -Directory |
         Where-Object { Test-Path (Join-Path $_.FullName "$name.dll") } |
         Sort-Object { [version]($_.Name -replace '^net', '') } -Descending)
@@ -63,12 +60,6 @@ foreach ($suite in $suites) {
     & dotnet-coverage collect "dotnet exec $(Join-Path $measured.FullName "$name.dll")" --settings $settings --output $part --output-format cobertura
     if ($LASTEXITCODE -ne 0) { throw "Coverage collection failed: $name on $($measured.Name)" }
     $parts += $part
-
-    foreach ($build in $builds | Select-Object -Skip 1) {
-        Write-Host "==> Running $name on $($build.Name)"
-        & dotnet exec (Join-Path $build.FullName "$name.dll")
-        if ($LASTEXITCODE -ne 0) { throw "The suite failed: $name on $($build.Name)" }
-    }
 }
 
 # The suites' reports are pooled here rather than merged by dotnet-coverage, whose merge is not the same from one

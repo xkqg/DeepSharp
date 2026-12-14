@@ -3,6 +3,41 @@
 What changed in each release, and what it means for you. The heading of a section is the version it shipped
 as. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.0.0]
+
+.NET 8 is dropped: every package, every suite and every tool is built for .NET 10 alone, and every dependency is moved to
+its newest release. The flock team's eighth letter is answered in the same release.
+
+### Upgrading from 0.19.0
+
+- **Every package is built for .NET 10 alone.** MatPlotLibNet, which the charts and the indicators build on, is built for
+  .NET 10 alone, and a package that still named .NET 8 could no longer be restored. An application on .NET 8 stays on
+  0.19.0.
+- **Verso's browser editor, `verso serve`, cannot load this release yet.** Verso.Cli 1.2.3, the newest, carries one build,
+  `tools/net8.0/any`, which asks for .NET 8 (measured); an editor on .NET 8 fails to load a package built for .NET 10
+  ("System.Runtime, Version=10.0.0.0" not found, measured on an earlier release). Verso's VS Code extension, which takes
+  the newest .NET installed, can, and so can `deepsharp-serve`, DeepSharp's own server on Verso's engine. The browser
+  editor loads it once Verso ships a host for .NET 10.
+- **`dotnet run` on a suite no longer needs `-f`**, there being one framework; `-f net10.0` is still accepted.
+
+### Changed
+
+- **Every package reference is at the newest release on nuget.org** (id, old, new). Corvus.Json.Validator 5.7.9 -> 5.8.14;
+  Microsoft.Data.Sqlite 10.0.16 -> 11.0.1; Microsoft.Extensions.DependencyInjection, its Abstractions and
+  Microsoft.Extensions.Hosting 10.0.16 -> 11.0.1; Microsoft.Extensions.TimeProvider.Testing 10.0.x -> 11.1.0;
+  System.Numerics.Tensors 10.0.16 -> 11.0.1; Microsoft.SourceLink.GitHub 10.0.404 -> 11.0.101; NAudio.Core 2.4.0 -> 3.3.0
+  (`ReadSounds` reads through the span overload of its `Read`); Microsoft.Playwright 1.65.1 -> 1.66.0. Already the newest:
+  TorchSharp, TorchSharp-cuda-* 0.107.0 with libtorch-cpu-* 2.10.0, Microsoft.ML and FastTree 6.0.0, Microsoft.ML.OnnxRuntime
+  1.32.0, Parquet.Net 6.1.0, PureHDF 2.2.0, ExcelDataReader 3.9.0, Polly.Core 8.9.1, StbImageSharp 2.30.16, OnnxSharp 0.3.2,
+  Onnxify.Safetensors 0.3.11, Verso 1.2.3; MatPlotLibNet and MatPlotLibNet.DataFrame (1.32.0), xunit.v3 (4.0.4) and
+  Microsoft.CodeAnalysis.CSharp (5.12.0) float to the newest. Verso.Abstractions keeps its range, `[1.1.0, 2.0.0)`, because
+  raising its floor decides who can still load the notebook package.
+- **A chart drawn twice writes other ids into its SVG each time.** MatPlotLibNet hashes the ids of every figure with a
+  salt of its own, so several charts share one page without one taking another's clip or title. For the same bytes on every
+  run, fix the salt: `RcParams.Default.Set(RcParamKeys.SvgHashSalt, "any text")`, matplotlib's `svg.hashsalt`.
+- **Package validation compares against 0.19.0.** Dropping the .NET 8 build is the one meant break, written once, in the
+  suppression file every package shares.
+
 ## [0.19.0]
 
 The seventh letter of the flock team: a split in blocks of time with an embargo, a split of your own, `history.known` under

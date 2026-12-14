@@ -177,9 +177,7 @@ which the core's suite never does: the processor's build for the platform they r
 or — built with `-p:Libtorch=cuda`, into a folder of its own — the one for an NVIDIA card, whose tests run only where
 libtorch finds a card and are skipped everywhere else. The ML.NET learner's tests are a suite of their own for the same
 reason and no other: that library brings a native side, and the rule is that the core's suite carries none. The coverage check and the release both run every suite they
-find, by the name every suite has, on every runtime the suite is built for. The check measures on the newest and runs the others:
-the two builds of one assembly, measured together, merge as one module and most of its branches lose their counts,
-so every class read as fully covered. The code is one code on both runtimes, so one measurement covers it. The
+find, by the name every suite has, on .NET 10, the one runtime the suite is built for. The
 suites' measurements are pooled by the check itself rather than merged by the coverage tool, whose merge of the
 same reports came out differently from one run to the next — once keeping every branch of a class, once losing
 most of them: a line counts as reached when any suite reached it, and its branches as the most any one suite
@@ -2025,9 +2023,9 @@ DeepSharp's own server among them. They
 drive a part through the same interfaces and differ in what surrounds it — how the package is loaded, and who
 draws the output and passes a click on. What does differ is the runtime, and not the way one would guess: the
 VS Code host takes the newest .NET installed, while the browser host stays on .NET 8 for as long as .NET 8 is
-there. A package built for .NET 10 alone failed to load in the browser — "System.Runtime, Version=10.0.0.0"
-not found — so every package ships a build for .NET 8 and one for .NET 10, and a host takes the one that
-matches the runtime it is on. The Extensions panel keeps one install per runtime, in a folder named after it,
+there. A package built for .NET 10 alone fails to load in the browser — "System.Runtime, Version=10.0.0.0"
+not found — so every package is built for .NET 10 alone and the browser editor cannot load this package until
+Verso ships a host for .NET 10: Verso.Cli 1.2.3 carries one build, `tools/net8.0/any`. The Extensions panel keeps one install per runtime, in a folder named after it,
 and loads the newest one the runtime it is on can run, so two hosts on one machine each find their own. It loads a
 package it installed for a notebook that names it among the extensions it needs, and for no other: measured in the
 host Verso's VS Code extension starts, the sample notebook named nothing and opened with none of DeepSharp's parts, and
@@ -2040,17 +2038,16 @@ package was loaded from a folder of the person's choosing, or a newer version ha
 twice — its writer's name, `verso`, and
 the name its extensions are told when its VS Code host saves a notebook, `verso-native` — and every part of the
 package that asks takes both as Verso's own: the guard took only the first, and refused every save in VS Code. The
-code is one code for both: where .NET 10 had a shorter way to say something, the way both runtimes have is the
-one used — a JSON writer's line ending among them, so a pipeline file is written with a line feed on every
-machine and runtime — and every suite runs on both runtimes.
+code is one code on every machine: a JSON writer's line ending is a line feed, so a pipeline file is written the same
+everywhere, and every suite runs on .NET 10.
 
 What Verso installs is checked the way Verso installs it, because no suite can check it. The Extensions panel installs
 the notebook package into a folder of its own, with every package it depends on, and loads it apart from everything
 else, so what the package does not carry the notebook does not have; every suite runs the build, where all of it is
 found. So before a package leaves a run of the workflows, `tools/verso/check.sh` has Verso's own installer install the
 notebook package just made — from those packages and nuget.org, with a download cache of its own — and Verso's own
-loader load it, in a host of Verso's engine that holds nothing of DeepSharp, built for .NET 8 as the VS Code
-extension's host is, and started as each of Verso's hosts starts: on .NET 8, and on the newest runtime. The files Verso
+loader load it, in a host of Verso's engine that holds nothing of DeepSharp, built for .NET 10 and started as the VS Code
+extension starts its host: on the newest runtime. The files Verso
 lays out must be those `tools/verso/installed.<runtime>.txt` names, and the notebook's suite holds that same list to what
 the build resolves for the package: the same files, but for a library the runtime carries itself, which the build
 leaves to the runtime and Verso lays out all the same. So what the package claims and what Verso installs are one list,
@@ -2249,15 +2246,15 @@ of this computer, because a site can make its own name point here and a browser 
 the server. And it serves its own page, which it carries, and nothing from the folder it runs in: a server that
 served its folder answered a private file lying beside the notebook. It says where it is once, on the address it
 really bound, and then nothing, because a C# cell takes the console over while it runs; a port already taken stops
-it before it says anything or opens a browser. It is packed as a .NET tool for .NET 8 and .NET 10 — told to pack at
-all, since the web SDK otherwise packs nothing and says so only in a warning — and told to keep starting on the newer
-runtime once .NET 8 is gone, as Verso's own command-line tool is. Before a package leaves a run of the workflows, the
-one just made is installed as a person installs it and started in a folder of its own — its newest build, its build
-for .NET 8 on .NET 8, and that build on the newest runtime — and asked what a browser would: its page, the folder's
+it before it says anything or opens a browser. It is packed as a .NET tool for .NET 10 — told to pack at
+all, since the web SDK otherwise packs nothing and says so only in a warning — and told to keep starting on a newer
+runtime once .NET 10 is gone, as Verso's own command-line tool is. Before a package leaves a run of the workflows, the
+one just made is installed as a person installs it and started in a folder of its own — by the command the install makes,
+and by its library under `dotnet` — and asked what a browser would: its page, the folder's
 list, and over a notebook's socket the notebook, a run of its step, and a file beside it asked for as a notebook, which
 is refused. A package can lack what the build had while every suite, which runs the build, stays green: when the build
 for .NET 8 carried two libraries of its own that the newer runtime has built in, a package without one of them failed on
-.NET 8 while its build for .NET 10 served the notebook. A notebook no page has shown for a minute, with
+.NET 8 while its build for .NET 10 served the notebook, which is why the package is started from its own files. A notebook no page has shown for a minute, with
 nothing running and nothing unsaved, closes. The notebooks it serves are the one it was started beside, or the files
 of its folder that Verso's engine says it reads — asked of the engine, so a format it learns is served without a word
 here — and a page names one by its file name alone: any other name, a path among them, is not found. A page holds one
