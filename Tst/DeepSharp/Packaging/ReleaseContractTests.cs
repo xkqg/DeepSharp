@@ -254,41 +254,24 @@ public class ReleaseContractTests
     }
 
     [Theory]
-    [InlineData("ci.yml")]
-    [InlineData("publish.yml")]
-    public void TheServer_IsStartedFromThePackageJustMade_BeforeAnyPackageLeavesTheRun(string file)
+    [InlineData("ci.yml", "serve", "check.sh", "dotnet tool install DeepSharp.Verso.Serve --tool-path \"$work/tool\" --source \"$packages\"")]
+    [InlineData("publish.yml", "serve", "check.sh", "dotnet tool install DeepSharp.Verso.Serve --tool-path \"$work/tool\" --source \"$packages\"")]
+    [InlineData("ci.yml", "verso", "VersoHost/Program.cs", "MarketplaceLoader.InstallLocalFileAsync")]
+    [InlineData("publish.yml", "verso", "VersoHost/Program.cs", "MarketplaceLoader.InstallLocalFileAsync")]
+    public void WhatAPersonRuns_IsStartedFromThePackageJustMade_BeforeAnyPackageLeavesTheRun(string file, string check, string script, string installs)
     {
         // What a person runs is the package, and a package can lack what the build had while every suite, which runs the
-        // build, stays green: a file left out, or the build for one runtime finding a dependency only on the other. So the
-        // package just made is installed and started, after the pack and before anything is pushed — and from those
-        // packages alone, since with the feed as a second source a version already published would install as well.
+        // build, stays green: a file left out, or a dependency the package never declared. So the server and the notebook
+        // are installed from the packages just made, after the pack and before anything is pushed: the server as a tool, the
+        // notebook by Verso's own installer into a host that holds nothing of DeepSharp — from those packages alone, since
+        // with the feed as a second source a version already published would install as well.
         string workflow = Read(".github", "workflows", file);
-        var check = workflow.IndexOf("bash tools/serve/check.sh nupkgs", StringComparison.Ordinal);
+        var at = workflow.IndexOf($"bash tools/{check}/check.sh nupkgs", StringComparison.Ordinal);
         var push = workflow.IndexOf("dotnet nuget push", StringComparison.Ordinal);
 
-        Assert.True(check > workflow.IndexOf("dotnet pack DeepSharp.slnx", StringComparison.Ordinal), $"{file} does not start the server from the package it made");
-        Assert.True(push < 0 || check < push, $"{file} pushes the packages before it starts the server from one");
-        Assert.Contains("dotnet tool install DeepSharp.Verso.Serve --tool-path \"$work/tool\" --source \"$packages\"", Read("tools", "serve", "check.sh"), StringComparison.Ordinal);
-    }
-
-    [Theory]
-    [InlineData("ci.yml")]
-    [InlineData("publish.yml")]
-    public void TheNotebook_IsInstalledByVersoFromThePackageJustMade_BeforeAnyPackageLeavesTheRun(string file)
-    {
-        // Verso installs the notebook package into a folder of its own and loads it apart from everything else, while every
-        // suite runs the build, where a dependency the package never declared is found all the same. So the package just
-        // made is installed by Verso's own installer, loaded by its own loader and run by its own kernel, in a host that
-        // holds nothing of DeepSharp, on the newest runtime, where Verso's VS Code extension runs that same
-        // build — after the pack and before anything is pushed.
-        string workflow = Read(".github", "workflows", file);
-        var check = workflow.IndexOf("bash tools/verso/check.sh nupkgs", StringComparison.Ordinal);
-        var push = workflow.IndexOf("dotnet nuget push", StringComparison.Ordinal);
-
-        Assert.True(check > workflow.IndexOf("dotnet pack DeepSharp.slnx", StringComparison.Ordinal), $"{file} does not install the notebook from the package it made");
-        Assert.True(push < 0 || check < push, $"{file} pushes the packages before Verso installs the notebook from one");
-        Assert.Contains("VersoHost", Read("tools", "verso", "check.sh"), StringComparison.Ordinal);
-        Assert.Contains("MarketplaceLoader.InstallLocalFileAsync", Read("tools", "verso", "VersoHost", "Program.cs"), StringComparison.Ordinal);
+        Assert.True(at > workflow.IndexOf("dotnet pack DeepSharp.slnx", StringComparison.Ordinal), $"{file} does not run the {check} check on the packages it made");
+        Assert.True(push < 0 || at < push, $"{file} pushes the packages before the {check} check runs on them");
+        Assert.Contains(installs, Read(["tools", check, .. script.Split('/')]), StringComparison.Ordinal);
     }
 
     [Theory]
