@@ -39,6 +39,8 @@ public sealed class OneOwnerForEachRuleTests
             new(WritesFiniteNumber, ["Src/DeepSharp.Pipelines/TrainingValues.cs"]),
         ["The number a person reads for a row is RowIdentity.Number alone, the place it was read at and one more"] =
             new(root => root.DescendantNodes().OfType<BinaryExpressionSyntax>().Where(IsPlacePlusOne), ["Src/DeepSharp.Pipelines/RowIdentity.cs"]),
+        ["What a study's deals share is written by the study's own thread alone, so the study takes no lock and no concurrent collection"] =
+            new(root => Synchronised(root, "StudyLoop", "MeasuredRows", "DealPreparation"), []),
     };
 
     // A construction of the named type with nothing handed to it: the default of that type, made again.
@@ -65,6 +67,11 @@ public sealed class OneOwnerForEachRuleTests
 
     private static SyntaxNode AllOfTheAnd(SyntaxNode node) =>
         node.Parent is BinaryExpressionSyntax parent && parent.IsKind(SyntaxKind.LogicalAndExpression) ? AllOfTheAnd(parent) : node;
+
+    // A lock, or a concurrent collection, anywhere inside the named types.
+    private static IEnumerable<SyntaxNode> Synchronised(SyntaxNode root, params string[] types) =>
+        root.DescendantNodes().OfType<TypeDeclarationSyntax>().Where(type => types.Contains(type.Identifier.ValueText)).SelectMany(type => type.DescendantNodes())
+            .Where(node => node is LockStatementSyntax || (node is SimpleNameSyntax name && name.Identifier.ValueText.StartsWith("Concurrent", StringComparison.Ordinal)));
 
     // x.ReadAt + 1, or readAt[row] + 1, or readAt + 1.
     private static bool IsPlacePlusOne(BinaryExpressionSyntax node) =>

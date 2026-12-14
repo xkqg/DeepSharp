@@ -31,9 +31,9 @@ namespace DeepSharp.Learners.Networks;
 /// <para>
 /// A study chooses between finished networks by the validation rows and by no others; it never takes part in the training
 /// of any of them, though a <see cref="Pruner"/> may stop one. It does not read a trial's test rows: only the network it keeps,
-/// <see cref="StudyResult.Winner"/>, is kept, and with it the report's measures of the test rows. Trials run one after another
-/// and share nothing they change: a candidate's network is declared afresh for each trial, and the same study run again is the
-/// same numbers.
+/// <see cref="StudyResult.Winner"/>, is kept, and with it the report's measures of the test rows. Trials share nothing they
+/// change: a candidate's network is declared afresh for each trial, and the same study run again is the same numbers, one deal
+/// at a time or several side by side (<see cref="Parallelism"/>).
 /// </para>
 /// <para>
 /// The winner leaves the study as a declaration: <see cref="Trial.Declared"/> is the step a pipeline keeps in its file, and
@@ -222,7 +222,7 @@ public sealed class Study
     /// <remarks>
     /// <para>
     /// It hears where the run stands — the deal, the validation loss of every epoch of it so far, and the trials before this
-    /// one — on the thread the study runs on, once each epoch has been judged. Saying yes stops the run before its next batch;
+    /// one — on the thread that trains the deal, once each epoch has been judged. Saying yes stops the run before its next batch;
     /// the trial is then <see cref="Trial.Pruned"/>, keeps what it heard, is judged by nothing and is never the best. Saying no
     /// changes no number, so a pruner that never prunes is the study without one.
     /// </para>
@@ -267,6 +267,33 @@ public sealed class Study
         init => _settings = _settings with { DealStopper = value };
     }
 
+    /// <summary>
+    /// How many deals are trained at once, each on a thread of its own; one, unless said, which trains one deal at a time on
+    /// the thread the study runs on.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The deals of a trial are trained side by side, and the next trials beside them where nothing reads the trials before:
+    /// a <see cref="Sampler"/> that does not (<see cref="ISampler.ReadsFinishedTrials"/>), and no <see cref="Pruner"/> or
+    /// <see cref="DealStopper"/>. What each deal trained is taken back in the order the deals are tried, so the study is the
+    /// one that trains a deal at a time, to the last bit: the same trials, the same scores, the same best, and the same
+    /// refusal, naming the same trial.
+    /// </para>
+    /// <para>
+    /// <see cref="Score"/>, <see cref="Judge"/>, <see cref="Objectives"/> and <see cref="Pruner"/> are called on the thread that
+    /// trains the deal, once for each deal (a pruner once each epoch), several at once where this is above one, so each keeps
+    /// what it changes to itself. <see cref="OnTrial"/> and <see cref="DealStopper"/> are heard on the thread the study runs
+    /// on, in order. Every deal trains on the same <see cref="Engines"/>: an engine of your own serves several runs at once,
+    /// as <see cref="DeepSharp.Tensors.ITensorBackend"/> says.
+    /// </para>
+    /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException">It is below one.</exception>
+    public int Parallelism
+    {
+        get => _settings.Parallelism;
+        init => _settings = _settings with { Parallelism = value };
+    }
+
     /// <summary>Runs the study.</summary>
     /// <param name="pipelineFor">
     /// The pipeline for a deal, given its place from nought: the same steps every time, the split dealing the training and
@@ -304,12 +331,8 @@ public sealed class Study
     /// The networks of a trial are not kept, so where the best is an earlier trial, its network is trained again on every deal
     /// — the same declaration on the same rows, and so, on one engine, the same numbers — and those networks are the winner.
     /// </remarks>
-    public StudyResult Run(Func<int, Pipeline> pipelineFor, IReadOnlyList<Trial> earlier, CancellationToken cancellation = default)
-    {
-        ArgumentNullException.ThrowIfNull(pipelineFor);
-
-        return Run(earlier, needs => DealPreparation.PerDeal(pipelineFor, Kinds, needs, cancellation), cancellation);
-    }
+    public StudyResult Run(Func<int, Pipeline> pipelineFor, IReadOnlyList<Trial> earlier, CancellationToken cancellation = default) =>
+        Found(Loop.Run(pipelineFor, earlier, cancellation));
 
     /// <summary>Runs the study with a pipeline for each candidate and each deal.</summary>
     /// <param name="pipelineFor">
@@ -335,12 +358,8 @@ public sealed class Study
     /// <exception cref="ArgumentNullException">There is no way to make the pipelines, or no earlier trials.</exception>
     /// <exception cref="OperationCanceledException">The token was cancelled: nothing is returned.</exception>
     /// <exception cref="InvalidOperationException">Anything the other forms of <c>Run</c> refuse.</exception>
-    public StudyResult Run(Func<Candidate, int, Pipeline> pipelineFor, IReadOnlyList<Trial> earlier, CancellationToken cancellation = default)
-    {
-        ArgumentNullException.ThrowIfNull(pipelineFor);
-
-        return Run((candidate, deal) => [pipelineFor(candidate, deal)], earlier, cancellation);
-    }
+    public StudyResult Run(Func<Candidate, int, Pipeline> pipelineFor, IReadOnlyList<Trial> earlier, CancellationToken cancellation = default) =>
+        Found(Loop.Run(pipelineFor, earlier, cancellation));
 
     /// <summary>Runs the study of a model of several networks, a pipeline behind each network of each candidate on each deal.</summary>
     /// <param name="pipelinesFor">
@@ -365,21 +384,13 @@ public sealed class Study
     /// <exception cref="ArgumentNullException">There is no way to make the pipelines, or no earlier trials.</exception>
     /// <exception cref="OperationCanceledException">The token was cancelled: nothing is returned.</exception>
     /// <exception cref="InvalidOperationException">Anything the other forms of <c>Run</c> refuse.</exception>
-    public StudyResult Run(Func<Candidate, int, IReadOnlyList<Pipeline>> pipelinesFor, IReadOnlyList<Trial> earlier, CancellationToken cancellation = default)
-    {
-        ArgumentNullException.ThrowIfNull(pipelinesFor);
+    public StudyResult Run(Func<Candidate, int, IReadOnlyList<Pipeline>> pipelinesFor, IReadOnlyList<Trial> earlier, CancellationToken cancellation = default) =>
+        Found(Loop.Run(pipelinesFor, earlier, cancellation));
 
-        return Run(earlier, needs => DealPreparation.PerCandidate(pipelinesFor, Kinds, needs, cancellation), cancellation);
-    }
+    // The one loop every study runs, with the networks a candidate declares trained and judged on each deal.
+    private StudyLoop<IReadOnlyList<TrainedNetwork>> Loop => new(Space, _settings, new NetworksOfADeal(this));
 
-    // The study, once it is known how a candidate's pipelines are prepared: the one loop every study runs, with the networks
-    // a candidate declares trained and judged on each deal.
-    private StudyResult Run(IReadOnlyList<Trial> earlier, Func<Needs, DealPreparation> begin, CancellationToken cancellation)
-    {
-        var found = new StudyLoop<IReadOnlyList<TrainedNetwork>>(Space, _settings, new NetworksOfADeal(this)).Run(earlier, begin, cancellation);
-
-        return new StudyResult(found.Trials, found.Best, found.Winner);
-    }
+    private static StudyResult Found(StudyOutcome<IReadOnlyList<TrainedNetwork>> found) => new(found.Trials, found.Best, found.Winner);
 
     // The steps of its own for every trial: nothing a trial changes is shared with the next.
     private IReadOnlyList<LearnNetworkStep> DeclaredBy(Candidate candidate)

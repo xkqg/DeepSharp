@@ -1,0 +1,10 @@
+{
+  "doors": [
+    {
+      "fingerprint": ["b53500a3d75be605", "2816e63f24db8e18", "47e131d5f860be47", "88daac24d8302ee2"],
+      "kind": "published",
+      "reason": "Study and Study<TModel> each offer every StudySettings member as a public property that forwards to the one StudySettings, which holds every default and guard once; a shared base type for the two faces was weighed and left out, a public surface change that removes no rule.",
+      "pin": "Tst/DeepSharp/Learners/StudyInParallelTests.cs"
+    }
+  ]
+}

@@ -32,7 +32,7 @@ public class StudyOfPipelinesTests
             .Build();
     }
 
-    private static Study Studied(int trials = 4, int deals = 1) =>
+    private static Study Studied(int trials = 4, int deals = 1, int parallelism = 1) =>
         new(Space, (candidate, network) => network
             .Dense(4).Relu().Dense(1)
             .Adam(candidate.Number("rate"))
@@ -42,6 +42,7 @@ public class StudyOfPipelinesTests
             Sampler = new RandomSampler(11),
             Trials = trials,
             Deals = deals,
+            Parallelism = parallelism,
         };
 
     // The things a trial is made of, as the list the study asks for.
@@ -95,17 +96,23 @@ public class StudyOfPipelinesTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void AStudyHandedAPipelineForEachCandidate_GoneOnFromItsEarlierTrials_IsTheStudyThatNeverStopped(bool byTheCaller)
+    [InlineData(false, 1)]
+    [InlineData(true, 1)]
+    [InlineData(false, 4)]
+    [InlineData(true, 4)]
+    public void AStudyHandedAPipelineForEachCandidate_GoneOnFromItsEarlierTrials_IsTheStudyThatNeverStopped(bool byTheCaller, int parallelism)
     {
         Func<Candidate, int, Pipeline> pipelineFor = (candidate, deal) => Passengers(candidate, deal);
         var first = Tried(byTheCaller, pipelineFor, trials: 2);
-        var whole = Tried(byTheCaller, pipelineFor, trials: 3);
+        var whole = Tried(byTheCaller, pipelineFor, trials: 5);
         var resumed = byTheCaller
-            ? new Study<double>(Space, deal => new Trained<double>(deal.Candidate.Number("rate"), deal.Rows.Batch(Part.Train).RowCount)) { Sampler = new RandomSampler(11), Trials = 3 }
-                .Run(pipelineFor, first, TestContext.Current.CancellationToken).Trials
-            : Studied(trials: 3).Run(pipelineFor, first, TestContext.Current.CancellationToken).Trials;
+            ? new Study<double>(Space, deal => new Trained<double>(deal.Candidate.Number("rate"), deal.Rows.Batch(Part.Train).RowCount))
+            {
+                Sampler = new RandomSampler(11),
+                Trials = 5,
+                Parallelism = parallelism,
+            }.Run(pipelineFor, first, TestContext.Current.CancellationToken).Trials
+            : Studied(trials: 5, parallelism: parallelism).Run(pipelineFor, first, TestContext.Current.CancellationToken).Trials;
 
         Assert.Equal(whole.Select(trial => trial.Candidate), resumed.Select(trial => trial.Candidate));
         Assert.Equal(whole.Select(trial => trial.Scores), resumed.Select(trial => trial.Scores));

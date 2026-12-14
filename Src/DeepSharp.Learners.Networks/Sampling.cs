@@ -25,6 +25,16 @@ public interface ISampler
     /// <param name="finished">The trials before it, each with how it was judged.</param>
     /// <returns>A value for every dimension of the space that is there for the candidate.</returns>
     Candidate Suggest(SearchSpace space, int trial, IReadOnlyList<Trial> finished);
+
+    /// <summary>
+    /// Whether what it suggests depends on the trials that finished: a study whose sampler reads none of them, and that has no
+    /// pruner and no deal stopper, may try its next trials beside the one before; true, unless said.
+    /// </summary>
+    /// <remarks>
+    /// A sampler that says false is handed whichever trials have finished when it is asked, fewer than one at a time would
+    /// have handed it, and must give the same candidate whatever they are.
+    /// </remarks>
+    bool ReadsFinishedTrials => true;
 }
 
 /// <summary>
@@ -50,6 +60,9 @@ public sealed class RandomSampler : ISampler
 
     /// <summary>The number every draw is worked out from.</summary>
     public long Seed { get; }
+
+    /// <summary>False: a candidate is drawn from the seed and the trial's place alone, so trials may run beside each other.</summary>
+    public bool ReadsFinishedTrials => false;
 
     /// <inheritdoc />
     public Candidate Suggest(SearchSpace space, int trial, IReadOnlyList<Trial> finished)

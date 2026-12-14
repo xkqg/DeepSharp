@@ -30,6 +30,12 @@ its newest release. The flock team's eighth letter is answered in the same relea
   there being an overload that takes the rows.
 - **A pipeline file is written as version 18**, which 0.19.0 refuses by its number. A file written before is read as it
   always was.
+- **What a study calls back may be called from another thread.** A study still trains one deal at a time unless
+  `Parallelism` says more, and then a trial's score, its judge, its objectives, its pruner and the function that trains a
+  model of your own are called on the thread that trains the deal, several at once: keep them to what they are handed, or
+  make them safe to call side by side. `OnTrial` and the deal stopper are still called on the study's own thread, in the
+  order the trials are tried. A sampler of your own is taken to read the trials before it (`ISampler.ReadsFinishedTrials`,
+  true unless it says otherwise), so its trials are tried one after another, each deal of one of them beside the others.
 
 ### Added
 
@@ -52,6 +58,13 @@ its newest release. The flock team's eighth letter is answered in the same relea
   (`groups`) and the share of the rows the largest holds (`groups.largest`). A gap in the group is refused, naming the row. A
   stratified split takes no group. Keeping the held-out blocks of a blocked split together needs no key: four weekly blocks
   dealt as one are the blocks of 28 days, row for row, so a longer `days` asks for it.
+
+- **A study trains its deals side by side.** `Parallelism = 4` on a `Study` or a `Study<TModel>` trains four deals at once,
+  each on a thread of its own, and comes to the very trials, numbers, best and refusal it comes to one deal at a time,
+  whichever deal ends first: the deals are taken back in the order they are tried. Where nothing reads the trials before
+  one (no pruner, no deal stopper, and a sampler such as `RandomSampler` whose `ReadsFinishedTrials` is false), the next
+  trials train beside it too. A deal a pruner or the deal stopper would not have reached may still train, and is passed
+  over; a deal whose rows are refused may train before it is refused, in its turn. A study gone on from its earlier trials numbers its new ones as it always did.
 
 - **`CpuBackend.Light()`, `DeclaredSeeds.Run` and `RowIdentity.Number`.** The light engine a run takes when none is named, the
   number a person reads for a row (where it was read, counted from one), and the seed a declaration takes when
