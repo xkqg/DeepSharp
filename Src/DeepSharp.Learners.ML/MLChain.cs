@@ -70,7 +70,7 @@ public static class MLChainExtensions
         /// Training what this names needs <c>DeepSharp.Learners.MLNet</c>; declaring it, writing it to a file and reading
         /// a model back do not.
         /// </remarks>
-        public FittingBuilder WithML(Action<MLTrainerLine> trainer, int seed = 20260929)
+        public FittingBuilder WithML(Action<MLTrainerLine> trainer, int seed = DeclaredSeeds.Run)
         {
             ArgumentNullException.ThrowIfNull(fitting);
 

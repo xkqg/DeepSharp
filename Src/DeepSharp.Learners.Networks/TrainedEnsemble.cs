@@ -305,7 +305,7 @@ public sealed class TrainedEnsemble
     /// The errors are those of the combined answer, in the answer\'s own units, so the margin is the ensemble\'s and no member\'s: it is
     /// the same split conformal prediction on a point answer, of whatever answers the ensemble gives.
     /// </remarks>
-    public TrainedEnsemble WithInterval(double alpha) => WithInterval(alpha, new CpuBackend());
+    public TrainedEnsemble WithInterval(double alpha) => WithInterval(alpha, CpuBackend.Light());
 
     /// <summary>An ensemble of the same members with the width its combined answers are worth, answered for the calibration rows on the engine handed in.</summary>
     /// <param name="alpha">The share of rows allowed to land outside the margin: above nothing and below one. Required.</param>
@@ -331,7 +331,7 @@ public sealed class TrainedEnsemble
     /// A pipeline hands over other features than its members were trained on, a row is refused as a training row would be, or a row
     /// handed in is answered by one member and not by another.
     /// </exception>
-    public Predictions Predict(IRowSource rows) => Predict(rows, new CpuBackend());
+    public Predictions Predict(IRowSource rows) => Predict(rows, CpuBackend.Light());
 
     /// <summary>What the ensemble predicts for rows that arrived after training, in the answer's own units, on the engine handed in.</summary>
     /// <param name="rows">The rows, without the answer: it is what is being asked.</param>
@@ -412,7 +412,7 @@ public static partial class EnsembleExtensions
 
             TrainedNetwork[] trained = [.. members.Select(step => prepared.Train(step, engines, cancellation))];
 
-            return TrainedEnsemble.Of(trained, blend).Measured(at => new Chunking((engines ?? new Engines()).Named(members[at].Engine), members[at].Batch));
+            return TrainedEnsemble.Of(trained, blend).Measured(at => new Chunking(engines.Backend(members[at].Engine), members[at].Batch));
         }
     }
 }

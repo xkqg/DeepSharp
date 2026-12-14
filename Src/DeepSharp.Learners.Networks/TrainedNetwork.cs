@@ -104,7 +104,7 @@ public sealed class TrainedNetwork
     /// at least 1−α, as long as the rows are exchangeable with the calibration rows. It is the same on every row. Training the
     /// network further gives a new network, which has no interval: its errors are no longer those these were worked out from.
     /// </remarks>
-    public TrainedNetwork WithInterval(double alpha) => WithInterval(alpha, new CpuBackend());
+    public TrainedNetwork WithInterval(double alpha) => WithInterval(alpha, CpuBackend.Light());
 
     /// <summary>A network of the same numbers with the width its answers are worth, answered for the calibration rows on the engine handed in.</summary>
     /// <param name="alpha">The share of rows allowed to land outside the margin: above nothing and below one. Required.</param>
@@ -146,7 +146,7 @@ public sealed class TrainedNetwork
     /// The light engine is the one that ships with DeepSharp and needs nothing installed — the one a run takes when its
     /// options name none. <see cref="Predict(IRowSource, ITensorBackend)"/> serves on another, and answers alike.
     /// </remarks>
-    public Predictions Predict(IRowSource rows) => Predict(rows, new CpuBackend());
+    public Predictions Predict(IRowSource rows) => Predict(rows, CpuBackend.Light());
 
     /// <summary>What the network predicts for rows that arrived after training, in the answer's own units, on the engine handed in.</summary>
     /// <param name="rows">The rows, without the answer: it is what is being asked.</param>

@@ -148,13 +148,13 @@ internal sealed class Walk(Course course, WalkMode mode, SourceFolder folder)
 
             foreach (var part in Part.Counted)
             {
-                seen.Learned($"rows.{part.Word()}", parts.Count(each => each == part));
+                seen.Learned($"rows.{part.Word()}", parts.CountOf(part));
             }
 
             // Only a split that keeps rows apart, or sets rows aside, says how many: every other one writes what it always wrote.
             foreach (var part in Part.CountedWhenKept.Where(part => parts.Contains(part)))
             {
-                seen.Learned($"rows.{part.Word()}", parts.Count(each => each == part));
+                seen.Learned($"rows.{part.Word()}", parts.CountOf(part));
             }
 
             // A source that leaves rows out says how many beside what each part holds: rows a join found no partner for
@@ -235,7 +235,7 @@ internal sealed class Walk(Course course, WalkMode mode, SourceFolder folder)
         if (Array.IndexOf(parts, Part.Undivided) is >= 0 and var undivided)
         {
             throw new InvalidOperationException(
-                $"'{verb}' left row {table.Identities[undivided].ReadAt + 1} undivided, and a split puts every row in a part of its own dealing.");
+                $"'{verb}' left row {table.Identities[undivided].Number} undivided, and a split puts every row in a part of its own dealing.");
         }
 
         var copyOf = RowKey.FirstOfEach([.. table.Identities.Select(identity => identity.Key)]);
@@ -245,7 +245,7 @@ internal sealed class Walk(Course course, WalkMode mode, SourceFolder folder)
             var first = copyOf[row];
 
             throw new InvalidOperationException(
-                $"'{verb}' put rows {table.Identities[first].ReadAt + 1} and {table.Identities[row].ReadAt + 1}, two copies of one record, "
+                $"'{verb}' put rows {table.Identities[first].Number} and {table.Identities[row].Number}, two copies of one record, "
                 + $"in {parts[first].Word()} and {parts[row].Word()}: a copy measured on is a copy learned from.");
         }
     }

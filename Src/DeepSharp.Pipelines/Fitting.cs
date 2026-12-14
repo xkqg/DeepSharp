@@ -246,7 +246,7 @@ public sealed partial class PreparedData
     /// <summary>How many rows landed in one split.</summary>
     /// <param name="part">The part to count.</param>
     /// <returns>The number of rows.</returns>
-    public int CountIn(Part part) => Parts.Count(each => each == part);
+    public int CountIn(Part part) => Parts.CountOf(part);
 
     /// <summary>
     /// The columns a column of words was written down as, one for each category: what a layer that reads a category from its

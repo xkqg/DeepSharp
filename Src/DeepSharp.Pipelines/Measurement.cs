@@ -278,7 +278,7 @@ internal sealed class Measurement
                 if (Array.IndexOf(model.Actual[row], 0.0) is var column and >= 0)
                 {
                     throw new InvalidOperationException(
-                        $"Row {readAt[row] + 1}: '{_output.Answers[column]}' is nought, and mape measures each error as a share of its answer, which nought has none of: "
+                        $"Row {RowIdentity.NumberAt(readAt[row])}: '{_output.Answers[column]}' is nought, and mape measures each error as a share of its answer, which nought has none of: "
                         + "scikit-learn divides by the smallest number above nought instead, which makes this row's error as large as a number gets. Measure it with mae or rmse.");
                 }
             }
@@ -334,7 +334,7 @@ internal sealed class Measurement
                     throw new ArgumentException(
                         string.Create(
                             CultureInfo.InvariantCulture,
-                            $"Row {readAt[row] + 1}: the prediction for '{_output.Answers[column]}' comes back as {predicted[row][column]}, which is not a finite number, and nothing measures it."),
+                            $"Row {RowIdentity.NumberAt(readAt[row])}: the prediction for '{_output.Answers[column]}' comes back as {predicted[row][column]}, which is not a finite number, and nothing measures it."),
                         "predictions");
                 }
             }
@@ -354,14 +354,14 @@ internal sealed class Measurement
             {
                 throw new InvalidOperationException(string.Create(
                     CultureInfo.InvariantCulture,
-                    $"Row {readAt[row] + 1}: its {what} hold {below}, below nought, and {measures} compare shares, none of which is below nought."));
+                    $"Row {RowIdentity.NumberAt(readAt[row])}: its {what} hold {below}, below nought, and {measures} compare shares, none of which is below nought."));
             }
 
             if (rows[row].Sum() is 0 || (ordered && rows[row].Take(_output.InTheOrder()).Sum() is 0))
             {
                 throw new InvalidOperationException(string.Create(
                     CultureInfo.InvariantCulture,
-                    $"Row {readAt[row] + 1}: its {what} add up to nought{(ordered ? " in the order" : string.Empty)}, so they are no shares of anything, and {measures} compare shares."));
+                    $"Row {RowIdentity.NumberAt(readAt[row])}: its {what} add up to nought{(ordered ? " in the order" : string.Empty)}, so they are no shares of anything, and {measures} compare shares."));
             }
         }
     }
@@ -375,7 +375,7 @@ internal sealed class Measurement
             {
                 throw new InvalidOperationException(string.Create(
                     CultureInfo.InvariantCulture,
-                    $"Row {readAt[row] + 1} of '{_output.Answers[column]}' is {actual[row][column]}, and the report counts classes, each nought or one, with {_report.Metrics.Where(MetricExtensions.CountsClasses).Listed()}: an amount is measured with rmse, mae or r2."));
+                    $"Row {RowIdentity.NumberAt(readAt[row])} of '{_output.Answers[column]}' is {actual[row][column]}, and the report counts classes, each nought or one, with {_report.Metrics.Where(MetricExtensions.CountsClasses).Listed()}: an amount is measured with rmse, mae or r2."));
             }
 
             var held = actual[row].Count(value => value > 0.5);
@@ -384,7 +384,7 @@ internal sealed class Measurement
             {
                 throw new InvalidOperationException(string.Create(
                     CultureInfo.InvariantCulture,
-                    $"Row {readAt[row] + 1} holds {held} of {_output.Answers.Quoted()} as one, and '{_output.Verb}' says a row holds {_output.Ones}."));
+                    $"Row {RowIdentity.NumberAt(readAt[row])} holds {held} of {_output.Answers.Quoted()} as one, and '{_output.Verb}' says a row holds {_output.Ones}."));
             }
         }
     }

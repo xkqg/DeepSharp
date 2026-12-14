@@ -158,7 +158,7 @@ internal static class SplitPlacement
             column.TextAt(row) ?? throw new InvalidOperationException(
                 string.Create(
                     CultureInfo.InvariantCulture,
-                    $"Row {table.Identities[row].ReadAt + 1} has no '{column.Name}': the id names every row it is carried with, so a gap there is refused. Fill it in the rows, or drop the rows without one."));
+                    $"Row {table.Identities[row].Number} has no '{column.Name}': the id names every row it is carried with, so a gap there is refused. Fill it in the rows, or drop the rows without one."));
 
         /// <summary>Rows in the order of a digest of the seed and what each row says — or, when a step ranks by the declared id, of the seed and the id, with the whole record only to break a tie.</summary>
         /// <param name="rows">The rows to rank.</param>

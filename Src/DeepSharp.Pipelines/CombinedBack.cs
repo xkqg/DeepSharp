@@ -134,7 +134,7 @@ internal static class CombinedBackExtensions
         var other = members.Pipelines[without];
         var there = Enumerable.Range(0, other.Table.RowCount).Where(each => keys[firstHoldsIt ? 1 : 0][each] == key).Select(each => (Part?)other.Parts[each]).FirstOrDefault();
 
-        return new PlacedRow(holder, without, held.Table.Identities[row].ReadAt + 1, there);
+        return new PlacedRow(holder, without, held.Table.Identities[row].Number, there);
     }
 
     /// <summary>A row two members set aside apart.</summary>

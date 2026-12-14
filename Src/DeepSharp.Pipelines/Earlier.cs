@@ -146,7 +146,7 @@ internal static class EarlierFit
                     places[row][at] = columns[at] switch
                     {
                         _ when columns[at].IsMissing(row) => throw new InvalidOperationException(
-                            $"Row {table.Identities[row].ReadAt + 1} has no '{orderBy[at]}', so nothing says which rows came before it."),
+                            $"Row {table.Identities[row].Number} has no '{orderBy[at]}', so nothing says which rows came before it."),
                         Column<DateTime> moments => (moments[row]!.Value - DateTime.UnixEpoch).TotalDays,
                         Column<long> whole => whole[row]!.Value,
                         _ => ((Column<double>)columns[at])[row]!.Value,
@@ -164,7 +164,7 @@ internal static class EarlierFit
             var values = table.NumbersOf(columns.Value);
             var keys = table[columns.Key];
             var order = table.PlacesBy(columns.OrderBy);
-            var kept = Enumerable.Range(0, table.RowCount).Where(row => parts.IsTraining(row) && values[row] is { } x && double.IsFinite(x) && !keys.IsMissing(row)).ToArray();
+            var kept = Enumerable.Range(0, table.RowCount).Where(row => parts.IsTraining(row) && values[row].IsFiniteNumber && !keys.IsMissing(row)).ToArray();
             var learned = new FittedStepValues();
 
             learned.Learned("prior", prior);

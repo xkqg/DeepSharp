@@ -58,7 +58,7 @@ internal readonly record struct WhatIsSaid(Shape? Example, IReadOnlyDictionary<s
         }
 
         var handed = new Dictionary<string, Shape>(StringComparer.Ordinal);
-        var pass = Pass.Evaluation(new CpuBackend());
+        var pass = Pass.Evaluation(CpuBackend.Light());
         var reaching = Tensor.Zeros(new Shape([1, .. example.Axes]));
 
         foreach (var placed in layers)

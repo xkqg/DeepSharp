@@ -158,8 +158,8 @@ public sealed class FitOptions
     public ITensorBackend Backend
     {
         get;
-        init => field = value ?? new CpuBackend();
-    } = new CpuBackend();
+        init => field = value ?? CpuBackend.Light();
+    } = CpuBackend.Light();
 
     /// <summary>Where a checkpoint goes at the end of an epoch, and which epochs keep one; none, unless said.</summary>
     public Checkpoints? Checkpoints { get; init; }

@@ -626,13 +626,11 @@ public sealed record ProfileStep : IPipelineStep<ProfileStep>, IProducesEvidence
         // has none, and so never above anything.
         public RankedPair Against(Numbers earlier, int[] measured)
         {
-            int[] both = [.. measured.Where(row => Finite(Values[row]) && Finite(earlier.Values[row]))];
+            int[] both = [.. measured.Where(row => Values[row].IsFiniteNumber && earlier.Values[row].IsFiniteNumber)];
             var coefficient = both.Select(row => Values[row]!.Value).ToArray().SpearmanWith(both.Select(row => earlier.Values[row]!.Value).ToArray());
 
             return new RankedPair(Name, earlier.Name, coefficient, both.Length);
         }
-
-        private static bool Finite(double? value) => value is { } number && double.IsFinite(number);
     }
 
     // Two columns, the one after the other, the coefficient between them and the rows it was worked out over.

@@ -25,7 +25,46 @@ public sealed class OneOwnerForEachRuleTests
     {
         ["Rows are gathered by their keys only beside RowKey, so two pipelines' rows are the same rows by RowSameness alone"] =
             new(GathersRowKeys, ["Src/DeepSharp.Pipelines/RowIdentity.cs"]),
+        ["The light engine is made by CpuBackend.Light alone, so which engine a run takes when none is named is said once"] =
+            new(root => Creations(root, "CpuBackend"), ["Src/DeepSharp/Tensors/CpuBackend.cs"]),
+        ["A run's engines are made where the names are resolved, so a study hands one set of engines to every trial"] =
+            new(root => Creations(root, "Engines"), ["Src/DeepSharp.Learners.Networks/DeclaredNetwork.cs"]),
+        ["The seed a declaration takes when it names none is DeclaredSeeds.Run alone"] =
+            new(root => root.DescendantTokens().Where(token => token.IsKind(SyntaxKind.NumericLiteralToken) && token.ValueText == "20260929").Select(token => token.Parent!),
+                ["Src/DeepSharp.Pipelines/DeclaredSeeds.cs"]),
+        ["Which rows a part holds is asked of RowsOf and CountOf alone, however the rows are labelled"] =
+            new(HoldsRowsOfAPart, ["Src/DeepSharp.Pipelines/Part.cs"]),
+        ["A cell holds a finite number by IsFiniteNumber alone"] =
+            new(WritesFiniteNumber, ["Src/DeepSharp.Pipelines/TrainingValues.cs"]),
+        ["The number a person reads for a row is RowIdentity.Number alone, the place it was read at and one more"] =
+            new(root => root.DescendantNodes().OfType<BinaryExpressionSyntax>().Where(IsPlacePlusOne), ["Src/DeepSharp.Pipelines/RowIdentity.cs"]),
     };
+
+    // A construction of the named type with nothing handed to it: the default of that type, made again.
+    private static IEnumerable<SyntaxNode> Creations(SyntaxNode root, string type) =>
+        root.DescendantNodes().OfType<ObjectCreationExpressionSyntax>()
+            .Where(node => node.Type.ToString() == type && node.ArgumentList?.Arguments.Count == 0 && node.Initializer is null);
+
+    // parts[row] == part, or each == part inside a count of them.
+    private static IEnumerable<SyntaxNode> HoldsRowsOfAPart(SyntaxNode root) =>
+        root.DescendantNodes().OfType<BinaryExpressionSyntax>().Where(node =>
+            node.IsKind(SyntaxKind.EqualsExpression) && node.Right.ToString() == "part"
+            && (node.Left.ToString() == "each" || node.Left is ElementAccessExpressionSyntax { ArgumentList.Arguments: [{ Expression: IdentifierNameSyntax { Identifier.ValueText: "row" } }] }));
+
+    // value is { } number && double.IsFinite(number), however many conditions stand about it.
+    private static IEnumerable<SyntaxNode> WritesFiniteNumber(SyntaxNode root) =>
+        root.DescendantNodes().OfType<InvocationExpressionSyntax>().Where(call =>
+            call.Expression.ToString() == "double.IsFinite" && call.ArgumentList.Arguments.Count == 1
+            && AllOfTheAnd(call).DescendantNodes().OfType<IsPatternExpressionSyntax>().Any(
+                pattern => pattern.Pattern.ToString() == $"{{ }} {call.ArgumentList.Arguments[0]}"));
+
+    private static SyntaxNode AllOfTheAnd(SyntaxNode node) =>
+        node.Parent is BinaryExpressionSyntax parent && parent.IsKind(SyntaxKind.LogicalAndExpression) ? AllOfTheAnd(parent) : node;
+
+    // x.ReadAt + 1, or readAt[row] + 1, or readAt + 1.
+    private static bool IsPlacePlusOne(BinaryExpressionSyntax node) =>
+        node.IsKind(SyntaxKind.AddExpression) && node.Right.ToString() == "1"
+        && (node.Left.ToString().EndsWith("ReadAt", StringComparison.Ordinal) || node.Left.ToString().StartsWith("readAt", StringComparison.Ordinal) || node.Left.ToString() == "landsAt");
 
     /// <summary>The rules, by name.</summary>
     public static TheoryData<string> Named => [.. Rules.Keys];

@@ -102,7 +102,7 @@ public sealed record CorrelationStep : IPipelineStep<CorrelationStep>, IProduces
         var measured = view.MeasuredRows();
 
         var complete = measured
-            .Where(row => values.All(column => column[row] is { } value && double.IsFinite(value)))
+            .Where(row => values.All(column => column[row].IsFiniteNumber))
             .Select(row => values.Select(column => column[row]!.Value).ToArray())
             .ToArray();
 

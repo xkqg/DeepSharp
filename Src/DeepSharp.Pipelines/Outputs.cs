@@ -358,7 +358,7 @@ public sealed record DistributionStep : IPipelineStep<DistributionStep>, IMakesT
             {
                 throw new InvalidOperationException(string.Create(
                     CultureInfo.InvariantCulture,
-                    $"Row {table.Identities[row].ReadAt + 1} says '{ScaleBy}' is {total}, and a whole of nought has no shares for '{Remainder}' to be what is left of."));
+                    $"Row {table.Identities[row].Number} says '{ScaleBy}' is {total}, and a whole of nought has no shares for '{Remainder}' to be what is left of."));
             }
 
             // A count is counted, so a whole a millionth short of its bands is the rounding of how it was written down.
@@ -366,7 +366,7 @@ public sealed record DistributionStep : IPipelineStep<DistributionStep>, IMakesT
             {
                 throw new InvalidOperationException(string.Create(
                     CultureInfo.InvariantCulture,
-                    $"Row {table.Identities[row].ReadAt + 1} holds {counted} in its bands, more than the {total} '{ScaleBy}' says there were: what is left would be below nothing, which is no share of anything."));
+                    $"Row {table.Identities[row].Number} holds {counted} in its bands, more than the {total} '{ScaleBy}' says there were: what is left would be below nothing, which is no share of anything."));
             }
 
             for (var band = 0; band < counts.Length; band++)
@@ -413,7 +413,7 @@ public sealed record DistributionStep : IPipelineStep<DistributionStep>, IMakesT
         ScaleBy is null
             ? value
             : value * (row[ScaleBy] ?? throw new InvalidOperationException(
-                $"Row {row.ReadAt + 1} has no '{ScaleBy}', so its shares cannot come back as how many fell in each."));
+                $"Row {RowIdentity.NumberAt(row.ReadAt)} has no '{ScaleBy}', so its shares cannot come back as how many fell in each."));
 
     /// <inheritdoc />
     /// <remarks>With a remainder, every band holds a share of a number where it stands, and what is left is one more column.</remarks>
@@ -720,7 +720,7 @@ public sealed record AheadStep : IPipelineStep<AheadStep>, IMakesTheAnswer, IRea
         As == AheadAs.Value
             ? value
             : (row[Column] ?? throw new InvalidOperationException(
-                $"Row {row.ReadAt + 1} has no '{Column}', so a return on it cannot come back as a value.")) * (1 + value);
+                $"Row {RowIdentity.NumberAt(row.ReadAt)} has no '{Column}', so a return on it cannot come back as a value.")) * (1 + value);
 
     /// <inheritdoc />
     public ColumnState After(ColumnState before)

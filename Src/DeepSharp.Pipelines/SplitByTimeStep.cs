@@ -168,7 +168,7 @@ public sealed record SplitByTimeStep : ISplitStep, IDividesInTime, IPipelineStep
 
         foreach (var part in Part.Dealt)
         {
-            var rows = Enumerable.Range(0, table.RowCount).Where(row => parts[row] == part).Order(when).ToArray();
+            var rows = parts.RowsOf(part).Order(when).ToArray();
 
             if (rows.Length > 0)
             {

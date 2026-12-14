@@ -339,10 +339,10 @@ public sealed class Pipeline
                 throw new InvalidOperationException(chain.Ahead == 0
                     ? string.Create(
                         CultureInfo.InvariantCulture,
-                        $"The way back for '{answer}' does not lead back: row {readAt + 1} was {was}, became {is_}, and comes back as {back}. A prediction from this pipeline would be in units nobody can name.")
+                        $"The way back for '{answer}' does not lead back: row {RowIdentity.NumberAt(readAt)} was {was}, became {is_}, and comes back as {back}. A prediction from this pipeline would be in units nobody can name.")
                     : string.Create(
                         CultureInfo.InvariantCulture,
-                        $"The way back for '{answer}' does not lead back: the answer on row {readAt + 1} is {is_} and comes back as {back}, where row {landsAt + 1}, {chain.Ahead} rows later, was {was}. A prediction from this pipeline would be in units nobody can name."));
+                        $"The way back for '{answer}' does not lead back: the answer on row {RowIdentity.NumberAt(readAt)} is {is_} and comes back as {back}, where row {RowIdentity.NumberAt(landsAt)}, {chain.Ahead} rows later, was {was}. A prediction from this pipeline would be in units nobody can name."));
             }
         }
     }

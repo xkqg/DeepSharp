@@ -97,7 +97,7 @@ public sealed class PipelineView
 
     /// <summary>The rows everything here is measured on, by their place in the table, in row order.</summary>
     /// <returns>The place of every measured row.</returns>
-    internal int[] MeasuredRows() => [.. Enumerable.Range(0, Table.RowCount).Where(row => Standings[row] == Measured)];
+    internal int[] MeasuredRows() => Standings.RowsOf(Measured);
 }
 
 /// <summary>What a view knows of the declaration beyond the rows: the answers, the order, and which rows are measured.</summary>

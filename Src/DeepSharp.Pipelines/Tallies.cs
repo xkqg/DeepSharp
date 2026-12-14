@@ -51,7 +51,7 @@ internal abstract record Tally
             ? [.. Enumerable.Range(0, table.RowCount).Select(row => moments[row] is { } moment ? (moment - DateTime.UnixEpoch).TotalDays : (double?)null)]
             : table.NumbersOf(column);
         var values = rows.Select(row => numbers[row]);
-        double[] held = [.. values.Where(value => value is { } number && double.IsFinite(number)).Select(value => value!.Value)];
+        double[] held = [.. values.Where(value => value.IsFiniteNumber).Select(value => value!.Value)];
 
         return NumbersTallied.Of(held, rows.Count - held.Length);
     }
