@@ -113,6 +113,9 @@ internal sealed class Ensemble
     /// <summary>How the members' answers become one.</summary>
     internal Blend Blend { get; }
 
+    /// <summary>Which validation rows the members are measured on together: those every member set aside alike, unless they are the members of an ensemble across folds.</summary>
+    internal EnsembleValidation Validation { get; init; }
+
     /// <summary>What each number of a row's answers stands for, as every member answers it.</summary>
     internal IReadOnlyList<string> Answers => First.Declaration.Output!.Answers;
 
@@ -163,27 +166,24 @@ internal sealed class Ensemble
                 [.. parts.Select(part => member.Predicted(member.Serving.Prepared.Batch(part, member.Serving.Needs), chunking(at)))])),
         ];
 
-        return Measurement.OfEnsemble(said, Blend, interval);
+        return Measurement.OfEnsemble(said, Blend, interval, Validation);
     }
 
-    /// <summary>The measures again, with the interval's margins, when the report names the coverage or the width of one; as they were otherwise.</summary>
-    /// <param name="chunking">Where every member answers.</param>
-    /// <param name="interval">The interval the ensemble was just given.</param>
-    /// <param name="measures">The measures it had.</param>
-    /// <returns>The measures.</returns>
-    internal EnsembleMeasures? Remeasured(Chunking chunking, ConformalInterval interval, EnsembleMeasures? measures) =>
-        First.Declaration.Report is { } report && report.NamesAnInterval() ? Measured(_ => chunking, interval) : measures;
-
-    /// <summary>The width the ensemble's combined answers are worth, worked out on the rows every member set aside to calibrate on.</summary>
+    /// <summary>
+    /// The width the ensemble's combined answers are worth, worked out on the rows every member set aside to calibrate on, and its
+    /// measures again with the interval's margins when the report names the coverage or the width of one; as they were otherwise.
+    /// </summary>
     /// <param name="alpha">The share of rows allowed to land outside the margin.</param>
     /// <param name="chunking">Where every member answers.</param>
-    /// <returns>The interval.</returns>
+    /// <param name="measures">The measures the ensemble had.</param>
+    /// <returns>The interval, and the measures.</returns>
     /// <exception cref="ArgumentOutOfRangeException">The level is not above nothing and below one.</exception>
     /// <exception cref="InvalidOperationException">
     /// No rows are set aside to calibrate on, they are too few for the level, the answers are classes, or members set them aside apart.
     /// </exception>
-    internal ConformalInterval IntervalOf(double alpha, Chunking chunking) =>
-        Conformal.Of(
+    internal Calibration Calibrated(double alpha, Chunking chunking, EnsembleMeasures? measures)
+    {
+        var interval = Conformal.Of(
             [
                 .. Members.Select(member => new MemberPredictions(
                     member.Serving.Prepared,
@@ -191,6 +191,9 @@ internal sealed class Ensemble
             ],
             Blend,
             alpha);
+
+        return new(interval, First.Declaration.Report is { } report && report.NamesAnInterval() ? Measured(_ => chunking, interval) : measures);
+    }
 
     /// <summary>What the ensemble answers for rows that arrived after training: each member served through its own pipeline, and the answers combined.</summary>
     /// <param name="rows">The rows, without the answer.</param>
@@ -234,6 +237,11 @@ internal sealed class Ensemble
 
         return $"{output.Answers.Quoted()} as '{output.Verb}'";
     }
+
+    /// <summary>An ensemble's interval, and its measures with it.</summary>
+    /// <param name="Interval">The width its combined answers are worth.</param>
+    /// <param name="Measures">Its measures, with the interval's margins where the report names them.</param>
+    internal readonly record struct Calibration(ConformalInterval Interval, EnsembleMeasures? Measures);
 
     /// <summary>Members that one replay serves: one fit of one pipeline, handing its features over for one need.</summary>
     /// <param name="Behind">The digest of the fit.</param>

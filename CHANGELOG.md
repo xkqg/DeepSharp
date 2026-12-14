@@ -46,6 +46,23 @@ its newest release. The flock team's eighth letter is answered in the same relea
 
 ### Added
 
+- **An ensemble across folds.** `TrainedEnsemble.AcrossFolds(fold => pipeline, 5, step)` trains one declared network on every
+  fold of a pipeline, each behind the fold's own fit, and keeps them as one ensemble: cross-validation whose networks answer
+  together instead of being thrown away once measured. Every fold sets the same test rows aside, so the ensemble is measured
+  there as any ensemble is. Its validation rows are measured out of fold: each is answered by the one member that held it out,
+  never by one that learned it. A report that measures the training rows, which no row is every member's, is refused by name,
+  and so are folds that hold a row out another fold did not learn from. `study.TrainEnsemble(candidate, folds, answer)` does
+  the same for a study's own models, the member at a place trained on the fold at that place. It costs a training for every
+  fold: search with one network, then bag the winner across the folds.
+
+- **Members stopped together.** `new EnsembleOptions { StoppedTogether = true, Parallelism = 3 }` trains an ensemble's members
+  side by side, epoch by epoch, judges them together once every one has stepped the epoch, and stops them together as the first
+  member's stopping says. A watched measure is taken as the ensemble is measured: behind one pipeline, of the members' combined
+  answer on the validation rows they share; across folds, out of fold. A validation loss is the mean of the members' own. Each
+  member still learns from its own rows alone, the same to the last bit however many step at once, and is never judged on a row
+  it learned from. `JointFit` does the same for compiled networks of your own, each a `JointMember` with its own rows and run;
+  `EpochJudge.Judged(members)` is what a judge makes of them together.
+
 - **A weight for each row, declared once.** `schema.Weight("Birds")` says a column is how much each row counts — how many
   birds a row of a flock stands for. It is never a feature and nothing learns from it: it is handed over beside the answers
   (`Batch.Weights`), counted in every loss a network trains by and in the validation loss that picks its epoch, in the
@@ -81,6 +98,16 @@ its newest release. The flock team's eighth letter is answered in the same relea
   falls in. A test holds every decision to Optuna 5.0.0's own; Optuna sends a trial to its bracket by a hash of the study's
   name, which a study here does not have, so here the trial's number decides. A pruner now hears which trial it is judging
   (`Progress.Trial`).
+
+- **A study that learns where to look.** `Sampler = new ForestSampler(seed: 11)` tries, after its first ten trials (`Startup`),
+  each of which is random search's own, the candidate that a forest of ten regression trees grown on the trials so far expects
+  to improve most on the best score — SMAC's search, written here. A whole number, a word and a setting drawn only under
+  another's choice are each one cut of a tree. The same seed and the same finished trials give the same candidate to the bit,
+  so a study gone on from its earlier trials is the study that never stopped; it reads the trials before each, so a study
+  tries its trials one after another, and a study judged by `Objectives` is refused by name. On a bowl of three numbers its
+  best after 40 trials averaged half of random search's over twenty seeds; after 15 it was no better. `NormalDistribution`
+  holds the standard normal's probability below a number, its density and the error function the light engine's `Erf`
+  reads.
 
 - **Early stopping watches the number you choose.** `EarlyStopping.Watching` takes an `EpochJudge` — Keras's `monitor` and
   `mode`: the validation loss unless said (`ValidationLossJudge`, the run as it always was, to the bit), a measure a report

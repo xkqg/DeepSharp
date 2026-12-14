@@ -85,8 +85,8 @@ public sealed class ModelEnsemble<TModel>
     /// </exception>
     public ModelEnsemble<TModel> WithInterval(double alpha)
     {
-        var interval = _core.IntervalOf(alpha, default);
+        var calibrated = _core.Calibrated(alpha, default, Measures);
 
-        return new ModelEnsemble<TModel>(Members, _core) { Interval = interval, Measures = _core.Remeasured(default, interval, Measures) };
+        return new ModelEnsemble<TModel>(Members, _core) { Interval = calibrated.Interval, Measures = calibrated.Measures };
     }
 }

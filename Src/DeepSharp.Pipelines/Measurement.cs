@@ -28,6 +28,12 @@ internal sealed class Measurement
     // The measures taken: those the report names, but for the coverage and width of an interval when the model gave none.
     private IReadOnlyList<Metric> Metrics { get; init; }
 
+    // The interval an ensemble measured here was given, whose margins every part it measures is measured with; nothing for none.
+    private ConformalInterval? Interval { get; init; }
+
+    // Which validation rows an ensemble measured here is measured on together.
+    private EnsembleValidation Validation { get; init; }
+
     /// <summary>The measures of these predictions, as the pipeline's report declares them.</summary>
     /// <param name="prepared">The run.</param>
     /// <param name="predictions">What a model predicted, for each part the report names.</param>
@@ -70,41 +76,88 @@ internal sealed class Measurement
     /// <param name="members">Each member's pipeline, and what it predicted for each part the first member's report names.</param>
     /// <param name="blend">How the members' answers become one.</param>
     /// <param name="interval">The interval the ensemble was given, when it has one.</param>
+    /// <param name="validation">Which validation rows the members are measured on together.</param>
     /// <returns>The ensemble's measures and each member's.</returns>
+    /// <exception cref="InvalidOperationException">
+    /// Members set the rows of a part apart; members across folds hold a fold's row out that another member did not learn; or the
+    /// report of members across folds measures the training rows, which are no row every member learned from.
+    /// </exception>
     /// <remarks>
     /// Each member is measured alone by its own pipeline's report, on its own rows; the ensemble by the first member's report, on
     /// the rows of each part every member set aside alike, each member's answers brought back through its own pipeline and put in
-    /// the first member's order of rows before they meet.
+    /// the first member's order of rows before they meet. Members across folds are measured on validation out of fold: each row
+    /// answered by the one member that held it out, the folds joined one after another.
     /// </remarks>
-    public static EnsembleMeasures OfEnsemble(IReadOnlyList<MemberPredictions> members, Blend blend, ConformalInterval? interval)
+    public static EnsembleMeasures OfEnsemble(IReadOnlyList<MemberPredictions> members, Blend blend, ConformalInterval? interval, EnsembleValidation validation)
     {
         blend.ThrowIfUndefined();
         members.ThrowIfFewerThanTwo("members", "measure one model's predictions with Measure", nameof(members));
 
-        // Every member is measured alone first, which holds its predictions to the part's own rows in their order.
-        Measures[] alone = [.. members.Select(member => Of(member.Prepared, member.Parts))];
-
         var prepared = members[0].Prepared;
         var report = prepared.Declaration.Report!;
-        IReadOnlyList<PreparedData> pipelines = [.. members.Select(member => member.Prepared)];
 
-        foreach (var part in report.Parts.Distinct())
+        if (validation == EnsembleValidation.OutOfFold && report.Parts.Contains(Part.Train))
         {
-            pipelines.ThrowIfTheyMeasureApart(part);
+            throw new InvalidOperationException(
+                "Each member of an ensemble across folds learned from other rows, so no training row is every member's, and the report measures 'train': "
+                + "measure the ensemble on 'validation', where each row is answered by the one member that held it out, and on 'test'.");
         }
 
-        var output = prepared.Declaration.Output!;
-        var measurement = new Measurement(prepared, report, output, Average(prepared)) { Metrics = EffectiveMetrics(report, interval is not null) };
-        var given = members.Select(member => Given(report, member.Parts)).ToArray();
+        // Every member is measured alone first, which holds its predictions to the part's own rows in their order.
+        Measures[] alone = [.. members.Select(member => Of(member.Prepared, member.Parts))];
+        var measurement = new Measurement(prepared, report, prepared.Declaration.Output!, Average(prepared))
+        {
+            Metrics = EffectiveMetrics(report, interval is not null),
+            Interval = interval,
+            Validation = validation,
+        };
 
-        PartMeasures OnPart(Part part) =>
-            measurement.On(
-                part,
-                given[0][part] with { Margins = interval?.Margins },
-                () => blend.CombinedBack(members, part, output.Ones));
-
-        return new EnsembleMeasures(new Measures(new ReportedAs(measurement.Metrics, report.Shown), prepared, [.. report.Parts.Select(OnPart)], null), alone, blend);
+        return new EnsembleMeasures(measurement.Together(members, blend), alone, blend);
     }
+
+    /// <summary>One measure of several members' answers for their validation rows together, as a joint fit's judge takes it.</summary>
+    /// <param name="members">Each member's pipeline, and what it predicted for its validation rows.</param>
+    /// <param name="metric">The measure: one that is a number.</param>
+    /// <param name="validation">The rows every member set aside alike, their answers averaged; or each member's own fold, answered by it alone.</param>
+    /// <returns>The measure.</returns>
+    internal static double Of(IReadOnlyList<MemberPredictions> members, Metric metric, EnsembleValidation validation)
+    {
+        var first = members[0].Prepared;
+        var measurement = new Measurement(first, new ReportStep([metric], [Part.Validation], [Shown.Numbers]), first.Declaration.Output!, Average(first))
+        {
+            Metrics = [metric],
+            Validation = validation,
+        };
+
+        return measurement.Together(members, Blend.Average).Parts[0].Values[0].Value;
+    }
+
+    // The measures of several members' answers by this measurement's report: each part on the rows every member set aside alike,
+    // their answers combined there in the answer's own units; validation, for members across folds, out of fold.
+    private Measures Together(IReadOnlyList<MemberPredictions> members, Blend blend)
+    {
+        IReadOnlyList<PreparedData> pipelines = [.. members.Select(member => member.Prepared)];
+        var given = members.Select(member => Given(_report, member.Parts)).ToArray();
+
+        PartMeasures OnPart(Part part)
+        {
+            if (part == Part.Validation && Validation == EnsembleValidation.OutOfFold)
+            {
+                pipelines.ThrowIfNotOutOfFold();
+
+                return MeasuresOf(part, AnsweredRows.Joined([.. members.Select((member, at) => Alike(member.Prepared).Rows(part, given[at][part] with { Margins = Interval?.Margins }))]));
+            }
+
+            pipelines.ThrowIfTheyMeasureApart(part);
+
+            return On(part, given[0][part] with { Margins = Interval?.Margins }, () => blend.CombinedBack(members, part, _output.Ones));
+        }
+
+        return new Measures(new ReportedAs(Metrics, _report.Shown), _prepared, [.. _report.Parts.Select(OnPart)], null);
+    }
+
+    // The same measurement of another member's run: its rows measured beside its own training rows' average.
+    private Measurement Alike(PreparedData prepared) => new(prepared, _report, _output, Average(prepared)) { Metrics = Metrics, Interval = Interval };
 
     // The report\'s measures, but for an interval\'s when the predictions came with no margins.
     private static IReadOnlyList<Metric> EffectiveMetrics(INamesTheMeasures report, bool margined) =>
@@ -192,20 +245,22 @@ internal sealed class Measurement
 
     // The measures of one part: its rows' answers and keys, checked against the rows the predictions were made for, both
     // brought back into the answer's units, and measured beside the training rows' average brought back the same way.
-    private PartMeasures On(Part part, PartPredictions given) =>
-        On(part, given, () => _prepared.BackToOriginal(given.Predictions, part));
+    private PartMeasures On(Part part, PartPredictions given) => MeasuresOf(part, Rows(part, given));
 
     // The measures of one part, the predictions brought back into the answer's units by the given hand, in the order the part
     // hands its rows over: one model's own way back, or an ensemble's members' combined.
-    private PartMeasures On(Part part, PartPredictions given, Func<IReadOnlyList<double[]>> predictedInOwnUnits)
-    {
-        var handed = Handover.AnswersOf(_prepared, part);
-        var rows = handed.Keys.Count;
+    private PartMeasures On(Part part, PartPredictions given, Func<IReadOnlyList<double[]>> predictedInOwnUnits) =>
+        MeasuresOf(part, Rows(part, given, predictedInOwnUnits));
 
-        if (rows == 0)
-        {
-            throw new InvalidOperationException($"The report measures '{Word(part)}', and it holds no rows: there is nothing to measure there.");
-        }
+    // One part's rows answered by one model through its own way back.
+    private AnsweredRows Rows(Part part, PartPredictions given) => Rows(part, given, () => _prepared.BackToOriginal(given.Predictions, part));
+
+    // One part's rows answered: their answers and the predictions in the answer's units, checked against the rows the predictions
+    // were made for, and the training rows' average brought back the same way beside them.
+    private AnsweredRows Rows(Part part, PartPredictions given, Func<IReadOnlyList<double[]>> predictedInOwnUnits)
+    {
+        var handed = _prepared.AnswersInOriginalUnits(part);
+        var rows = handed.Keys.Count;
 
         ThrowIfOtherRows(part, handed.Keys, given.Batch.Keys!);
 
@@ -218,9 +273,7 @@ internal sealed class Measurement
                 "predictions");
         }
 
-        var readAt = _prepared.ReadAtOf(part);
         var inTheOrder = _output.InTheOrder();
-        var actual = _prepared.BackToOriginal(handed.Answers!, part);
         var margins = given.Margins;
 
         if (margins is not null)
@@ -228,8 +281,17 @@ internal sealed class Measurement
             ThrowIfBadMargins(margins);
         }
 
-        var model = new Answered(actual, predictedInOwnUnits()) { InTheOrder = inTheOrder, Margins = margins, Weights = handed.Weights };
+        var model = new Answered(handed.Answers, predictedInOwnUnits()) { InTheOrder = inTheOrder, Margins = margins, Weights = handed.Weights };
         var average = new Answered(model.Actual, _prepared.BackToOriginal([.. Enumerable.Repeat(_average, rows)], part)) { InTheOrder = inTheOrder, Margins = margins, Weights = handed.Weights };
+
+        return new AnsweredRows(model, average, handed.ReadAt) { Unfamiliar = given.Unfamiliar?.Count(names => names.Count > 0) };
+    }
+
+    // The measures of one part's rows answered, each checked to be measurable by the report's measures.
+    private PartMeasures MeasuresOf(Part part, AnsweredRows answered)
+    {
+        var (model, average, readAt) = answered;
+        var rows = model.Actual.Count;
 
         ThrowIfNotFinite(model.Predicted, readAt);
 
@@ -267,7 +329,7 @@ internal sealed class Measurement
             values,
             _report.Metrics.Contains(Metric.ConfusionMatrix) ? model.Classes(ones).Confusions(average.Classes(ones), _output.Answers, ones) : [])
         {
-            UnfamiliarRows = given.Unfamiliar?.Count(names => names.Count > 0),
+            UnfamiliarRows = answered.Unfamiliar,
         };
     }
 
@@ -402,5 +464,22 @@ internal sealed class Measurement
         var words = parts.Select(part => $"'{Word(part)}'").ToArray();
 
         return words.Length == 1 ? words[0] : $"{string.Join(", ", words[..^1])} and {words[^1]}";
+    }
+
+    /// <summary>One part's rows answered: by the model and by the training rows' average, and where each row was read.</summary>
+    /// <param name="Model">The answers and what the model predicted, in the answer's units.</param>
+    /// <param name="Average">The same answers, and the training rows' average answer for each.</param>
+    /// <param name="ReadAt">Where each row was read, from nought.</param>
+    private readonly record struct AnsweredRows(Answered Model, Answered Average, int[] ReadAt)
+    {
+        // How many rows the model said it was handed a value of that it learned nothing about; nothing when it said nothing of it.
+        public int? Unfamiliar { get; init; }
+
+        // Several parts' rows as one, one after another: the folds of members across folds, each answered by its own member.
+        public static AnsweredRows Joined(IReadOnlyList<AnsweredRows> parts) =>
+            new(Answered.Joined([.. parts.Select(part => part.Model)]), Answered.Joined([.. parts.Select(part => part.Average)]), [.. parts.SelectMany(part => part.ReadAt)])
+            {
+                Unfamiliar = parts[0].Unfamiliar is null ? null : parts.Sum(part => part.Unfamiliar),
+            };
     }
 }

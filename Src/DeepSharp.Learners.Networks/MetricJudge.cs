@@ -1,6 +1,7 @@
 // Copyright (c) 2026 H.P. Gansevoort. All rights reserved.
 // Licensed under the MIT License. See LICENSE file in the project root for full license information.
 
+using System.Globalization;
 using DeepSharp.Networks;
 using DeepSharp.Pipelines;
 using DeepSharp.Tensors;
@@ -19,8 +20,9 @@ namespace DeepSharp.Learners.Networks;
 public sealed class MetricJudge : EpochJudge
 {
     private readonly Metric _metric;
-    private readonly PreparedData _prepared;
-    private readonly Batch _validation;
+    private readonly IReadOnlyList<PreparedData> _prepared;
+    private readonly Batch[] _validation;
+    private readonly EnsembleValidation _together;
 
     /// <summary>Judges every epoch by a measure of the validation rows a pipeline prepared.</summary>
     /// <param name="metric">The measure: any a report takes that is one number, so neither the confusion matrix nor an interval's coverage or width.</param>
@@ -28,9 +30,14 @@ public sealed class MetricJudge : EpochJudge
     /// <exception cref="ArgumentNullException"><paramref name="prepared"/> is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The measure is no single number of a model's answers, or none of the measures.</exception>
     public MetricJudge(Metric metric, PreparedData prepared)
+        : this(metric, [prepared ?? throw new ArgumentNullException(nameof(prepared))], EnsembleValidation.Alike)
     {
-        ArgumentNullException.ThrowIfNull(prepared);
+    }
 
+    // Judges the members of a joint fit together, each by its own pipeline's validation rows: their combined answer on the rows
+    // every member set aside alike, or each fold's rows answered by the member that held them out.
+    internal MetricJudge(Metric metric, IReadOnlyList<PreparedData> prepared, EnsembleValidation together)
+    {
         if (metric is Metric.ConfusionMatrix || metric.MeasuresAnInterval() || !Vocabulary<Metric>.Has(metric))
         {
             throw new ArgumentOutOfRangeException(
@@ -39,7 +46,8 @@ public sealed class MetricJudge : EpochJudge
 
         _metric = metric;
         _prepared = prepared;
-        _validation = prepared.Batch(Part.Validation, TrainedNetwork.FeatureNeeds);
+        _validation = [.. prepared.Select(each => each.Batch(Part.Validation, TrainedNetwork.FeatureNeeds))];
+        _together = together;
     }
 
     /// <inheritdoc />
@@ -53,9 +61,32 @@ public sealed class MetricJudge : EpochJudge
     {
         ArgumentNullException.ThrowIfNull(network);
 
-        var answered = TrainedNetwork.Answered(
-            network.Network, network.Loss, _validation.Features, new Chunking(backend, TrainedNetwork.ServingBatchSize) { Example = _validation.ExampleShape });
-
-        return Measurement.Of(_prepared, _metric, new PartPredictions(_validation, answered));
+        return Measurement.Of(_prepared[0], _metric, Answered(network, 0, backend));
     }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// A judge made for one pipeline measures its validation rows alone, so it judges one member: the rows another member set aside
+    /// may be rows the first learned from.
+    /// </remarks>
+    /// <exception cref="ArgumentException">There is not one member for each pipeline this judge was made for.</exception>
+    public override double Judged(IReadOnlyList<JudgedMember> members)
+    {
+        ArgumentNullException.ThrowIfNull(members);
+
+        if (members.Count != _prepared.Count)
+        {
+            throw new ArgumentException(
+                string.Create(CultureInfo.InvariantCulture, $"This judge measures the validation rows of {_prepared.Count} pipeline(s), one for each member, and {members.Count} members are judged: a member is never judged on rows another set aside, which it may have learned from."),
+                nameof(members));
+        }
+
+        return Measurement.Of([.. members.Select((member, at) => new MemberPredictions(_prepared[at], [Answered(member.Network, at, member.Backend)]))], _metric, _together);
+    }
+
+    // What a network answers for the validation rows of the pipeline at a place, as the report measures them.
+    private PartPredictions Answered(CompiledNetwork network, int at, ITensorBackend backend) =>
+        new(
+            _validation[at],
+            TrainedNetwork.Answered(network.Network, network.Loss, _validation[at].Features, new Chunking(backend, TrainedNetwork.ServingBatchSize) { Example = _validation[at].ExampleShape }));
 }

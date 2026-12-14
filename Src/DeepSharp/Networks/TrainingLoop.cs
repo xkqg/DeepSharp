@@ -8,6 +8,92 @@ namespace DeepSharp.Networks;
 
 public sealed partial class CompiledNetwork
 {
+    // One network's run, epoch by epoch: what a fit alone and the members of a joint fit both step. It trains an epoch and judges it
+    // by its own rows; what the run is judged by over its epochs is its driver's.
+    internal sealed class Run
+    {
+        private readonly CompiledNetwork _compiled;
+        private readonly TrainingData _train;
+        private readonly TrainingData? _validation;
+        private readonly FitOptions _options;
+        private readonly Loop _loop;
+
+        // A run begun: put back where a checkpoint left it, when it goes on from one.
+        internal Run(CompiledNetwork compiled, TrainingData train, TrainingData? validation, FitOptions options)
+        {
+            (_compiled, _train, _validation, _options) = (compiled, train, validation, options);
+            _loop = new Loop(compiled, options);
+
+            if (options.ResumeFrom is { } resume)
+            {
+                Resumed = _loop.Resume(resume.State, Epochs, validation is not null);
+            }
+        }
+
+        // Every epoch run so far, those of a checkpoint gone on from first.
+        internal List<Epoch> Epochs { get; } = [];
+
+        // How far the judging had got where a checkpoint left the run; nothing for a run begun afresh.
+        internal Judgement? Resumed { get; }
+
+        // One epoch: trained at the schedule's rate, judged by the run's own judge on its validation rows, and kept. The number it
+        // was judged by; nothing without validation rows.
+        internal double? Stepped(int number)
+        {
+            var rate = _compiled.Schedule.RateAfter([.. Epochs.Select(each => each.Loss)], _compiled.Optimizer.Rate);
+            var trained = _loop.Train(_train, number, rate);
+            var judging = _validation is not null ? _loop.Evaluate(_validation, number) : (Judging?)null;
+
+            Epochs.Add(new Epoch(number, trained.Loss, judging?.Loss, rate) { Skipped = trained.Skipped, Watched = judging?.Watched });
+
+            return judging?.Watched;
+        }
+
+        // The member this run is to a joint judge: its network, its validation rows and the loss on them, on its engine.
+        internal JudgedMember Member => new(_compiled, _validation!, Epochs[^1].ValidationLoss!.Value, _options.Backend);
+
+        // What the judge makes of the network holding what its epochs are judged by: the averages, where the run judges by them.
+        internal T WhileJudged<T>(Func<T> judged) => _loop.WhileJudged(judged);
+
+        // The last epoch judged by a number its driver made of it: a joint fit's, of every member together.
+        internal void Rejudged(double watched) => Epochs[^1] = Epochs[^1] with { Watched = watched };
+
+        // Every slot as the run is judged: with the averages in the weights' place, where it judges by them.
+        internal IReadOnlyDictionary<string, Tensor> SlotsJudged() => _options.JudgedByAverage ? _loop.AveragedSlots() : _loop.Slots();
+
+        // The epoch heard: its checkpoint kept, every epoch or the best, and handed to the run's hook.
+        internal void Heard(Judgement? judgement, bool improved)
+        {
+            if (_options.Checkpoints is { } checkpoints && (!checkpoints.BestOnly || improved))
+            {
+                checkpoints.Keep(_loop.Checkpoint(Epochs, judgement));
+            }
+
+            _options.OnEpoch?.Invoke(Epochs[^1]);
+        }
+
+        // The run's end, by the stopping it was judged under: the best epoch, where that restores it, is what it ends holding — the
+        // best average, when epochs were judged by the average — and the averages take the weights' place otherwise.
+        internal History Ended(Judgement? judgement, EarlyStopping? stopping)
+        {
+            var restored = stopping is { RestoreBest: true } && judgement?.BestSlots is not null;
+
+            if (restored)
+            {
+                _loop.Restore(judgement!.BestSlots!);
+            }
+            else
+            {
+                _loop.ApplyAverages();
+            }
+
+            return new History(_options.Seed, Epochs, judgement?.BestEpoch, judgement is { Stops: true } ? Stopping.NoLongerImproving : Stopping.AllEpochsRan)
+            {
+                EpochHeld = restored ? judgement!.BestEpoch : Epochs[^1].Number,
+            };
+        }
+    }
+
     // One run of the loop: the backend, the stream and the parameters it moves, fixed for the run.
     private sealed class Loop(CompiledNetwork compiled, FitOptions options)
     {
@@ -158,11 +244,15 @@ public sealed partial class CompiledNetwork
         // The loss on rows the network is judged by — evaluation passes a batch at a time, each weighted by the rows it held — and
         // the number the run's judge makes of it: both by the averages in the weights' place, while the run judges by them, and
         // the weights put back after.
-        internal Judging Evaluate(TrainingData rows, int epoch)
+        internal Judging Evaluate(TrainingData rows, int epoch) => WhileJudged(() => Judged(rows, epoch));
+
+        // What is worked out with the network holding what its epochs are judged by: the averages in the weights' place while the
+        // run judges by them, and the weights put back after.
+        internal T WhileJudged<T>(Func<T> judged)
         {
             if (!options.JudgedByAverage || _averages.Count == 0)
             {
-                return Judged(rows, epoch);
+                return judged();
             }
 
             var weights = _averages.Keys.ToDictionary(parameter => parameter, parameter => parameter.Value);
@@ -174,7 +264,7 @@ public sealed partial class CompiledNetwork
 
             try
             {
-                return Judged(rows, epoch);
+                return judged();
             }
             finally
             {
@@ -215,16 +305,8 @@ public sealed partial class CompiledNetwork
             }
 
             var loss = total / rows.Count;
-            var watched = _judge.Judged(compiled, rows, loss, _backend);
 
-            if (!double.IsFinite(watched))
-            {
-                throw new InvalidOperationException(string.Create(
-                    CultureInfo.InvariantCulture,
-                    $"Epoch {epoch + 1} is judged by {_judge.Name}, which said {watched}, not a finite number: no epoch can be judged by it."));
-            }
-
-            return new Judging(loss, watched);
+            return new Judging(loss, _judge.Finite(_judge.Judged(compiled, rows, loss, _backend), epoch));
         }
 
         // The loss of a batch, each row by its weight: over the variants of each row, for a network that answers with several.

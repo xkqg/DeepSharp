@@ -50,6 +50,22 @@ public static class CompiledNetworkExtensions
             ArgumentNullException.ThrowIfNull(prepared);
             ArgumentNullException.ThrowIfNull(options);
 
+            var run = new NetworkRun(compiled, prepared, options);
+
+            return run.Ended(compiled.Fit(run.Member.Train, run.Member.Validation, options));
+        }
+    }
+
+    // One network's run on the rows a pipeline prepared, alone or as a member of a joint fit: its rows handed over as the loop takes
+    // them, and the network behind its pipeline it ends as, measured as the pipeline's report declares.
+    internal sealed class NetworkRun
+    {
+        private readonly PreparedData _prepared;
+        private readonly Batch _train;
+
+        // The run, refused before anything is trained when the pipeline names no answer or the loss cannot judge the one it names.
+        internal NetworkRun(CompiledNetwork compiled, PreparedData prepared, FitOptions options)
+        {
             if (prepared.Declaration.Output is null)
             {
                 throw new InvalidOperationException("This pipeline names no answer, so there is nothing to train a network on: declare its output.");
@@ -60,16 +76,25 @@ public static class CompiledNetworkExtensions
                 ThrowIfNotAlongItsOrder(distance, prepared.Declaration.Output);
             }
 
-            var train = prepared.Batch(Part.Train, TrainedNetwork.FeatureNeeds);
-            var validation = prepared.Batch(Part.Validation, TrainedNetwork.FeatureNeeds);
-            var history = compiled.Fit(Handed(train, prepared), Handed(validation, prepared), options);
-            var trainedOn = TrainedNetwork.TrainedOnOf(prepared, train, options.Seed, history.EpochHeld);
+            _prepared = prepared;
+            _train = prepared.Batch(Part.Train, TrainedNetwork.FeatureNeeds);
+            Member = new JointMember(compiled, Handed(_train, prepared), Handed(prepared.Batch(Part.Validation, TrainedNetwork.FeatureNeeds), prepared), options);
+        }
+
+        // The network, the rows it learns from and is judged by, and its run.
+        internal JointMember Member { get; }
+
+        // The network behind its pipeline once its run has ended as the history says.
+        internal TrainedNetwork Ended(History history)
+        {
+            var (compiled, options) = (Member.Network, Member.Options);
+            var trainedOn = TrainedNetwork.TrainedOnOf(_prepared, _train, options.Seed, history.EpochHeld);
             var chunking = new Chunking(options.Backend, options.BatchSize);
-            var measures = prepared.Declaration.Report is { } report
-                ? prepared.Measure([.. report.Parts.Distinct().Select(part => Predicted(compiled, prepared.Batch(part, TrainedNetwork.FeatureNeeds), chunking, trainedOn))])
+            var measures = _prepared.Declaration.Report is { } report
+                ? _prepared.Measure([.. report.Parts.Distinct().Select(part => Predicted(compiled, _prepared.Batch(part, TrainedNetwork.FeatureNeeds), chunking, trainedOn))])
                 : null;
 
-            return new TrainedNetwork(compiled.Network, compiled.Loss, prepared, trainedOn)
+            return new TrainedNetwork(compiled.Network, compiled.Loss, _prepared, trainedOn)
             {
                 History = history,
                 Measures = measures,

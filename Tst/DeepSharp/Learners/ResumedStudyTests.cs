@@ -16,23 +16,23 @@ public class ResumedStudyTests
 {
     private static readonly SearchSpace Space = new([new LogRange("rate", 1e-3, 1e-1), new WholeRange("units", 2, 8)]);
 
-    private static Study Studied(int trials) =>
-        new(Space, (candidate, network) => network
-            .Dense(candidate.Whole("units")).Relu().Dense(1)
-            .Adam(candidate.Number("rate"))
-            .BinaryCrossEntropy()
-            .Run(seed: 20260929, epochs: 2))
+    private static Study Studied(int trials, ISampler? sampler = null) =>
+        new(Space, (candidate, network) => StudyTests.SmallNetwork(candidate, network))
         {
-            Sampler = new RandomSampler(11),
+            Sampler = sampler ?? new RandomSampler(11),
             Trials = trials,
         };
 
-    [Fact]
-    public void AStudyHandedItsEarlierTrials_IsTheStudyThatNeverStopped()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AStudyHandedItsEarlierTrials_IsTheStudyThatNeverStopped(bool forest)
     {
-        var whole = Studied(5).Run(deal => StudyTests.Passengers(deal), TestContext.Current.CancellationToken);
-        var first = Studied(3).Run(deal => StudyTests.Passengers(deal), TestContext.Current.CancellationToken);
-        var resumed = Studied(5).Run(deal => StudyTests.Passengers(deal), first.Trials, TestContext.Current.CancellationToken);
+        ISampler Sampler() => forest ? new ForestSampler(11) { Startup = 2 } : new RandomSampler(11);
+
+        var whole = Studied(5, Sampler()).Run(deal => StudyTests.Passengers(deal), TestContext.Current.CancellationToken);
+        var first = Studied(3, Sampler()).Run(deal => StudyTests.Passengers(deal), TestContext.Current.CancellationToken);
+        var resumed = Studied(5, Sampler()).Run(deal => StudyTests.Passengers(deal), first.Trials, TestContext.Current.CancellationToken);
 
         Assert.Equal(whole.Trials.Select(trial => trial.Number), resumed.Trials.Select(trial => trial.Number));
         Assert.Equal(whole.Trials.Select(trial => trial.Candidate), resumed.Trials.Select(trial => trial.Candidate));

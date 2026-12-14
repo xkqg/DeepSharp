@@ -171,8 +171,13 @@ public sealed class WeightColumnTests
 
         var weighted = new Answered(rows.Actual, rows.Predicted) { Margins = [0.6], Weights = [.. copies.Select(copy => (double)copy)] }.Of(metric, 0);
         var repeated = new Answered(Repeated(rows.Actual, copies), Repeated(rows.Predicted, copies)) { Margins = [0.6] }.Of(metric, 0);
+        var half = rows.Actual.Length / 2;
+
+        // Rows joined from several sets, as an ensemble across folds joins its folds, keep every row's weight.
+        Answered Rows(Range range) => new(rows.Actual[range], rows.Predicted[range]) { Margins = [0.6], Weights = [.. copies[range].Select(copy => (double)copy)] };
 
         Assert.Equal(repeated, weighted, 12);
+        Assert.Equal(weighted, Answered.Joined([Rows(..half), Rows(half..)]).Of(metric, 0), 12);
     }
 
     // Amounts, classes or shares, as the measure reads them: answers and what was said of them, a row each.

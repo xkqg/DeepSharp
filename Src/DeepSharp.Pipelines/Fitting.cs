@@ -365,6 +365,25 @@ public sealed partial class PreparedData
         return Back(predictions, rows);
     }
 
+    /// <summary>The answers of one part's rows brought back into the units each answer was read in, with what names and weighs each row.</summary>
+    /// <param name="part">The part: the rows something is measured or calibrated on.</param>
+    /// <returns>The answers, keys, places read at and weights of the part's rows, in the order the part hands them over.</returns>
+    /// <exception cref="InvalidOperationException">The pipeline holds no rows, the part holds none, or an answer is refused as the handover refuses it.</exception>
+    internal OriginalAnswers AnswersInOriginalUnits(Part part)
+    {
+        var handed = Handover.AnswersOf(this, part);
+
+        if (handed.Keys.Count == 0)
+        {
+            throw new InvalidOperationException(
+                part == Part.Calibration
+                    ? "This pipeline sets no rows aside to calibrate an interval on: say Calibrate(…) before its split, so there are rows that nothing was fitted or chosen on."
+                    : $"'{Vocabulary<Part>.WordFor(part, "parts")}' holds no rows: there is nothing to measure there.");
+        }
+
+        return new OriginalAnswers(BackToOriginal(handed.Answers!, part), handed.Keys, this.ReadAtOf(part), handed.Weights);
+    }
+
     /// <summary>Puts predictions for served rows back into the units each answer was read in.</summary>
     /// <param name="predictions">
     /// What a model said for each served row, in the order they were served: one number for each answer the output
@@ -529,3 +548,10 @@ public sealed partial class PreparedData
     /// </remarks>
     public string ToJson() => PipelineDocument.Write(Course, Fitted);
 }
+
+/// <summary>The answers of one part's rows in the units each answer was read in, and what names, places and weighs each row.</summary>
+/// <param name="Answers">Each row's answers, in their own units.</param>
+/// <param name="Keys">Each row's key, in the order the part hands the rows over.</param>
+/// <param name="ReadAt">Where each row was read, from nought.</param>
+/// <param name="Weights">How much each row counts; nothing when no column is the weight.</param>
+internal readonly record struct OriginalAnswers(IReadOnlyList<double[]> Answers, IReadOnlyList<RowKey> Keys, int[] ReadAt, IReadOnlyList<double>? Weights);

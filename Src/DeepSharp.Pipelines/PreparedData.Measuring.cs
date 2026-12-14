@@ -114,6 +114,6 @@ public sealed partial class PreparedData
 
         blend.ThrowIfVotedOnAmounts([this]);
 
-        return Measurement.OfEnsemble([.. members.Select(member => new MemberPredictions(this, member))], blend, interval);
+        return Measurement.OfEnsemble([.. members.Select(member => new MemberPredictions(this, member))], blend, interval, EnsembleValidation.Alike);
     }
 }

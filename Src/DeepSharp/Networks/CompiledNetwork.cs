@@ -85,6 +85,34 @@ public sealed partial class CompiledNetwork
     /// </remarks>
     public History Fit(TrainingData train, TrainingData? validation, FitOptions options)
     {
+        var run = Begun(train, validation, options);
+        var judgement = run.Resumed;
+
+        for (var number = run.Epochs.Count; number < options.Epochs && judgement is not { Stops: true }; number++)
+        {
+            var improved = false;
+
+            if (run.Stepped(number) is { } judged)
+            {
+                judgement = Judgement.Next(judgement, number, judged, options.EarlyStopping);
+                improved = judgement.BestEpoch == number;
+
+                if (improved && options.EarlyStopping is { RestoreBest: true })
+                {
+                    judgement = judgement with { BestSlots = run.SlotsJudged() };
+                }
+            }
+
+            run.Heard(judgement, improved);
+        }
+
+        return run.Ended(judgement, options.EarlyStopping);
+    }
+
+    // A run checked and begun: every refusal of Fit made before anything is built, restored or trained, the network lowered,
+    // and the run put back where a checkpoint left it.
+    internal Run Begun(TrainingData train, TrainingData? validation, FitOptions options)
+    {
         ArgumentNullException.ThrowIfNull(train);
         ArgumentNullException.ThrowIfNull(options);
 
@@ -144,62 +172,14 @@ public sealed partial class CompiledNetwork
         _network = network;
         _takes = takes;
 
-        var loop = new Loop(this, options);
-        var epochs = new List<Epoch>();
-        Judgement? judgement = null;
+        var run = new Run(this, train, watched ? validation : null, options);
 
-        if (options.ResumeFrom is { } resume)
+        if (options.ResumeFrom is not null)
         {
-            judgement = loop.Resume(resume.State, epochs, watched);
-            RequireTheRatesTheEpochsRanAt(epochs);
+            RequireTheRatesTheEpochsRanAt(run.Epochs);
         }
 
-        for (var number = epochs.Count; number < options.Epochs && judgement is not { Stops: true }; number++)
-        {
-            var rate = Schedule.RateAfter([.. epochs.Select(each => each.Loss)], Optimizer.Rate);
-            var trained = loop.Train(train, number, rate);
-            var judging = watched ? loop.Evaluate(validation!, number) : (Judging?)null;
-
-            epochs.Add(new Epoch(number, trained.Loss, judging?.Loss, rate) { Skipped = trained.Skipped, Watched = judging?.Watched });
-
-            var improved = false;
-
-            if (judging is { Watched: var judged })
-            {
-                judgement = judgement?.After(number, judged, options.EarlyStopping) ?? Judgement.First(number, judged);
-                improved = judgement.BestEpoch == number;
-
-                if (improved && options.EarlyStopping is { RestoreBest: true })
-                {
-                    judgement = judgement with { BestSlots = options.JudgedByAverage ? loop.AveragedSlots() : loop.Slots() };
-                }
-            }
-
-            if (options.Checkpoints is { } checkpoints && (!checkpoints.BestOnly || improved))
-            {
-                checkpoints.Keep(loop.Checkpoint(epochs, judgement));
-            }
-
-            options.OnEpoch?.Invoke(epochs[^1]);
-        }
-
-        // The best epoch, where the run restores it, is what it ends holding — the best average, when epochs were judged by the
-        // average — and the averages take the weights' place otherwise.
-        var restored = options.EarlyStopping is { RestoreBest: true } && judgement?.BestSlots is not null;
-
-        if (restored)
-        {
-            loop.Restore(judgement!.BestSlots!);
-        }
-        else
-        {
-            loop.ApplyAverages();
-        }
-
-        return new History(options.Seed, epochs, judgement?.BestEpoch, judgement is { Stops: true } ? Stopping.NoLongerImproving : Stopping.AllEpochsRan)
-        {
-            EpochHeld = restored ? judgement!.BestEpoch : epochs[^1].Number,
-        };
+        return run;
     }
 
     // The layers a run is asked to work out again are layers the network has, by the path each stands at: checked before anything is
