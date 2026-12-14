@@ -75,7 +75,7 @@ public sealed class FittedMLModel
     {
         ArgumentNullException.ThrowIfNull(features);
 
-        var width = features.Shape.Count / features.Shape[0];
+        var width = features.Shape.RowWidth;
 
         if (width != Width)
         {
@@ -121,7 +121,7 @@ public sealed class FittedMLModel
 
         var step = new LearnMLStep(trainer) { Seed = seed };
         var classes = train.Answers.Values.ToArray().All(value => value is 0f or 1f);
-        var width = train.Features.Shape.Count / train.Features.Shape[0];
+        var width = train.Features.Shape.RowWidth;
         var context = new MLContext(seed);
         var model = Trained(context, step, HandedRows.Of(context, train, classes), classes);
 

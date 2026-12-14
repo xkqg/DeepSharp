@@ -263,6 +263,15 @@ public abstract class LossContract(ITensorBackend engine)
     }
 
     [Fact]
+    public void Poisson_RefusesAnAnswerThatIsNotACount()
+    {
+        var loss = new Poisson(true);
+
+        Assert.Null(loss.Refusal([0, 3, 0.5]));
+        Assert.Contains("-2", loss.Refusal([1, -2]), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void CrossEntropy_RefusesARowThatIsNotShares()
     {
         var loss = new CrossEntropy();

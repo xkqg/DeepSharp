@@ -23,7 +23,7 @@ public static class DescriptionLoweringExtensions
 
             try
             {
-                return description.Lower(each, new RandomStream(0));
+                return description.Lower(each, RandomStream.Unkept);
             }
             catch (ArgumentException refused)
             {

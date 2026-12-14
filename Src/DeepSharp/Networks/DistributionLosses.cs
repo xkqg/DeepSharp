@@ -1,7 +1,6 @@
 // Copyright (c) 2026 H.P. Gansevoort. All rights reserved.
 // Licensed under the MIT License. See LICENSE file in the project root for full license information.
 
-using System.Globalization;
 using System.Text.Json;
 using DeepSharp.Tensors;
 
@@ -129,31 +128,6 @@ public sealed class EarthMoversDistance : Loss, ISaved<EarthMoversDistance>
         Tensor.From(new Shape(rows, columns), [.. Enumerable.Range(0, rows * columns).Select(at => one(at / columns, at % columns) ? 1f : 0f)]);
 }
 
-/// <summary>What a row's answers must be to be shares of one whole.</summary>
-internal static class ShareExtensions
-{
-    extension(IReadOnlyList<double> answers)
-    {
-        /// <summary>Why a row's answers are no shares of one whole, when they are not.</summary>
-        /// <returns>
-        /// The reason — a share below nothing, or shares that do not sum to one within the rounding of their sum — or nothing.
-        /// </returns>
-        public string? NotShares()
-        {
-            if (answers.FirstOrDefault(share => share < 0) is var below and < 0)
-            {
-                return string.Create(CultureInfo.InvariantCulture, $"a share of {below} is below nothing, and a class's share of a row never is.");
-            }
-
-            var sum = answers.Sum();
-
-            return Math.Abs(sum - 1) <= 1e-6 * Math.Max(1, answers.Count)
-                ? null
-                : string.Create(CultureInfo.InvariantCulture, $"its shares sum to {sum}, and a row's classes share one whole.");
-        }
-    }
-}
-
 /// <summary>
 /// The negative log-likelihood of a Poisson count: for answers that are counts, each output the logarithm of its rate or the rate
 /// itself — PyTorch's <c>PoissonNLLLoss</c>, and Keras's <c>poisson</c> on rates.
@@ -221,8 +195,5 @@ public sealed class Poisson : Loss, ISaved<Poisson>
 
     /// <inheritdoc />
     /// <remarks>Every answer a count: nothing or more.</remarks>
-    protected override string? Refused(IReadOnlyList<double> answers) =>
-        answers.FirstOrDefault(answer => answer < 0, 0) is var below and < 0
-            ? string.Create(CultureInfo.InvariantCulture, $"an answer of {below} is below nothing, and a count never is.")
-            : null;
+    protected override string? Refused(IReadOnlyList<double> answers) => answers.NotCounts();
 }

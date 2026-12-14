@@ -68,7 +68,7 @@ internal static class HandedRows
 
     private static IDataView Viewed(MLContext context, Tensor features, bool classes, TrainingData? answered)
     {
-        var width = features.Shape.Count / features.Shape[0];
+        var width = features.Shape.RowWidth;
         var rows = features.Shape[0];
         var values = features.Values.ToArray();
         var labels = answered?.Answers.Values.ToArray();

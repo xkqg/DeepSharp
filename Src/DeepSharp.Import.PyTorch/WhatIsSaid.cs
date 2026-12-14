@@ -65,7 +65,7 @@ internal readonly record struct WhatIsSaid(Shape? Example, IReadOnlyDictionary<s
         {
             if (placed.Flattens)
             {
-                handed[placed.Path] = new Shape([.. reaching.Shape.Axes[1..]]);
+                handed[placed.Path] = reaching.Shape.Example;
             }
 
             try

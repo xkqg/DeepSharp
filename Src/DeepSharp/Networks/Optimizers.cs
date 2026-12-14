@@ -24,13 +24,41 @@ namespace DeepSharp.Networks;
 /// </remarks>
 public abstract class Optimizer
 {
+    private protected const string MomentumBuffer = "momentum_buffer";
+
+    private const string DecayKey = "weightDecay";
+
+    private readonly double _weightDecay;
+
     /// <summary>An optimizer that starts at the given rate.</summary>
     /// <param name="rate">How far the first epoch's steps move the parameters.</param>
     /// <exception cref="ArgumentOutOfRangeException">The rate is not a number above nothing.</exception>
-    protected Optimizer(double rate) => Rate = RequireRate(rate);
+    protected Optimizer(double rate)
+        : this(rate, 0)
+    {
+    }
+
+    // An optimizer whose weight decay is something unless said otherwise.
+    private protected Optimizer(double rate, double decay)
+    {
+        Rate = rate.LearningRate(nameof(rate));
+        _weightDecay = RequireAtLeastNothing(decay, "Weight decay");
+    }
 
     /// <summary>How far a step moves the parameters, before a learning-rate schedule changes it from epoch to epoch.</summary>
     public double Rate { get; }
+
+    /// <summary>
+    /// How much of each parameter decays at a step: added to its gradient before the step, as PyTorch's <c>weight_decay</c> has it,
+    /// or, where an optimizer decouples it, how far the parameter is shrunk towards nothing as a share of the step's rate. None, unless
+    /// said; a hundredth for AdamW, as PyTorch leaves it.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">It is below nothing, or not a finite number.</exception>
+    public double WeightDecay
+    {
+        get => _weightDecay;
+        init => _weightDecay = RequireAtLeastNothing(value, "Weight decay");
+    }
 
     /// <summary>Moves every parameter one step against its gradient.</summary>
     /// <param name="parameters">The parameters to move.</param>
@@ -44,7 +72,7 @@ public abstract class Optimizer
         ArgumentNullException.ThrowIfNull(parameters);
         ArgumentNullException.ThrowIfNull(gradients);
         ArgumentNullException.ThrowIfNull(backend);
-        RequireRate(rate);
+        _ = rate.LearningRate(nameof(rate));
         RequireCoherent();
 
         var arithmetic = backend is RecordingBackend recording ? recording.Inner : backend;
@@ -114,6 +142,26 @@ public abstract class Optimizer
     /// <param name="memory">What was kept of it.</param>
     internal void PutBack(Parameter parameter, SlotMemory memory) => Recall(parameter, memory);
 
+    /// <summary>What an optimizer that keeps one tensor for each parameter, under PyTorch's name for it, remembers of a parameter.</summary>
+    /// <param name="buffers">The tensor kept for each parameter.</param>
+    /// <param name="parameter">The parameter.</param>
+    /// <returns>The tensor as a remembered set, or nothing before the parameter has taken a step.</returns>
+    private protected static SlotMemory? BufferOf(Dictionary<Parameter, Tensor> buffers, Parameter parameter) =>
+        buffers.TryGetValue(parameter, out var buffer)
+            ? new SlotMemory(0, new Dictionary<string, Tensor> { [MomentumBuffer] = buffer })
+            : null;
+
+    /// <summary>Puts back the one tensor an optimizer keeps for a parameter, refusing a memory that holds more or another.</summary>
+    /// <param name="buffers">The tensor kept for each parameter.</param>
+    /// <param name="parameter">The parameter.</param>
+    /// <param name="memory">What was remembered of it.</param>
+    /// <exception cref="ArgumentException">The memory is not the one tensor, of the parameter's shape.</exception>
+    private protected static void RecallBuffer(Dictionary<Parameter, Tensor> buffers, Parameter parameter, SlotMemory memory)
+    {
+        RequireNothingMore(parameter, memory, MomentumBuffer);
+        buffers[parameter] = Remembered(parameter, memory, MomentumBuffer);
+    }
+
     /// <summary>A tensor of a remembered set, of the parameter's shape, or the refusal that says why not.</summary>
     /// <param name="parameter">The parameter the memory is of.</param>
     /// <param name="memory">What was remembered.</param>
@@ -182,17 +230,24 @@ public abstract class Optimizer
     private protected static double RequireAtLeastNothing(double value, string what) =>
         value.AtLeastNothing(nameof(value), what);
 
-    /// <summary>Writes a weight decay added to the gradient, when there is one: an optimizer without it writes what it always wrote.</summary>
-    private protected static void WriteCoupledDecay(Utf8JsonWriter writer, double decay)
+    /// <summary>Writes the weight decay, when there is one: an optimizer without it writes what it always wrote.</summary>
+    private protected void WriteCoupledDecay(Utf8JsonWriter writer)
     {
-        if (decay > 0)
+        if (WeightDecay > 0)
         {
-            writer.WriteNumber("weightDecay", decay);
+            WriteDecay(writer);
         }
     }
 
-    /// <summary>The weight decay a kind was written with, added to the gradient; none where the file says none.</summary>
-    private protected static double CoupledDecayIn(JsonElement settings, Rebuilding rebuilding) => rebuilding.Number(settings, "weightDecay", 0);
+    /// <summary>Writes the weight decay, whatever it is.</summary>
+    private protected void WriteDecay(Utf8JsonWriter writer) => writer.WriteNumber(DecayKey, WeightDecay);
+
+    /// <summary>The weight decay a kind was written with; none where the file says none.</summary>
+    private protected static double CoupledDecayIn(JsonElement settings, Rebuilding rebuilding) => rebuilding.Number(settings, DecayKey, 0);
+
+    /// <summary>The weight decay a kind was written with, which the file always says.</summary>
+    /// <exception cref="FormatException">It is missing, or not a number.</exception>
+    private protected static double DecayIn(JsonElement settings, Rebuilding rebuilding) => rebuilding.Number(settings, DecayKey);
 
     /// <summary>The oldest version of a network file's part that says an optimizer with these options: the second, unless one is on.</summary>
     private protected static int VersionOf(bool anOptionIsOn) => anOptionIsOn ? PartSince.OptimizerOption.From : NetworkDocument.SecondVersion;
@@ -216,9 +271,6 @@ public abstract class Optimizer
         writer.WriteNumberValue(betas.Second);
         writer.WriteEndArray();
     }
-
-    private static double RequireRate(double rate) =>
-        rate.AboveNothing(nameof(rate), "A learning rate");
 }
 
 /// <summary>
@@ -234,7 +286,6 @@ public sealed class Sgd : Optimizer, ISaved<Sgd>
 {
     private readonly Dictionary<Parameter, Tensor> _velocities = [];
     private readonly double _momentum;
-    private readonly double _weightDecay;
     private readonly double _dampening;
 
     /// <summary>Stochastic gradient descent at the given rate.</summary>
@@ -252,14 +303,6 @@ public sealed class Sgd : Optimizer, ISaved<Sgd>
     {
         get => _momentum;
         init => _momentum = value.AtLeastNothing(nameof(value), "Momentum");
-    }
-
-    /// <summary>How much of each parameter is added to its gradient before the step; none, unless said, as PyTorch leaves it.</summary>
-    /// <exception cref="ArgumentOutOfRangeException">It is below nothing, or not a finite number.</exception>
-    public double WeightDecay
-    {
-        get => _weightDecay;
-        init => _weightDecay = RequireAtLeastNothing(value, "Weight decay");
     }
 
     /// <summary>How little of each new gradient the velocity takes in, as a share from nothing to one; none, unless said.</summary>
@@ -320,7 +363,7 @@ public sealed class Sgd : Optimizer, ISaved<Sgd>
 
         writer.WriteNumber("rate", Rate);
         writer.WriteNumber("momentum", Momentum);
-        WriteCoupledDecay(writer, WeightDecay);
+        WriteCoupledDecay(writer);
 
         if (Dampening > 0)
         {
@@ -337,17 +380,10 @@ public sealed class Sgd : Optimizer, ISaved<Sgd>
     internal Tensor VelocityOf(Parameter parameter) => _velocities[parameter];
 
     /// <inheritdoc />
-    protected override SlotMemory? MemoryOf(Parameter parameter) =>
-        _velocities.TryGetValue(parameter, out var velocity)
-            ? new SlotMemory(0, new Dictionary<string, Tensor> { ["momentum_buffer"] = velocity })
-            : null;
+    protected override SlotMemory? MemoryOf(Parameter parameter) => BufferOf(_velocities, parameter);
 
     /// <inheritdoc />
-    protected override void Recall(Parameter parameter, SlotMemory memory)
-    {
-        RequireNothingMore(parameter, memory, "momentum_buffer");
-        _velocities[parameter] = Remembered(parameter, memory, "momentum_buffer");
-    }
+    protected override void Recall(Parameter parameter, SlotMemory memory) => RecallBuffer(_velocities, parameter, memory);
 
     /// <inheritdoc />
     protected override Tensor Moved(Parameter parameter, Tensor gradient, double rate, ITensorBackend backend)
@@ -390,12 +426,26 @@ public readonly record struct Betas(double First, double Second);
 /// </remarks>
 public abstract class AdamFamily : Optimizer
 {
-    private readonly Betas _betas = new(0.9, 0.999);
-    private readonly double _epsilon = 1e-8;
+    /// <summary>What <see cref="Epsilon"/> is unless said: a hundred-millionth, as PyTorch leaves it.</summary>
+    public const double DefaultEpsilon = 1e-8;
 
-    private protected AdamFamily(double rate)
-        : base(rate)
+    private readonly Betas _betas = DefaultBetas;
+    private readonly double _epsilon = DefaultEpsilon;
+
+    /// <summary>What <see cref="Betas"/> are unless said: nine tenths and 0.999, as PyTorch leaves them.</summary>
+    public static Betas DefaultBetas { get; } = new(0.9, 0.999);
+
+    private protected AdamFamily(double rate, double decay = 0)
+        : base(rate, decay)
     {
+    }
+
+    // A kind of the family as a file wrote it: its rate, betas and epsilon read here, its weight decay as the kind reads it.
+    private protected AdamFamily(JsonElement settings, Rebuilding rebuilding, double decay)
+        : base(rebuilding.Number(settings, "rate"), decay)
+    {
+        _betas = RequireBetas(BetasIn(settings, rebuilding));
+        _epsilon = RequireEpsilon(EpsilonIn(settings, rebuilding));
     }
 
     /// <summary>How much of each running mean carries on from one step to the next; nine tenths and 0.999, unless said.</summary>
@@ -446,7 +496,6 @@ public abstract class AdamFamily : Optimizer
 /// </remarks>
 public sealed class Adam : AdamFamily, ISaved<Adam>
 {
-    private readonly double _weightDecay;
 
     /// <summary>Adam at the given rate.</summary>
     /// <param name="rate">How far a step moves the parameters; a thousandth, unless said, as PyTorch leaves it.</param>
@@ -454,14 +503,6 @@ public sealed class Adam : AdamFamily, ISaved<Adam>
     public Adam(double rate = 0.001)
         : base(rate)
     {
-    }
-
-    /// <summary>How much of each parameter is added to its gradient before the step; none, unless said, as PyTorch leaves it.</summary>
-    /// <exception cref="ArgumentOutOfRangeException">It is below nothing, or not a finite number.</exception>
-    public double WeightDecay
-    {
-        get => _weightDecay;
-        init => _weightDecay = RequireAtLeastNothing(value, "Weight decay");
     }
 
     /// <summary>Whether the step is taken over the largest mean of the squares there has been, as AMSGrad has it; it is not, unless said.</summary>
@@ -481,15 +522,13 @@ public sealed class Adam : AdamFamily, ISaved<Adam>
     {
         ArgumentNullException.ThrowIfNull(rebuilding);
 
-        var betas = BetasIn(settings, rebuilding);
+        return new(settings, rebuilding, CoupledDecayIn(settings, rebuilding)) { AmsGrad = rebuilding.Holds(settings, "amsgrad") };
+    }
 
-        return new(rebuilding.Number(settings, "rate"))
-        {
-            Betas = betas,
-            Epsilon = EpsilonIn(settings, rebuilding),
-            WeightDecay = CoupledDecayIn(settings, rebuilding),
-            AmsGrad = rebuilding.Holds(settings, "amsgrad"),
-        };
+    // Read back from a file, as its family reads it.
+    private Adam(JsonElement settings, Rebuilding rebuilding, double decay)
+        : base(settings, rebuilding, decay)
+    {
     }
 
     /// <inheritdoc />
@@ -499,7 +538,7 @@ public sealed class Adam : AdamFamily, ISaved<Adam>
 
         writer.WriteNumber("rate", Rate);
         WriteMeans(writer);
-        WriteCoupledDecay(writer, WeightDecay);
+        WriteCoupledDecay(writer);
 
         if (AmsGrad)
         {
@@ -527,25 +566,13 @@ public sealed class Adam : AdamFamily, ISaved<Adam>
 /// </remarks>
 public sealed class AdamW : AdamFamily, ISaved<AdamW>
 {
-    private readonly double _weightDecay = 0.01;
 
     /// <summary>AdamW at the given rate.</summary>
     /// <param name="rate">How far a step moves the parameters; a thousandth, unless said, as PyTorch leaves it.</param>
     /// <exception cref="ArgumentOutOfRangeException">The rate is not a number above nothing.</exception>
     public AdamW(double rate = 0.001)
-        : base(rate)
+        : base(rate, 0.01)
     {
-    }
-
-    /// <summary>
-    /// How far every parameter is shrunk towards nothing at each step, as a share of the step's rate; a hundredth, unless
-    /// said, as PyTorch leaves it.
-    /// </summary>
-    /// <exception cref="ArgumentOutOfRangeException">It is below nothing, or not a finite number.</exception>
-    public double WeightDecay
-    {
-        get => _weightDecay;
-        init => _weightDecay = RequireAtLeastNothing(value, "Weight decay");
     }
 
     /// <summary>Whether the step is taken over the largest mean of the squares there has been, as AMSGrad has it; it is not, unless said.</summary>
@@ -562,15 +589,13 @@ public sealed class AdamW : AdamFamily, ISaved<AdamW>
     {
         ArgumentNullException.ThrowIfNull(rebuilding);
 
-        var betas = BetasIn(settings, rebuilding);
+        return new(settings, rebuilding, DecayIn(settings, rebuilding)) { AmsGrad = rebuilding.Holds(settings, "amsgrad") };
+    }
 
-        return new(rebuilding.Number(settings, "rate"))
-        {
-            Betas = betas,
-            Epsilon = EpsilonIn(settings, rebuilding),
-            WeightDecay = rebuilding.Number(settings, "weightDecay"),
-            AmsGrad = rebuilding.Holds(settings, "amsgrad"),
-        };
+    // Read back from a file, as its family reads it.
+    private AdamW(JsonElement settings, Rebuilding rebuilding, double decay)
+        : base(settings, rebuilding, decay)
+    {
     }
 
     /// <inheritdoc />
@@ -580,7 +605,7 @@ public sealed class AdamW : AdamFamily, ISaved<AdamW>
 
         writer.WriteNumber("rate", Rate);
         WriteMeans(writer);
-        writer.WriteNumber("weightDecay", WeightDecay);
+        WriteDecay(writer);
 
         if (AmsGrad)
         {
@@ -616,7 +641,6 @@ public sealed class RmsProp : Optimizer, ISaved<RmsProp>
     private readonly double _alpha = 0.99;
     private readonly double _epsilon = 1e-8;
     private readonly double _momentum;
-    private readonly double _weightDecay;
 
     /// <summary>RMSprop at the given rate.</summary>
     /// <param name="rate">How far a step moves the parameters; a hundredth, unless said, as PyTorch leaves it.</param>
@@ -650,14 +674,6 @@ public sealed class RmsProp : Optimizer, ISaved<RmsProp>
     {
         get => _momentum;
         init => _momentum = RequireAtLeastNothing(value, "Momentum");
-    }
-
-    /// <summary>How much of each parameter is added to its gradient before the step; none, unless said, as PyTorch leaves it.</summary>
-    /// <exception cref="ArgumentOutOfRangeException">It is below nothing, or not a finite number.</exception>
-    public double WeightDecay
-    {
-        get => _weightDecay;
-        init => _weightDecay = RequireAtLeastNothing(value, "Weight decay");
     }
 
     /// <summary>Whether the root is taken of the mean of the squares less the square of the mean of the gradients, as the centred form has it; it is not, unless said.</summary>
@@ -696,7 +712,7 @@ public sealed class RmsProp : Optimizer, ISaved<RmsProp>
         writer.WriteNumber("alpha", Alpha);
         writer.WriteNumber("epsilon", Epsilon);
         writer.WriteNumber("momentum", Momentum);
-        WriteCoupledDecay(writer, WeightDecay);
+        WriteCoupledDecay(writer);
 
         if (Centered)
         {
@@ -716,7 +732,7 @@ public sealed class RmsProp : Optimizer, ISaved<RmsProp>
 
         if (kept.Buffer is { } buffer)
         {
-            tensors["momentum_buffer"] = buffer;
+            tensors[MomentumBuffer] = buffer;
         }
 
         if (kept.GradientAverage is { } average)
@@ -734,7 +750,7 @@ public sealed class RmsProp : Optimizer, ISaved<RmsProp>
 
         if (Momentum > 0)
         {
-            kept.Add("momentum_buffer");
+            kept.Add(MomentumBuffer);
         }
 
         if (Centered)
@@ -747,7 +763,7 @@ public sealed class RmsProp : Optimizer, ISaved<RmsProp>
         _squares[parameter] = new SquareMoments(
             memory.Steps,
             Remembered(parameter, memory, "square_avg"),
-            Momentum > 0 ? Remembered(parameter, memory, "momentum_buffer") : null,
+            Momentum > 0 ? Remembered(parameter, memory, MomentumBuffer) : null,
             Centered ? Remembered(parameter, memory, "grad_avg") : null);
     }
 
@@ -793,7 +809,6 @@ public sealed class Nadam : AdamFamily, ISaved<Nadam>
 {
     private readonly Dictionary<Parameter, float> _products = [];
     private readonly double _momentumDecay = 0.004;
-    private readonly double _weightDecay;
 
     /// <summary>NAdam at the given rate.</summary>
     /// <param name="rate">How far a step moves the parameters; two thousandths, unless said, as PyTorch leaves it.</param>
@@ -811,14 +826,6 @@ public sealed class Nadam : AdamFamily, ISaved<Nadam>
         init => _momentumDecay = RequireAtLeastNothing(value, "The momentum's decay");
     }
 
-    /// <summary>How much of each parameter is added to its gradient before the step; none, unless said, as PyTorch leaves it.</summary>
-    /// <exception cref="ArgumentOutOfRangeException">It is below nothing, or not a finite number.</exception>
-    public double WeightDecay
-    {
-        get => _weightDecay;
-        init => _weightDecay = RequireAtLeastNothing(value, "Weight decay");
-    }
-
     /// <inheritdoc />
     public static string Name => "nadam";
 
@@ -833,15 +840,13 @@ public sealed class Nadam : AdamFamily, ISaved<Nadam>
     {
         ArgumentNullException.ThrowIfNull(rebuilding);
 
-        var betas = BetasIn(settings, rebuilding);
+        return new(settings, rebuilding, CoupledDecayIn(settings, rebuilding)) { MomentumDecay = rebuilding.Number(settings, "momentumDecay") };
+    }
 
-        return new(rebuilding.Number(settings, "rate"))
-        {
-            Betas = betas,
-            Epsilon = EpsilonIn(settings, rebuilding),
-            MomentumDecay = rebuilding.Number(settings, "momentumDecay"),
-            WeightDecay = CoupledDecayIn(settings, rebuilding),
-        };
+    // Read back from a file, as its family reads it.
+    private Nadam(JsonElement settings, Rebuilding rebuilding, double decay)
+        : base(settings, rebuilding, decay)
+    {
     }
 
     /// <inheritdoc />
@@ -852,7 +857,7 @@ public sealed class Nadam : AdamFamily, ISaved<Nadam>
         writer.WriteNumber("rate", Rate);
         WriteMeans(writer);
         writer.WriteNumber("momentumDecay", MomentumDecay);
-        WriteCoupledDecay(writer, WeightDecay);
+        WriteCoupledDecay(writer);
     }
 
     /// <summary>The product of the momentums of every step a parameter has taken, as PyTorch keeps it: a float.</summary>
@@ -915,7 +920,6 @@ public sealed class Nadam : AdamFamily, ISaved<Nadam>
 /// </remarks>
 public sealed class RAdam : AdamFamily, ISaved<RAdam>
 {
-    private readonly double _weightDecay;
 
     /// <summary>RAdam at the given rate.</summary>
     /// <param name="rate">How far a step moves the parameters; a thousandth, unless said, as PyTorch leaves it.</param>
@@ -923,14 +927,6 @@ public sealed class RAdam : AdamFamily, ISaved<RAdam>
     public RAdam(double rate = 0.001)
         : base(rate)
     {
-    }
-
-    /// <summary>How much of each parameter is added to its gradient before the step, unless <see cref="DecoupledWeightDecay"/> shrinks it instead; none, unless said.</summary>
-    /// <exception cref="ArgumentOutOfRangeException">It is below nothing, or not a finite number.</exception>
-    public double WeightDecay
-    {
-        get => _weightDecay;
-        init => _weightDecay = RequireAtLeastNothing(value, "Weight decay");
     }
 
     /// <summary>Whether the weight decay shrinks the parameter first, decoupled from the gradient, as AdamW's decay does; it is added to the gradient, unless said.</summary>
@@ -950,15 +946,13 @@ public sealed class RAdam : AdamFamily, ISaved<RAdam>
     {
         ArgumentNullException.ThrowIfNull(rebuilding);
 
-        var betas = BetasIn(settings, rebuilding);
+        return new(settings, rebuilding, CoupledDecayIn(settings, rebuilding)) { DecoupledWeightDecay = rebuilding.Holds(settings, "decoupledWeightDecay") };
+    }
 
-        return new(rebuilding.Number(settings, "rate"))
-        {
-            Betas = betas,
-            Epsilon = EpsilonIn(settings, rebuilding),
-            WeightDecay = rebuilding.Number(settings, "weightDecay", 0),
-            DecoupledWeightDecay = rebuilding.Holds(settings, "decoupledWeightDecay"),
-        };
+    // Read back from a file, as its family reads it.
+    private RAdam(JsonElement settings, Rebuilding rebuilding, double decay)
+        : base(settings, rebuilding, decay)
+    {
     }
 
     /// <inheritdoc />
@@ -971,12 +965,12 @@ public sealed class RAdam : AdamFamily, ISaved<RAdam>
 
         if (DecoupledWeightDecay)
         {
-            writer.WriteNumber("weightDecay", WeightDecay);
+            WriteDecay(writer);
             writer.WriteBoolean("decoupledWeightDecay", true);
         }
         else
         {
-            WriteCoupledDecay(writer, WeightDecay);
+            WriteCoupledDecay(writer);
         }
     }
 
@@ -1028,7 +1022,6 @@ public sealed class Lion : Optimizer, ISaved<Lion>
 {
     private readonly Dictionary<Parameter, Tensor> _momentums = [];
     private readonly Betas _betas = new(0.9, 0.99);
-    private readonly double _weightDecay;
 
     /// <summary>Lion at the given rate.</summary>
     /// <param name="rate">How far a step moves the parameters; a ten-thousandth, unless said, as lucidrains's own leaves it.</param>
@@ -1049,14 +1042,6 @@ public sealed class Lion : Optimizer, ISaved<Lion>
         init => _betas = RequireBetas(value);
     }
 
-    /// <summary>How far every parameter is shrunk towards nothing at each step, as a share of the step's rate; none, unless said.</summary>
-    /// <exception cref="ArgumentOutOfRangeException">It is below nothing, or not a finite number.</exception>
-    public double WeightDecay
-    {
-        get => _weightDecay;
-        init => _weightDecay = RequireAtLeastNothing(value, "Weight decay");
-    }
-
     /// <inheritdoc />
     public static string Name => "lion";
 
@@ -1070,7 +1055,7 @@ public sealed class Lion : Optimizer, ISaved<Lion>
 
         var betas = BetasIn(settings, rebuilding);
 
-        return new(rebuilding.Number(settings, "rate")) { Betas = betas, WeightDecay = rebuilding.Number(settings, "weightDecay") };
+        return new(rebuilding.Number(settings, "rate")) { Betas = betas, WeightDecay = DecayIn(settings, rebuilding) };
     }
 
     /// <inheritdoc />
@@ -1080,24 +1065,17 @@ public sealed class Lion : Optimizer, ISaved<Lion>
 
         writer.WriteNumber("rate", Rate);
         WriteBetas(writer, Betas);
-        writer.WriteNumber("weightDecay", WeightDecay);
+        WriteDecay(writer);
     }
 
     /// <summary>The momentum a parameter carries into its next step.</summary>
     internal Tensor MomentumOf(Parameter parameter) => _momentums[parameter];
 
     /// <inheritdoc />
-    protected override SlotMemory? MemoryOf(Parameter parameter) =>
-        _momentums.TryGetValue(parameter, out var momentum)
-            ? new SlotMemory(0, new Dictionary<string, Tensor> { ["momentum_buffer"] = momentum })
-            : null;
+    protected override SlotMemory? MemoryOf(Parameter parameter) => BufferOf(_momentums, parameter);
 
     /// <inheritdoc />
-    protected override void Recall(Parameter parameter, SlotMemory memory)
-    {
-        RequireNothingMore(parameter, memory, "momentum_buffer");
-        _momentums[parameter] = Remembered(parameter, memory, "momentum_buffer");
-    }
+    protected override void Recall(Parameter parameter, SlotMemory memory) => RecallBuffer(_momentums, parameter, memory);
 
     /// <inheritdoc />
     protected override Tensor Moved(Parameter parameter, Tensor gradient, double rate, ITensorBackend backend)
@@ -1135,7 +1113,6 @@ public sealed class Adan : Optimizer, ISaved<Adan>
     private readonly AdanRunningMoments _moments = new();
     private readonly AdanBetas _betas = new(0.98, 0.92, 0.99);
     private readonly double _epsilon = 1e-8;
-    private readonly double _weightDecay;
 
     /// <summary>Adan at the given rate.</summary>
     /// <param name="rate">How far a step moves the parameters; a thousandth, unless said, as sail-sg's own leaves it.</param>
@@ -1163,14 +1140,6 @@ public sealed class Adan : Optimizer, ISaved<Adan>
         init => _epsilon = RequireEpsilon(value);
     }
 
-    /// <summary>How far every parameter is shrunk towards nothing, by its proximal division after the step, as a share of the step's rate; none, unless said.</summary>
-    /// <exception cref="ArgumentOutOfRangeException">It is below nothing, or not a finite number.</exception>
-    public double WeightDecay
-    {
-        get => _weightDecay;
-        init => _weightDecay = RequireAtLeastNothing(value, "Weight decay");
-    }
-
     /// <inheritdoc />
     public static string Name => "adan";
 
@@ -1193,7 +1162,7 @@ public sealed class Adan : Optimizer, ISaved<Adan>
         {
             Betas = new AdanBetas(betas[0], betas[1], betas[2]),
             Epsilon = rebuilding.Number(settings, "epsilon"),
-            WeightDecay = rebuilding.Number(settings, "weightDecay"),
+            WeightDecay = DecayIn(settings, rebuilding),
         };
     }
 
@@ -1209,7 +1178,7 @@ public sealed class Adan : Optimizer, ISaved<Adan>
         writer.WriteNumberValue(Betas.Third);
         writer.WriteEndArray();
         writer.WriteNumber("epsilon", Epsilon);
-        writer.WriteNumber("weightDecay", WeightDecay);
+        WriteDecay(writer);
     }
 
     /// <inheritdoc />
