@@ -21,8 +21,9 @@ internal readonly record struct MemberPredictions(PreparedData Prepared, IReadOn
 /// <remarks>
 /// A way back is not a straight line — a log is undone by an exponential — so members meet only once each is in the answer's own
 /// units; and a member behind a pipeline of its own hands its rows over in its own order, so each is put in the first member's
-/// order of rows before they meet: served rows by where they were handed in, the rows of a part by their keys. Which rows members
-/// may meet on is held here too: an ensemble is measured and calibrated on rows every member set aside alike.
+/// order of rows before they meet: served rows by where they were handed in, the rows of a part by their whole records when the
+/// members read the same ones, and otherwise by what each row is to them (<see cref="RowSameness"/>). Which rows members may meet on is held here too: an ensemble is measured and calibrated on rows
+/// every member set aside alike.
 /// </remarks>
 internal static class CombinedBackExtensions
 {
@@ -48,15 +49,10 @@ internal static class CombinedBackExtensions
         /// <returns>The combined answers, in the order the first member's pipeline hands the part's rows over.</returns>
         internal IReadOnlyList<double[]> CombinedBack(IReadOnlyList<MemberPredictions> members, Part part, int ones)
         {
-            var first = members[0].On(part).Batch.Keys!;
+            var first = members[0].Prepared;
             IReadOnlyList<double[]>[] aligned =
             [
-                .. members.Select(member =>
-                {
-                    var said = member.On(part);
-
-                    return InTheOrderOf(member.Prepared.BackToOriginal(said.Predictions, part), said.Batch.Keys!, first);
-                }),
+                .. members.Select(member => InTheOrderOf(member.Prepared.BackToOriginal(member.On(part).Predictions, part), member.Prepared, first, part)),
             ];
 
             return blend.Combine(aligned, ones);
@@ -74,26 +70,22 @@ internal static class CombinedBackExtensions
         /// <remarks>
         /// Each member's own split keeps the rows it measures on away from those it learned from, but not from those another member
         /// learned from: through the blend, a member trained on a row would be measured on it. Rows set aside alike are what makes the
-        /// ensemble's number a number on rows no member learned from, and they are compared by their keys, never by where they stand.
+        /// ensemble's number a number on rows no member learned from, and they are compared by what each row is to them
+        /// (<see cref="RowSameness"/>), never by where they stand.
         /// </remarks>
         internal void ThrowIfTheyMeasureApart(Part part)
         {
-            var first = Counted(pipelines[0].KeysOf(part));
+            var first = pipelines[0].SamenessOf(part);
+            var firsts = first.ToHashSet();
 
             for (var at = 1; at < pipelines.Count; at++)
             {
-                var apart = new Dictionary<RowKey, int>(first);
+                var other = pipelines[at].SamenessOf(part);
+                var others = other.ToHashSet();
 
-                foreach (var key in pipelines[at].KeysOf(part))
+                if (!firsts.SetEquals(others))
                 {
-                    apart[key] = apart.GetValueOrDefault(key) - 1;
-                }
-
-                RowKey[] differing = [.. apart.Where(each => each.Value != 0).Select(each => each.Key)];
-
-                if (differing.Length > 0)
-                {
-                    throw Apart(new MembersApart(pipelines, at, part), differing, apart);
+                    throw Apart(new MembersApart(pipelines, at, part), [.. first.Where(same => !others.Contains(same)), .. other.Where(same => !firsts.Contains(same))], firsts);
                 }
             }
         }
@@ -105,25 +97,14 @@ internal static class CombinedBackExtensions
     /// <param name="Part">The part.</param>
     private readonly record struct MembersApart(IReadOnlyList<PreparedData> Pipelines, int Other, Part Part);
 
-    // How many rows of each key a part holds.
-    private static Dictionary<RowKey, int> Counted(IReadOnlyList<RowKey> keys)
-    {
-        var counted = new Dictionary<RowKey, int>();
-
-        foreach (var key in keys)
-        {
-            counted[key] = counted.GetValueOrDefault(key) + 1;
-        }
-
-        return counted;
-    }
-
     // The refusal of two members' parts that disagree: a member that learned from a row the other measures on, where there is one,
     // since that is what would leak through the blend; otherwise a row one of them left out, or the first they set aside apart.
-    private static InvalidOperationException Apart(MembersApart members, RowKey[] differing, Dictionary<RowKey, int> apart)
+    private static InvalidOperationException Apart(MembersApart members, RowSameness[] differing, HashSet<RowSameness> firsts)
     {
         var word = Vocabulary<Part>.WordFor(members.Part, "parts");
-        PlacedRow[] placed = [.. differing.Select(key => Placed(members, key, apart[key] > 0))];
+        PreparedData[] apart = [members.Pipelines[0], members.Pipelines[members.Other]];
+        IReadOnlyList<RowKey>[] keys = [.. apart.Select(each => each.SameKeysOf(Enumerable.Range(0, each.Table.RowCount)))];
+        PlacedRow[] placed = [.. differing.Select(same => Placed(members, keys, same.Key, firsts.Contains(same)))];
 
         // The other member holds the row in another part than this one, so it learned from it only where this is no training.
         if (placed.Where(each => each.There is { } there && there.IsLearnedFrom).Take(1).ToArray() is [var learned])
@@ -144,14 +125,14 @@ internal static class CombinedBackExtensions
 
     // Where a row two members disagree on stands: the member that holds it in the part, the row as that member read it, and what the
     // other member holds it as, if anything.
-    private static PlacedRow Placed(MembersApart members, RowKey key, bool firstHoldsIt)
+    private static PlacedRow Placed(MembersApart members, IReadOnlyList<RowKey>[] keys, RowKey key, bool firstHoldsIt)
     {
         var holder = firstHoldsIt ? 0 : members.Other;
         var without = firstHoldsIt ? members.Other : 0;
         var held = members.Pipelines[holder];
-        var row = held.RowsOf(members.Part).First(each => held.Table.Identities[each].Key == key);
+        var row = held.RowsOf(members.Part).First(each => keys[firstHoldsIt ? 0 : 1][each] == key);
         var other = members.Pipelines[without];
-        var there = Enumerable.Range(0, other.Table.RowCount).Where(each => other.Table.Identities[each].Key == key).Select(each => (Part?)other.Parts[each]).FirstOrDefault();
+        var there = Enumerable.Range(0, other.Table.RowCount).Where(each => keys[firstHoldsIt ? 1 : 0][each] == key).Select(each => (Part?)other.Parts[each]).FirstOrDefault();
 
         return new PlacedRow(holder, without, held.Table.Identities[row].ReadAt + 1, there);
     }
@@ -187,22 +168,39 @@ internal static class CombinedBackExtensions
         return [.. first.Select(handedIn => member.Answers[answered[handedIn]])];
     }
 
-    // One member's answers for a part's rows in the order of the first member's rows, found by their keys: the same record in
-    // another order, or twice, is found as the first member holds it.
-    private static IReadOnlyList<double[]> InTheOrderOf(IReadOnlyList<double[]> answers, IReadOnlyList<RowKey> keys, IReadOnlyList<RowKey> first)
+    // One member's answers for a part's rows in the order of the first member's rows: by their whole records when the two read the
+    // same ones, which tells every row apart, and otherwise by what each row is to them, which tells rows apart only where no id
+    // stands twice with the same answers.
+    private static IReadOnlyList<double[]> InTheOrderOf(IReadOnlyList<double[]> answers, PreparedData member, PreparedData first, Part part)
     {
-        var waiting = new Dictionary<RowKey, Queue<int>>();
+        var records = RowSameness.Counted(member.KeysOf(part));
+        var firstRecords = RowSameness.Counted(first.KeysOf(part));
 
-        for (var row = 0; row < keys.Count; row++)
+        if (records.ToHashSet().SetEquals(firstRecords))
         {
-            if (!waiting.TryGetValue(keys[row], out var rows))
-            {
-                waiting[keys[row]] = rows = new Queue<int>();
-            }
-
-            rows.Enqueue(row);
+            return Placed(answers, records, firstRecords);
         }
 
-        return [.. first.Select(key => answers[waiting[key].Dequeue()])];
+        var same = first.SamenessOf(part);
+        var twice = Enumerable.Range(0, same.Count).FirstOrDefault(row => same[row].Occurrence > 0, -1);
+
+        if (twice >= 0)
+        {
+            var id = first.Table.IdColumnInForce is { } column ? first.Table.IdAt(column, first.RowsOf(part)[twice]) : null;
+
+            throw new InvalidOperationException(
+                $"Id '{id}' stands more than once in '{Vocabulary<Part>.WordFor(part, "parts")}' with the same answers, and the members read other records of it, so which of its rows is which cannot be told. "
+                + "Members whose pipelines read other records are paired by their id: declare an id that names one row each, or give the members the same records.");
+        }
+
+        return Placed(answers, member.SamenessOf(part), same);
+    }
+
+    // The answers of rows put in the order of the first member's, each found by its key.
+    private static IReadOnlyList<double[]> Placed(IReadOnlyList<double[]> answers, IReadOnlyList<RowSameness> rows, IReadOnlyList<RowSameness> first)
+    {
+        var at = Enumerable.Range(0, rows.Count).ToDictionary(row => rows[row]);
+
+        return [.. first.Select(same => answers[at[same]])];
     }
 }

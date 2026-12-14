@@ -294,7 +294,8 @@ pipeline prepared, and a served row is replayed through each member's pipeline. 
 answer's own units, each member brought back through its own pipeline's way back first, because the way back is not affine — a log is
 undone by an exponential, and the mean of exponentials is not the exponential of the mean — and the members' pipelines are free to
 shape the answer apart on the way in. One place combines them, `CombinedBack`, after putting every member's answers in the first
-member's order of rows: served rows by where they were handed in, the rows of a part by their keys. So what an ensemble refuses
+member's order of rows: served rows by where they were handed in, the rows of a part by what each row is to them — its id and
+its answers as read where an id is declared, the whole record otherwise. So what an ensemble refuses
 follows from where its members meet. A served row one member's pipeline left out has no answer of that member, and is refused rather
 than answered by the others. Members that answer another question — other answers, or the same named by another output — cannot meet
 in one unit, and are refused. And an ensemble is measured and calibrated on rows every member set aside alike: each member's own split
@@ -1666,8 +1667,10 @@ and is nothing else. It is not a feature and an encoder does not learn it; a pro
 columns leaves it out. It reaches the end of the pipeline as `Ids` on the batch of each part and on a served batch, in the
 order of the rows, as text, and a trained network's predictions carry them too, so what a team keeps beside a row is how a
 prediction finds it again. A gap in the id of a row that reaches the end is refused. The part is optional and not written
-when it is false, and an older reader refuses it by name. The row's own key is still what identifies a row to the library;
-the id is what identifies it to the person.
+when it is false, and an older reader refuses it by name. The row's own key — a digest of the whole record — is what a file
+of predictions and a known history keep, so it stays as it was. Where several pipelines' rows are held to each other, in a
+study or an ensemble, a declared id is what identifies a row: the id and the answers as they were read, so a candidate that
+reads a column of its own or shapes a feature another way still holds the same rows. Without an id, the whole record does.
 
 ### Pictures, recordings and texts are rows of arrays, and the reader owns the shape
 
@@ -3978,8 +3981,11 @@ held to the study, a candidate held to its space, the deals one after another wi
 them, every trial handed on as it ends, the best kept and, where it was an earlier one, trained again — is written once, so
 a rule of a study changes for both or for neither. What each face is set by, and the guard on each setting, is said once as
 well. Their pipelines are prepared in one place, once for each deal or for every candidate on every deal, and held there by
-one guard to the rows the first of a kind was measured on and, deal by deal, chosen on; which rows a part holds is read by their keys,
-never their features, so the guard is the same whatever trains behind the pipeline. A trial carries the one verdict it is
+one guard to the rows the first of a kind was measured on and, deal by deal, chosen on; which rows a part holds is read by what
+each row is — its id and its answers as read where an id is declared, the whole record otherwise — never by its features, so
+the guard is the same whatever trains behind the pipeline, and a candidate may read a column of its own when the rows carry an
+id. Without one, a split that ranks by the whole record deals the rows anew for such a candidate, and the refusal says to
+declare the id. A trial carries the one verdict it is
 ranked by — its score, or the mean of its objectives — and a study's best, `Top` and the Pareto front all read it, so none
 of them ranks a trial another way than the others do. `Comparison` stands outside that guard on purpose: comparing a split
 at random with a split in time is what it is for, and it shares with a study only the arithmetic of a mean and a spread over

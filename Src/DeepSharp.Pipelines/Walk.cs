@@ -238,20 +238,15 @@ internal sealed class Walk(Course course, WalkMode mode, SourceFolder folder)
                 $"'{verb}' left row {table.Identities[undivided].ReadAt + 1} undivided, and a split puts every row in a part of its own dealing.");
         }
 
-        var firstOfEach = new Dictionary<RowKey, int>();
+        var copyOf = RowKey.FirstOfEach([.. table.Identities.Select(identity => identity.Key)]);
 
-        for (var row = 0; row < parts.Length; row++)
+        if (Enumerable.Range(0, parts.Length).FirstOrDefault(row => parts[row] != parts[copyOf[row]], -1) is >= 0 and var row)
         {
-            var key = table.Identities[row].Key;
+            var first = copyOf[row];
 
-            if (firstOfEach.TryGetValue(key, out var first) && parts[first] != parts[row])
-            {
-                throw new InvalidOperationException(
-                    $"'{verb}' put rows {table.Identities[first].ReadAt + 1} and {table.Identities[row].ReadAt + 1}, two copies of one record, "
-                    + $"in {parts[first].Word()} and {parts[row].Word()}: a copy measured on is a copy learned from.");
-            }
-
-            firstOfEach.TryAdd(key, row);
+            throw new InvalidOperationException(
+                $"'{verb}' put rows {table.Identities[first].ReadAt + 1} and {table.Identities[row].ReadAt + 1}, two copies of one record, "
+                + $"in {parts[first].Word()} and {parts[row].Word()}: a copy measured on is a copy learned from.");
         }
     }
 

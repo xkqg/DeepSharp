@@ -176,7 +176,7 @@ public enum Needs
 /// written here, a trainer from an established .NET library and something a caller wrote are all handed over here and
 /// measured by the pipeline's report on the same rows — which is the only reason two of them can honestly be compared.
 /// </remarks>
-public static class Handover
+public static partial class Handover
 {
     extension(PreparedData prepared)
     {
@@ -297,21 +297,6 @@ public static class Handover
         /// <param name="part">Which part.</param>
         /// <returns>The places the rows were read at; none, for a pipeline that holds no rows.</returns>
         internal int[] ReadAtOf(Part part) => [.. prepared.RowsOf(part).Select(row => prepared.Table.Identities[row].ReadAt)];
-
-        /// <summary>The key of each row of one part, in the order the part hands them over, and nothing of its features.</summary>
-        /// <param name="part">Which part.</param>
-        /// <returns>The keys, the same <see cref="Batch.Keys"/> holds for that part whatever a learner needs of its features.</returns>
-        /// <exception cref="InvalidOperationException">The pipeline holds no rows, as one read from its file holds none.</exception>
-        /// <remarks>
-        /// Which rows a part holds does not hang on what a learner needs of the features, so it is read without them: a run whose
-        /// features one learner would refuse still says which rows it measures on.
-        /// </remarks>
-        internal IReadOnlyList<RowKey> KeysOf(Part part)
-        {
-            prepared.RequireRows();
-
-            return [.. prepared.RowsOf(part).Select(row => prepared.Table.Identities[row].Key)];
-        }
     }
 
     /// <summary>The answers of one part and the key of each of its rows, and nothing of its features.</summary>

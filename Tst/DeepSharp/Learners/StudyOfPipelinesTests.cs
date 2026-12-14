@@ -1,6 +1,7 @@
 // Copyright (c) 2026 H.P. Gansevoort. All rights reserved.
 // Licensed under the MIT License. See LICENSE file in the project root for full license information.
 
+using System.Globalization;
 using DeepSharp.Learners.Networks;
 using DeepSharp.Pipelines;
 
@@ -10,8 +11,10 @@ namespace DeepSharp.Tests.Learners;
 /// A pipeline that depends on its candidate, and a trial of several networks judged together. A study handed one pipeline for each
 /// deal prepares it once for each deal, as it always did; one handed a pipeline for each candidate and deal prepares it for every
 /// trial, and holds what each prepares to the rows the first prepared were judged on, since scores are chosen between only where
-/// the rows they were measured on are the same. A trial of several networks is judged by the one number a judge of the caller's
-/// gives for the networks the deal trained, so a model of two networks is chosen as the one model it is.
+/// the rows they were measured on are the same: rows known by the declared id and the answers where an id is declared, so a candidate
+/// may bring columns of its own, and by the whole record they were read from otherwise. A trial of several networks is judged by
+/// the one number a judge of the caller's gives for the networks the deal trained, so a model of two networks is chosen as the one
+/// model it is.
 /// </summary>
 public class StudyOfPipelinesTests
 {
@@ -24,12 +27,7 @@ public class StudyOfPipelinesTests
             .Declare(schema => schema.Integer("survived", "sibsp", "parch").Category("sex").Optional("age", ColumnKind.Number).Number("fare"));
 
         return (testSeed is { } locked ? declared.SplitAtRandom(0.70, validation, 100 + deal, locked) : declared.SplitAtRandom(0.70, validation, 100 + deal))
-            .FillMissing("age", candidate.Choice("fill") == "mean" ? With.Mean : With.Median)
-            .EncodeCategories()
-            .Normalise("age", Scale.MidRange)
-            .Normalise("fare", Scale.MidRange)
-            .Normalise("sibsp", Scale.MidRange)
-            .Normalise("parch", Scale.MidRange)
+            .Prepared(candidate.Choice("fill") == "mean" ? With.Mean : With.Median)
             .Target("survived")
             .Build();
     }
@@ -143,18 +141,67 @@ public class StudyOfPipelinesTests
         Assert.Contains("validation", refused.Message, StringComparison.Ordinal);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void ACandidatesPipelineThatMovesTheTestRows_IsRefused_NamingTheTrialAndTheTestSeed(bool byTheCaller)
+    // Every passenger as two deliveries of one id, both with the same answer; a candidate whose rate is above 0.02 changes what it
+    // reads before the pipeline as said — a column of its own, a delivery fewer of every passenger, or every answer the other way —
+    // and the id is declared, or not.
+    private static Pipeline Delivered(Candidate candidate, int deal, string change)
     {
-        var refused = Assert.Throws<InvalidOperationException>(() => Tried(
-            byTheCaller,
-            (candidate, deal) => Passengers(candidate, deal, testSeed: candidate.Number("rate") > 0.02 ? 8 : 7)));
+        var changed = candidate.Number("rate") > 0.02;
+        var extra = changed && change.EndsWith("a column of its own", StringComparison.Ordinal);
+        var rows = File.ReadLines(Repository.Data("titanic.csv")).Skip(1).Select(line => line.Split(','))
+            .SelectMany((cells, passenger) => new[] { 1, 2 }.Select(delivery => new string?[]
+            {
+                $"{passenger}", $"{delivery}", changed && change.EndsWith("other answers", StringComparison.Ordinal) ? $"{1 - int.Parse(cells[0], CultureInfo.InvariantCulture)}" : cells[0],
+                cells[2], cells[3] is "" ? null : cells[3], cells[4], cells[5], cells[6], $"{passenger % 7}",
+            }))
+            .Where(row => !(changed && change.EndsWith("a delivery fewer", StringComparison.Ordinal) && row[1] == "2"))
+            .Select(row => (IReadOnlyList<string?>)(extra ? row : row[..^1]))
+            .ToList();
+        string[] names = ["id", "delivery", "survived", "sex", "age", "sibsp", "parch", "fare", "extra"];
+
+        var scaled = Pdd.Create()
+            .Read(new InMemoryRowSource(extra ? names : names[..^1], rows), "deliveries")
+            .Declare(schema =>
+            {
+                _ = change.StartsWith("an id", StringComparison.Ordinal) ? schema.Id("id", ColumnKind.Integer) : schema;
+                _ = schema.Integer("survived", "sibsp", "parch").Category("sex").Optional("age", ColumnKind.Number).Number("fare");
+                _ = extra ? schema.Number("extra") : schema;
+            })
+            .SplitAtRandom(0.70, 0.15, 100 + deal, 7)
+            .Prepared(With.Median);
+
+        return (extra ? scaled.Normalise("extra", Scale.MidRange) : scaled).Target("survived").Build();
+    }
+
+    [Theory]
+    [InlineData(false, "a test seed of its own", "testSeed")]
+    [InlineData(true, "a test seed of its own", "testSeed")]
+    [InlineData(false, "an id, and a column of its own", null)]
+    [InlineData(true, "an id, and a column of its own", null)]
+    [InlineData(false, "an id, and a delivery fewer", "measures on other test rows")]
+    [InlineData(true, "an id, and a delivery fewer", "measures on other test rows")]
+    [InlineData(false, "no id, and a column of its own", "byId")]
+    [InlineData(true, "no id, and a column of its own", "byId")]
+    [InlineData(false, "an id, and other answers", "measures on other test rows")]
+    [InlineData(true, "an id, and other answers", "measures on other test rows")]
+    public void ACandidatesPipeline_IsHeldToTheTestRowsOfTheFirst_ByItsIdAndAnswersWhereAnIdIsDeclared_ByTheWholeRecordOtherwise(bool byTheCaller, string change, string? refusal)
+    {
+        Func<Candidate, int, Pipeline> pipelineFor = change == "a test seed of its own"
+            ? (candidate, deal) => Passengers(candidate, deal, testSeed: candidate.Number("rate") > 0.02 ? 8 : 7)
+            : (candidate, deal) => Delivered(candidate, deal, change);
+
+        if (refusal is null)
+        {
+            Assert.All(Tried(byTheCaller, pipelineFor), trial => Assert.True(double.IsFinite(trial.Score)));
+
+            return;
+        }
+
+        var refused = Assert.Throws<InvalidOperationException>(() => Tried(byTheCaller, pipelineFor));
 
         Assert.Contains("measures on other test rows", refused.Message, StringComparison.Ordinal);
         Assert.Contains("trial", refused.Message, StringComparison.Ordinal);
-        Assert.Contains("testSeed", refused.Message, StringComparison.Ordinal);
+        Assert.Contains(refusal, refused.Message, StringComparison.Ordinal);
     }
 
     [Theory]

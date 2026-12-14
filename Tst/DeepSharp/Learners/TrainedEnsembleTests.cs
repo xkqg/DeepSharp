@@ -3,6 +3,7 @@
 
 using DeepSharp.Learners.Networks;
 using DeepSharp.Pipelines;
+using DeepSharp.Tensors;
 
 namespace DeepSharp.Tests.Learners;
 
@@ -258,6 +259,82 @@ public class TrainedEnsembleTests
 
         Assert.Contains("Members", refused.Message, StringComparison.Ordinal);
         Assert.Contains("2 pipelines", refused.Message, StringComparison.Ordinal);
+    }
+
+    // The six hundred rows, each named by its id, read as they are or the other way round with a column of their own beside them.
+    // Six hundred rows, each id its own, or each id standing twice with one answer for both of its rows.
+    private static PreparedData Identified(bool another, bool twice = false)
+    {
+        var noise = new Random(11);
+        var rows = Enumerable.Range(1, 600).Select(t =>
+        {
+            var x = noise.NextDouble();
+            var y = twice ? 1 + ((t % 300) / 100.0) : 1 + (3 * x) + ((noise.NextDouble() + noise.NextDouble() - 1) * 0.1);
+
+            return (IReadOnlyList<string?>)[$"{(twice ? t % 300 : t)}", x.ToString("R", System.Globalization.CultureInfo.InvariantCulture), y.ToString("R", System.Globalization.CultureInfo.InvariantCulture), $"{t % 5}"];
+        }).ToList();
+
+        var scaled = Pdd.Create()
+            .Read(another ? new InMemoryRowSource(["t", "x", "y", "z"], [.. Enumerable.Reverse(rows)]) : new InMemoryRowSource(["t", "x", "y"], [.. rows.Select(row => (IReadOnlyList<string?>)[.. row.Take(3)])]), "six hundred")
+            .Declare(schema => _ = another ? schema.Id("t", ColumnKind.Integer).Number("x", "y", "z") : schema.Id("t", ColumnKind.Integer).Number("x", "y"))
+            .SplitAtRandom(0.50, 0.10, 5, 9)
+            .Target("y")
+            .Normalise("x", Scale.MidRange);
+
+        return (another ? scaled.Normalise("z", Scale.MidRange) : scaled)
+            .Report(report => report.Measure(Metric.Rmse).On(Part.Validation, Part.Test).As(Shown.Numbers))
+            .WithTorch(network => network.Dense(4).Relu().Dense(1).Adam(0.02).MeanSquaredError().Run(seed: 1, epochs: 3))
+            .Build()
+            .Run();
+    }
+
+    [Fact]
+    public void AnEnsembleOfMembersWhosePipelinesReadAColumnOfTheirOwn_InAnotherOrder_IsMeasuredOnTheRowsTheirIdsName()
+    {
+        var plain = Regressed(Identified(another: false));
+        var other = Regressed(Identified(another: true));
+        var ensemble = TrainedEnsemble.Of([plain, other]).Measured(_ => new Chunking(new CpuBackend(), TrainedNetwork.ServingBatchSize));
+        var tested = ensemble.Measures!.Ensemble.Parts.Single(part => part.Part == Part.Test);
+        var ids = plain.Prepared.Batch(Part.Test).Ids!;
+        var theirs = other.Prepared.Batch(Part.Test).Ids!
+            .Zip(other.Measures!.Parts.Single(part => part.Part == Part.Test).Predicted)
+            .ToDictionary(each => each.First, each => each.Second[0], StringComparer.Ordinal);
+        var mine = plain.Measures!.Parts.Single(part => part.Part == Part.Test).Predicted;
+
+        Assert.NotEqual(ids, other.Prepared.Batch(Part.Test).Ids!);
+        Assert.Equal(ids.Count, tested.Rows);
+
+        for (var row = 0; row < ids.Count; row++)
+        {
+            Assert.Equal((mine[row][0] + theirs[ids[row]]) / 2, tested.Predicted[row][0], 1e-12);
+        }
+    }
+
+    [Fact]
+    public void MembersReadingOtherRecords_OfAnIdStandingTwiceWithOneAnswer_AreRefused_ForItsRowsCannotBeToldApart()
+    {
+        var plain = Regressed(Identified(another: false, twice: true));
+        var other = Regressed(Identified(another: true, twice: true));
+
+        var refused = Assert.Throws<InvalidOperationException>(() => TrainedEnsemble.Of([plain, other]).Measured(_ => new Chunking(new CpuBackend(), TrainedNetwork.ServingBatchSize)));
+
+        Assert.Contains("stands more than once", refused.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void MembersReadingTheSameRecords_OfAnIdStandingTwice_AreMeasuredRowByRow()
+    {
+        var first = Regressed(Identified(another: false, twice: true));
+        var second = Regressed(Identified(another: false, twice: true), seed: 2);
+        var tested = TrainedEnsemble.Of([first, second]).Measured(_ => new Chunking(new CpuBackend(), TrainedNetwork.ServingBatchSize))
+            .Measures!.Ensemble.Parts.Single(part => part.Part == Part.Test);
+        var mine = first.Measures!.Parts.Single(part => part.Part == Part.Test).Predicted;
+        var theirs = second.Measures!.Parts.Single(part => part.Part == Part.Test).Predicted;
+
+        for (var row = 0; row < mine.Count; row++)
+        {
+            Assert.Equal((mine[row][0] + theirs[row][0]) / 2, tested.Predicted[row][0], 1e-12);
+        }
     }
 
     [Theory]

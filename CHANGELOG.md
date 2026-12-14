@@ -22,6 +22,14 @@ its newest release. The flock team's eighth letter is answered in the same relea
 
 ### Changed
 
+- **A study and an ensemble hold rows by their declared id.** Where the rows carry an `id`, two candidates of a study, or
+  two members of an ensemble, hold the same rows when they deal the same ids with the same answers as read — even when one
+  reads a column the other does not, or shapes a feature another way. Before, a row was the whole record it was read from,
+  so a candidate with a column of its own measured on "other rows" and was refused. Without an id, the whole record is still
+  the row, and the refusal of a split that ranks by it now says to declare the id (`byId`). A file of predictions and a
+  known history keep the row's own key, unchanged.
+  Members of an ensemble that read other records are paired row by row by their id, so an id that stands twice in a part
+  with the same answers is refused there by name: which of its rows is which cannot be told.
 - **Every package reference is at the newest release on nuget.org** (id, old, new). Corvus.Json.Validator 5.7.9 -> 5.8.14;
   Microsoft.Data.Sqlite 10.0.16 -> 11.0.1; Microsoft.Extensions.DependencyInjection, its Abstractions and
   Microsoft.Extensions.Hosting 10.0.16 -> 11.0.1; Microsoft.Extensions.TimeProvider.Testing 10.0.x -> 11.1.0;

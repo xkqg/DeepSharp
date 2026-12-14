@@ -72,6 +72,16 @@ public readonly record struct RowKey : IComparable<RowKey>
     /// <returns>The key.</returns>
     internal static RowKey FromDigest(ReadOnlySpan<byte> digest) => new(digest);
 
+    /// <summary>For each row, the first row whose key is its own: the one place rows are told apart or found again by their keys.</summary>
+    /// <param name="keys">One key a row, in row order.</param>
+    /// <returns>For each row, the place of the first row with the same key, which is its own place when no row before it has it.</returns>
+    internal static int[] FirstOfEach(IReadOnlyList<RowKey> keys)
+    {
+        var first = new Dictionary<RowKey, int>();
+
+        return [.. keys.Select((key, row) => first.TryAdd(key, row) ? row : first[key])];
+    }
+
     /// <summary>This key as a split ranks it under a seed: a digest of the seed and the key.</summary>
     /// <param name="seed">The split's seed.</param>
     /// <returns>The rank, which orders like any key.</returns>
@@ -113,6 +123,33 @@ public readonly record struct RowKey : IComparable<RowKey>
     /// <returns>The digits.</returns>
     public override string ToString() =>
         string.Create(CultureInfo.InvariantCulture, $"{_first:x16}{_second:x16}{_third:x16}{_fourth:x16}");
+}
+
+/// <summary>
+/// What a row is to anything that holds the rows of several pipelines to each other — a study's candidates, an ensemble's members:
+/// the key it is known by there, and how many rows of that key came before it in its part.
+/// </summary>
+/// <param name="Key">
+/// With an id declared and standing, a digest of the id and of what the row answers as it was read; without one, the row's own key.
+/// </param>
+/// <param name="Occurrence">How many rows of the part before this one have the same key, from nought.</param>
+/// <remarks>
+/// Rows of several pipelines are the same rows when they hold the same of these, each as often. The id and the answers as read
+/// are what no candidate's own columns or steps can move, so a pipeline that brings a column of its own still holds the rows of
+/// another; the row's own key is a digest of every cell it was read with, so without an id such a column makes every row another.
+/// </remarks>
+internal readonly record struct RowSameness(RowKey Key, int Occurrence)
+{
+    /// <summary>The rows of a part as RowSameness counts them.</summary>
+    /// <param name="keys">The key of each row, in the order the part hands them over.</param>
+    /// <returns>Each row's key, and how many rows before it in the part share it.</returns>
+    internal static RowSameness[] Counted(IReadOnlyList<RowKey> keys)
+    {
+        var first = RowKey.FirstOfEach(keys);
+        var before = new int[keys.Count];
+
+        return [.. keys.Select((key, row) => new RowSameness(key, before[first[row]]++))];
+    }
 }
 
 /// <summary>

@@ -75,10 +75,8 @@ public static class SchemaBinding
             identities[at] = new RowIdentity(at, digest.Of(rows[at]));
         }
 
-        // The column that names each row, when the schema says one does and the rows have it.
-        var id = schema.IdColumn is { } named && columns.Any(column => column.Name == named) ? named : null;
-
-        return Table.Owning(columns, identities, id);
+        // The column the schema says names each row; whether the rows have it is the table's to say, where it is read.
+        return Table.Owning(columns, identities, schema.IdColumn);
     }
 
     private static Dictionary<string, int> Positions(DeclareStep schema, IRowSource source)

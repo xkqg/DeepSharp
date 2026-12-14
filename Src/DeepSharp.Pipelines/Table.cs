@@ -461,26 +461,21 @@ public sealed class Table
             ThrowIfNotOnePartPerRow(parts);
         }
 
-        var groups = new Dictionary<RowKey, List<int>>();
-        var row = 0;
+        var first = RowKey.FirstOfEach(KeysAsTheyStand());
+        var copies = new int[first.Length];
 
-        foreach (var key in KeysAsTheyStand())
+        foreach (var row in first)
         {
-            if (!groups.TryGetValue(key, out var rows))
-            {
-                groups[key] = rows = [];
-            }
-
-            rows.Add(row++);
+            copies[row]++;
         }
 
-        var repeated = groups.Values.Where(rows => rows.Count > 1).ToArray();
+        var repeated = copies.Where(count => count > 1).ToArray();
 
         return new DuplicateRows(
             repeated.Length,
-            repeated.Sum(rows => rows.Count),
-            repeated.Sum(rows => rows.Count - 1),
-            parts is null ? 0 : repeated.Count(rows => rows.Select(row => parts[row]).Distinct().Count() > 1));
+            repeated.Sum(),
+            repeated.Sum(count => count - 1),
+            parts is null ? 0 : Enumerable.Range(0, first.Length).Where(row => parts[row] != parts[first[row]]).Select(row => first[row]).Distinct().Count());
     }
 }
 
