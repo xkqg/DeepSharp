@@ -157,7 +157,8 @@ public abstract class StepParameter<T> : StepParameter
 /// <typeparam name="TResult">What it builds for each parameter.</typeparam>
 /// <remarks>
 /// One method per kind, because the kinds are a closed set: a form, a schema and a reference page each
-/// implement this once, and a kind nobody handled is a compile error rather than a branch that was forgotten.
+/// implement this once, and a kind nobody handled is a compile error rather than a branch that was forgotten. A kind that
+/// came after the set was published is refused by name where a visitor written before it meets it.
 /// </remarks>
 public interface IStepParameterVisitor<out TResult>
 {
@@ -190,6 +191,14 @@ public interface IStepParameterVisitor<out TResult>
     /// <param name="parameter">The parameter.</param>
     /// <returns>What the visitor builds for it.</returns>
     TResult Visit(NumberParameter parameter);
+
+    /// <summary>Several numbers, in order.</summary>
+    /// <param name="parameter">The parameter.</param>
+    /// <returns>What the visitor builds for it.</returns>
+    /// <exception cref="NotSupportedException">The visitor was written before this kind, and says nothing of it.</exception>
+    /// <remarks>A kind that came after the others: a visitor written before it refuses it by name where it meets it.</remarks>
+    TResult Visit(NumbersParameter parameter) =>
+        throw new NotSupportedException($"'{parameter?.Key}' holds several numbers, a kind of parameter this was written before.");
 
     /// <summary>A whole number.</summary>
     /// <param name="parameter">The parameter.</param>

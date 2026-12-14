@@ -285,6 +285,18 @@ internal static class PipelineFileSchema
             return [new(parameter.Key, number)];
         }
 
+        public IReadOnlyList<PropertySchema> Visit(NumbersParameter parameter)
+        {
+            var number = new JsonObject
+            {
+                ["type"] = "number",
+                ["minimum"] = parameter.AtLeast ?? -double.MaxValue,
+                ["maximum"] = parameter.AtMost ?? double.MaxValue,
+            };
+
+            return [new(parameter.Key, new JsonObject { ["description"] = parameter.Description, ["type"] = "array", ["minItems"] = parameter.Optional ? 0 : 1, ["items"] = number })];
+        }
+
         public IReadOnlyList<PropertySchema> Visit(WholeNumberParameter parameter)
         {
             var number = new JsonObject

@@ -5,11 +5,19 @@ using System.Globalization;
 
 namespace DeepSharp.Pipelines;
 
-// One row of a key, wherever it is held: its place in the declared order, and the value a history reads.
-internal readonly record struct Held(double[] Place, double Value);
+// One row of a key, wherever it is held: its place in the declared order, and the value a history reads — a histogram's mean,
+// with the shares of its whole each bin holds as its mass.
+internal readonly record struct Held(double[] Place, double Value)
+{
+    // Where the row lies in the near column; not a number where it has no value there.
+    public double Near { get; init; }
 
-// The sum and the count of the rows strictly before a place: all of them, or those on the last places of a window.
-internal readonly record struct Counted(double Sum, int Count);
+    // The shares of its whole each bin of a histogram holds; nothing for a value of one column.
+    public double[]? Mass { get; init; }
+}
+
+// The sum and the weight of the rows strictly before a place: all of them, or those on the last places of a window.
+internal readonly record struct Counted(double Sum, double Count);
 
 /// <summary>
 /// The rows of one key, in their declared order, with the running sum of their values: what came before a place is a
@@ -29,6 +37,7 @@ internal sealed class Earlier
     private readonly double[] _values;
     private readonly double[] _sums;
     private readonly int[] _starts;
+    private int[]? _byValue;
 
     /// <summary>The rows of one key, ready to be searched.</summary>
     /// <param name="rows">Every row of the key, in no particular order.</param>
@@ -41,6 +50,8 @@ internal sealed class Earlier
 
         _places = [.. rows.Select(row => row.Place)];
         _values = [.. rows.Select(row => row.Value)];
+        Near = [.. rows.Select(row => row.Near)];
+        Masses = [.. rows.Select(row => row.Mass)];
         _sums = new double[rows.Length + 1];
 
         for (var at = 0; at < rows.Length; at++)
@@ -55,6 +66,43 @@ internal sealed class Earlier
     /// <param name="place">The place a row stands at.</param>
     /// <param name="window">How many of the last places before it are read; nought for every one of them.</param>
     public Counted Before(double[] place, int window)
+    {
+        var span = Span(place, window);
+
+        if (window == 0)
+        {
+            return new Counted(_sums[span.End.Value], span.End.Value);
+        }
+
+        var sum = 0d;
+
+        for (var at = span.Start.Value; at < span.End.Value; at++)
+        {
+            sum += _values[at];
+        }
+
+        return new Counted(sum, span.End.Value - span.Start.Value);
+    }
+
+    /// <summary>How many rows the key holds.</summary>
+    public int Count => _values.Length;
+
+    /// <summary>Each row's value, in the order the rows are held in.</summary>
+    public IReadOnlyList<double> Values => _values;
+
+    /// <summary>Where each row lies in the near column.</summary>
+    public IReadOnlyList<double> Near { get; }
+
+    /// <summary>The shares each row's histogram holds in its bins; nothing for a value of one column.</summary>
+    public IReadOnlyList<double[]?> Masses { get; }
+
+    /// <summary>Where each row is held, smallest value first: worked out the first time it is asked for.</summary>
+    public IReadOnlyList<int> ByValue => _byValue ??= [.. Enumerable.Range(0, _values.Length).OrderBy(at => _values[at])];
+
+    /// <summary>Where the rows strictly before a place are held: all of them, or those on the last places of a window.</summary>
+    /// <param name="place">The place a row stands at.</param>
+    /// <param name="window">How many of the last places before it are read; nought for every one of them.</param>
+    public Range Span(double[] place, int window)
     {
         ArgumentNullException.ThrowIfNull(place);
 
@@ -74,29 +122,10 @@ internal sealed class Earlier
             }
         }
 
-        if (window == 0)
-        {
-            return new Counted(_sums[low], low);
-        }
+        var places = window == 0 ? 0 : _starts.Count(start => start < low);
 
-        var places = _starts.Count(start => start < low);
-
-        if (places == 0)
-        {
-            return default;
-        }
-
-        var first = _starts[Math.Max(0, places - window)];
-        var sum = 0d;
-
-        for (var at = first; at < low; at++)
-        {
-            sum += _values[at];
-        }
-
-        return new Counted(sum, low - first);
+        return places == 0 ? new Range(0, low) : new Range(_starts[Math.Max(0, places - window)], low);
     }
-
 
     internal static int Compared(double[] one, double[] other)
     {
@@ -114,9 +143,14 @@ internal sealed class Earlier
     }
 }
 
-// The three columns that say what a history reads and whose rows it reads them from: the value, the key that groups
-// rows into one history, and the columns that order them. Held as one so fitting them takes four parameters, not five.
-internal readonly record struct EarlierColumns(string Value, string Key, IReadOnlyList<string> OrderBy);
+// The columns that say what a history reads and whose rows it reads them from: the value, the key that groups rows into
+// one history, the columns that order them, and the near column and the histogram's bins where they are said.
+internal readonly record struct EarlierColumns(string Value, string Key, IReadOnlyList<string> OrderBy)
+{
+    public string? Near { get; init; }
+
+    public HistoryBins? Bins { get; init; }
+}
 
 // What HistoryStep and KnownHistoryStep both do at Fit: learn the training rows' prior, and keep their key, value and
 // place so a replay can read them back — the training floor every history has, however it is read afterwards.
@@ -134,65 +168,109 @@ internal static class EarlierFit
     {
         internal double[][] PlacesBy(IReadOnlyList<string> orderBy)
         {
-            var columns = orderBy.Select(name => table[name]).ToArray();
-            var places = new double[table.RowCount][];
+            var columns = orderBy.Select(table.PlacesIn).ToArray();
 
-            for (var row = 0; row < table.RowCount; row++)
-            {
-                places[row] = new double[columns.Length];
-
-                for (var at = 0; at < columns.Length; at++)
-                {
-                    places[row][at] = columns[at] switch
-                    {
-                        _ when columns[at].IsMissing(row) => throw new InvalidOperationException(
-                            $"Row {table.Identities[row].Number} has no '{orderBy[at]}', so nothing says which rows came before it."),
-                        Column<DateTime> moments => (moments[row]!.Value - DateTime.UnixEpoch).TotalDays,
-                        Column<long> whole => whole[row]!.Value,
-                        _ => ((Column<double>)columns[at])[row]!.Value,
-                    };
-                }
-            }
-
-            return places;
+            return [.. Enumerable.Range(0, table.RowCount).Select(row => columns.Select(places => places[row]).ToArray())];
         }
 
         /// <exception cref="InvalidOperationException">No training row holds a number of the column, or a row has a gap where its order is said.</exception>
         internal FittedStepValues FitTheEarlierTrainingRows(IReadOnlyList<Part> parts, EarlierColumns columns)
         {
-            var prior = table.TrainingValues(columns.Value, parts).Learnable("the mean of every training row").Mean;
-            var values = table.NumbersOf(columns.Value);
             var keys = table[columns.Key];
             var order = table.PlacesBy(columns.OrderBy);
-            var kept = Enumerable.Range(0, table.RowCount).Where(row => parts.IsTraining(row) && values[row].IsFiniteNumber && !keys.IsMissing(row)).ToArray();
+            var held = table.HeldRows(columns, order);
+            var kept = Enumerable.Range(0, table.RowCount).Where(row => held[row] is not null && parts.IsTraining(row)).ToArray();
+            var prior = columns.Bins is null
+                ? table.TrainingValues(columns.Value, parts).Learnable("the mean of every training row").Mean
+                : new TrainingValues(columns.Value, [.. kept.Select(row => held[row]!.Value.Value).Order()], 0, 0).Learnable("the mean of every training row").Mean;
             var learned = new FittedStepValues();
 
             learned.Learned("prior", prior);
             learned.Learned("keys", [.. kept.Select(row => keys.TextAt(row)!)]);
-            learned.Learned("values", [.. kept.Select(row => values[row]!.Value)]);
+            learned.Learned("values", [.. kept.Select(row => held[row]!.Value.Value)]);
 
             for (var at = 0; at < columns.OrderBy.Count; at++)
             {
                 learned.Learned(string.Create(CultureInfo.InvariantCulture, $"order{at + 1}"), [.. kept.Select(row => order[row][at])]);
             }
 
+            if (columns.Near is not null)
+            {
+                learned.Learned("near", [.. kept.Select(row => held[row]!.Value.Near)]);
+            }
+
+            for (var bin = 0; bin < (columns.Bins?.Columns.Count ?? 0); bin++)
+            {
+                learned.Learned(Bin(bin), [.. kept.Select(row => held[row]!.Value.Mass![bin])]);
+            }
+
             return learned;
         }
+
+        // Each row as a history reads it — its place, its value or its histogram's mean and shares, and where it lies in the
+        // near column — or nothing where it has no key, no finite value, or a histogram with a gap, a share below nothing, or
+        // nothing at all in it.
+        internal Held?[] HeldRows(EarlierColumns columns, double[][] order)
+        {
+            var keys = table[columns.Key];
+            var near = columns.Near is { } column ? table.PositionsIn(column) : null;
+            var bins = (columns.Bins?.Columns ?? [columns.Value]).Select(table.NumbersOf).ToArray();
+            var held = new Held?[table.RowCount];
+
+            for (var row = 0; row < table.RowCount; row++)
+            {
+                var shares = bins.Select(bin => bin[row] ?? double.NaN).ToArray();
+                var whole = shares.Sum();
+
+                if (keys.IsMissing(row) || !double.IsFinite(whole) || (columns.Bins is not null && (whole <= 0 || shares.Any(share => share < 0))))
+                {
+                    continue;
+                }
+
+                held[row] = columns.Bins is { } histogram
+                    ? new Held(order[row], shares.Zip(histogram.Centres, (share, centre) => share / whole * centre).Sum()) { Near = near?[row] ?? 0, Mass = [.. shares.Select(share => share / whole)] }
+                    : new Held(order[row], shares[0]) { Near = near?[row] ?? 0 };
+            }
+
+            return held;
+        }
+
+        // The rows a history may read, grouped by key, among the ones the step lets it read.
+        internal Dictionary<string, Held[]> ReadableRowsByKey(EarlierColumns columns, double[][] order, Func<int, bool> include)
+        {
+            var keys = table[columns.Key];
+            var held = table.HeldRows(columns, order);
+
+            return Enumerable.Range(0, table.RowCount).Where(row => held[row] is not null && include(row))
+                .GroupBy(row => keys.TextAt(row)!, StringComparer.Ordinal)
+                .ToDictionary(group => group.Key, group => group.Select(row => held[row]!.Value).ToArray(), StringComparer.Ordinal);
+        }
     }
+
+    private static string Bin(int bin) => string.Create(CultureInfo.InvariantCulture, $"share{bin + 1}");
 
     extension(FittedStepValues fitted)
     {
         /// <summary>Every training row the fit kept, grouped by key, ready for an <see cref="Earlier"/> of its own.</summary>
-        /// <param name="orderBy">How many order columns the fit kept a place for.</param>
-        internal Dictionary<string, Held[]> TrainingRowsByKey(int orderBy)
+        /// <param name="columns">The columns the fit kept the rows of.</param>
+        internal Dictionary<string, Held[]> TrainingRowsByKey(EarlierColumns columns)
         {
             var learnedKeys = fitted.List("keys");
             var learnedValues = fitted.Curve("values");
-            var learnedOrder = Enumerable.Range(1, orderBy).Select(at => fitted.Curve(string.Create(CultureInfo.InvariantCulture, $"order{at}"))).ToArray();
+            var learnedOrder = Enumerable.Range(1, columns.OrderBy.Count).Select(at => fitted.Curve(string.Create(CultureInfo.InvariantCulture, $"order{at}"))).ToArray();
+            var learnedNear = columns.Near is null ? null : fitted.Curve("near");
+            var learnedBins = Enumerable.Range(0, columns.Bins?.Columns.Count ?? 0).Select(bin => fitted.Curve(Bin(bin))).ToArray();
 
             return Enumerable.Range(0, learnedKeys.Count)
                 .GroupBy(row => learnedKeys[row], StringComparer.Ordinal)
-                .ToDictionary(group => group.Key, group => group.Select(row => new Held([.. learnedOrder.Select(curve => curve[row])], learnedValues[row])).ToArray(), StringComparer.Ordinal);
+                .ToDictionary(
+                    group => group.Key,
+                    group => group.Select(row => new Held([.. learnedOrder.Select(curve => curve[row])], learnedValues[row])
+                    {
+                        Near = learnedNear?[row] ?? 0,
+                        Mass = learnedBins.Length == 0 ? null : [.. learnedBins.Select(bin => bin[row])],
+                    }).ToArray(),
+                    StringComparer.Ordinal);
         }
     }
 }

@@ -181,25 +181,19 @@ public sealed record SplitBlockedStep : ISplitStep, IDividesByAColumn, IPipeline
     // so a moment before the epoch falls in a block below nought and the same day always falls in the same block.
     private long[] BlocksOf(Table table)
     {
-        var moments = (Column<DateTime>)table[Column];
+        var moments = (Column<DateTime>)table.Placed(Column);
         var width = Days * TimeSpan.TicksPerDay;
 
         return
         [
             .. Enumerable.Range(0, table.RowCount).Select(row =>
             {
-                var since = (MomentOf(table, moments, row) - DateTime.UnixEpoch).Ticks;
+                var since = (moments[row]!.Value - DateTime.UnixEpoch).Ticks;
 
                 return since >= 0 ? since / width : -((width - 1 - since) / width);
             }),
         ];
     }
-
-    private DateTime MomentOf(Table table, Column<DateTime> moments, int row) =>
-        moments[row] ?? throw new InvalidOperationException(
-            string.Create(
-                CultureInfo.InvariantCulture,
-                $"Row {table.Identities[row].Number} has no '{Column}', and a row with no moment cannot be placed in a block of time. Fill it above the split, or drop the rows without one."));
 
     // Every training row within the embargo of a row a model is chosen, calibrated or measured on is left out of the training,
     // on both sides of it, after every part is dealt: the rows measured on stay where they were dealt.
@@ -210,17 +204,17 @@ public sealed record SplitBlockedStep : ISplitStep, IDividesByAColumn, IPipeline
             return;
         }
 
-        var moments = (Column<DateTime>)table[Column];
+        var moments = (Column<DateTime>)table.Placed(Column);
         var reach = EmbargoDays * TimeSpan.TicksPerDay;
         var measured = Enumerable.Range(0, parts.Length)
             .Where(row => parts[row].IsMeasuredOn)
-            .Select(row => MomentOf(table, moments, row).Ticks)
+            .Select(row => moments[row]!.Value.Ticks)
             .Order()
             .ToArray();
 
         for (var row = 0; row < parts.Length && measured.Length > 0; row++)
         {
-            if (parts.IsTraining(row) && measured.Nearest(MomentOf(table, moments, row).Ticks) <= reach)
+            if (parts.IsTraining(row) && measured.Nearest(moments[row]!.Value.Ticks) <= reach)
             {
                 parts[row] = Part.Gap;
             }
