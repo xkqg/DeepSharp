@@ -38,6 +38,9 @@ its newest release. The flock team's eighth letter is answered in the same relea
   reads the engine's compiled code to hold it so. Whether this was the error the flock team saw is not shown: no soak has
   made that error here, before the change or after. The softplus on libtorch is now worked out as on the light engine; about
   one value in eighteen comes out a little otherwise, within the float tolerance every engine is held to.
+- **The notebook server answers a refused request alike over HTTP and over its socket.** A new notebook named after one
+  that is open is refused with 422, as the socket refuses it, where HTTP answered 409; 409 stays for a cell that went away
+  and for a file that is already there.
 - **`read.images` refuses two channels where the step is declared.** Its `channels` is one of 1, 3 or 4, and the schema
   now says so; two passed the declaration and failed only when the images were read.
 - **An indicator no row describes is refused** with `ArgumentOutOfRangeException`, where a number cast to `Indicator`
@@ -67,6 +70,8 @@ its newest release. The flock team's eighth letter is answered in the same relea
   salt of its own, so several charts share one page without one taking another's clip or title. For the same bytes on every
   run, fix the salt: `RcParams.Default.Set(RcParamKeys.SvgHashSalt, "any text")`, matplotlib's `svg.hashsalt`.
 - **A chart with nothing to draw says so in one form**: "There is no … to draw.", naming what is missing.
+- **`StepCellType.Holds(cell)` and `StepCellType.NewBlock(source)`** say whether a cell is a step block and make a new
+  one, for a host of your own as for DeepSharp's.
 - **A step package of your own registers through `StepContribution<TStep>`**: one line, `public sealed class
   MySteps : StepContribution<MyStep>;`, in place of a class that calls the catalog itself. `IStepContribution` stays.
 - **A whole-number parameter can name the only values it takes**, `WholeNumberParameter.OneOf`, and the schema and the
