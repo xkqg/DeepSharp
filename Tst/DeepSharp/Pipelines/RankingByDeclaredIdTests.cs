@@ -1,6 +1,8 @@
 // Copyright (c) 2026 H.P. Gansevoort. All rights reserved.
 // Licensed under the MIT License. See LICENSE file in the project root for full license information.
 
+using System.Globalization;
+using System.Text.Json;
 using DeepSharp.Pipelines;
 
 namespace DeepSharp.Tests.Pipelines;
@@ -106,17 +108,20 @@ public class RankingByDeclaredIdTests
         Assert.Contains("ranks by the declared id", refused.Message, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void WithAnIdDeclared_ArrivingInAnotherOrder_DealsTheSameWay()
+    // A group of a row's own beside the id: each flock's two rows in two groups, so the rows dealt together are the flock's.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WithAnIdDeclared_ArrivingInAnotherOrder_DealsTheSameWay(bool grouped)
     {
         PreparedData Run(bool reversed)
         {
             var rows = Flocks(withSensor: false);
-
-            return Pdd.Create()
+            var declared = Pdd.Create()
                 .Read(new InMemoryRowSource(rows.ColumnNames, reversed ? rows.Rows.Reverse() : rows.Rows), "flocks")
-                .Declare(schema => schema.Id("flock", ColumnKind.Text).Number("weight"))
-                .SplitAtRandom(0.6, 0.2, seed: 7)
+                .Declare(schema => schema.Id("flock", ColumnKind.Text).Number("weight"));
+
+            return (grouped ? declared.SplitAtRandom(0.6, 0.2, "weight", seed: 7) : declared.SplitAtRandom(0.6, 0.2, seed: 7))
                 .Build()
                 .Run();
         }
@@ -128,5 +133,125 @@ public class RankingByDeclaredIdTests
             .ToDictionary(group => group.Key, group => group.Select(row => prepared.Parts[row]).Distinct().Single());
 
         Assert.Equal(PartsByFlock(Run(reversed: false)), PartsByFlock(Run(reversed: true)));
+    }
+
+    [Fact]
+    public void AGroupNamedLikeTheId_DealsAsTheIdDoes_WithTheIdDeclaredOrNot()
+    {
+        PreparedData Run(bool declareId, string? group, int seed)
+        {
+            var declared = Pdd.Create()
+                .Read(Flocks(withSensor: false), "flocks")
+                .Declare(schema => (declareId ? schema.Id("flock", ColumnKind.Text) : schema.Text("flock")).Number("weight"));
+
+            return (group is null ? declared.SplitAtRandom(0.6, 0.2, seed) : declared.SplitAtRandom(0.6, 0.2, group, seed)).Build().Run();
+        }
+
+        foreach (var seed in Enumerable.Range(1, 20))
+        {
+            var byId = Run(declareId: true, group: null, seed).Parts;
+
+            Assert.Equal(byId, Run(declareId: true, group: "flock", seed).Parts);
+            Assert.Equal(byId, Run(declareId: false, group: "flock", seed).Parts);
+        }
+    }
+
+    // Twelve producers, six cycles of 56 days, three houses each: a flock is thinned on day 35 or 36 of its cycle and cleared a
+    // week later, so one flock is in two deliveries, and one delivery holds the flocks of one producer on one day.
+    private static InMemoryRowSource Deliveries() =>
+        new(
+            ["flock", "delivery", "weight"],
+            [
+                .. from producer in Enumerable.Range(0, 12)
+                   from cycle in Enumerable.Range(0, 6)
+                   from house in Enumerable.Range(0, 3)
+                   from week in new[] { 0, 7 }
+                   let day = (producer * 5) + (cycle * 56) + 35 + (house % 2) + week
+                   select (IReadOnlyList<string?>)[$"P{producer}-{cycle}-{house}", $"P{producer}|{day}", (day + house).ToString(CultureInfo.InvariantCulture)],
+            ]);
+
+    private static PipelineBuilder Delivered(bool declareId) =>
+        Pdd.Create()
+            .Read(Deliveries(), "deliveries")
+            .Declare(schema => (declareId ? schema.Id("flock", ColumnKind.Text) : schema.Text("flock")).Text("delivery").Number("weight"));
+
+    private static bool IsWhole(PreparedData prepared, string column) =>
+        Enumerable.Range(0, prepared.Table.RowCount)
+            .GroupBy(row => prepared.Table[column].TextAt(row))
+            .All(rows => rows.Select(row => prepared.Parts[row]).Distinct().Count() == 1);
+
+    [Theory]
+    [InlineData("once", false)]
+    [InlineData("once", true)]
+    [InlineData("testSeed", true)]
+    [InlineData("folds", false)]
+    [InlineData("folds", true)]
+    public void AGroup_NeverStraddlesTwoPartsOrTwoSlices_NorDoesAnIdAcrossTwoGroups(string deal, bool declareId)
+    {
+        IEnumerable<PreparedData> Dealt(PipelineBuilder declared) => deal switch
+        {
+            "once" => [declared.SplitAtRandom(0.6, 0.2, "delivery", seed: 3).Build().Run()],
+            "testSeed" => [declared.Split(new SplitAtRandomStep(SplitShares.Of(0.6, 0.2), 3, 99) { Group = "delivery" }).Build().Run()],
+            _ => Enumerable.Range(0, 4).Select(index => Delivered(declareId).SplitAtRandom(0.8, new Fold(4, index), "delivery", seed: 3).Build().Run()),
+        };
+
+        foreach (var prepared in Dealt(Delivered(declareId)))
+        {
+            Assert.True(IsWhole(prepared, "delivery"), "a delivery straddles two parts");
+            Assert.Equal(declareId, IsWhole(prepared, "flock"));
+            Assert.Contains(Part.Validation, prepared.Parts);
+            Assert.Contains(Part.Test, prepared.Parts);
+        }
+    }
+
+    [Fact]
+    public void AGroupSplit_SaysInItsFit_HowManyGroupsItDealt_AndTheShareOfTheLargest()
+    {
+        // Two deliveries joined by a flock deal as one: 144 such groups of 432 rows, the largest of four rows.
+        var prepared = Delivered(declareId: true).SplitAtRandom(0.7, 0.15, "delivery").Build().Run();
+        var seen = prepared.Fitted[Enumerable.Range(0, prepared.Declaration.Steps.Count).Single(at => prepared.Declaration.Steps[at] is ISplitStep)];
+
+        Assert.Equal(144, seen.Number("groups"));
+        Assert.Equal(4 / 432.0, seen.Number("groups.largest"), 12);
+        Assert.False(Split(withSensor: false, declareId: true).Fitted[2].Numbers.ContainsKey("groups"));
+    }
+
+    [Fact]
+    public void AGapInTheGroup_IsRefused_NamingTheRowAndTheColumn()
+    {
+        var rows = Deliveries();
+        var gapped = new InMemoryRowSource(rows.ColumnNames, rows.Rows.Select((row, at) => at == 5 ? (IReadOnlyList<string?>)[row[0], null, row[2]] : row));
+
+        var refused = Assert.Throws<InvalidOperationException>(() => Pdd.Create()
+            .Read(gapped, "deliveries")
+            .Declare(schema => schema.Text("flock").Optional("delivery", ColumnKind.Text).Number("weight"))
+            .SplitAtRandom(0.6, 0.2, "delivery")
+            .Build()
+            .Run());
+
+        Assert.Contains("Row 6", refused.Message, StringComparison.Ordinal);
+        Assert.Contains("'delivery'", refused.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AGroup_IsWrittenInTheFile_AndReadBackEqual_AndASplitWithoutOneWritesNoKeyForIt()
+    {
+        var grouped = new SplitAtRandomStep(SplitShares.Of(0.7, 0.15), 42) { Group = "delivery" };
+        var written = JsonDocument.Parse(grouped.Canonical()).RootElement;
+
+        Assert.Equal("delivery", written.GetProperty("group").GetString());
+        Assert.Equal(grouped, SplitAtRandomStep.ReadFrom(written));
+        Assert.NotEqual(grouped, new SplitAtRandomStep(SplitShares.Of(0.7, 0.15), 42));
+        Assert.False(JsonDocument.Parse(new SplitAtRandomStep(SplitShares.Of(0.7, 0.15), 42).Canonical()).RootElement.TryGetProperty("group", out _));
+    }
+
+    [Fact]
+    public void ASplitThatKeepsAMixture_TakesNoGroup_SinceAGroupAcrossTwoValuesCannotBeKeptWhole()
+    {
+        var json = $$"""{"version": {{PipelineDeclaration.Version}}, "declaration": [{"step": "read.csv", "path": "x.csv"}, {"step":"split.stratified","column":"survived","train":0.7,"validation":0.15,"test":0.15,"predict":0,"seed":42,"group":"delivery"}]}""";
+
+        var refused = Assert.Throws<PipelineFileException>(() => PipelineDeclaration.FromJson(json, StepCatalog.BuiltIn()));
+
+        Assert.Contains("'group'", refused.Message, StringComparison.Ordinal);
     }
 }

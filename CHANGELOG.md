@@ -44,6 +44,15 @@ its newest release. The flock team's eighth letter is answered in the same relea
   Rows of doubles become one tensor of floats through `rows.Floats(width)` (`RowsOfNumbersExtensions`), the one
   conversion every learner hands a network its rows through.
 
+- **A split at random by group.** `SplitAtRandom(train, validation, "delivery")`, and with a fold
+  `SplitAtRandom(train, fold, "delivery")`, deal every row of one group into one part and one slice, so a model is measured
+  on groups it never learned from; a test seed takes a group through `new SplitAtRandomStep(shares, seed, testSeed) { Group =
+  "delivery" }`. Beside a declared id an id and a group that share a row are dealt as one, so a flock delivered on two days
+  takes both days with it; a group named like the id deals exactly as the id does. The fit writes how many groups were dealt
+  (`groups`) and the share of the rows the largest holds (`groups.largest`). A gap in the group is refused, naming the row. A
+  stratified split takes no group. Keeping the held-out blocks of a blocked split together needs no key: four weekly blocks
+  dealt as one are the blocks of 28 days, row for row, so a longer `days` asks for it.
+
 - **`CpuBackend.Light()`, `DeclaredSeeds.Run` and `RowIdentity.Number`.** The light engine a run takes when none is named, the
   number a person reads for a row (where it was read, counted from one), and the seed a declaration takes when
   it names none (`20260929`), are each said once; nothing a file or a run does changes.

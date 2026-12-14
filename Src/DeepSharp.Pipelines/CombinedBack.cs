@@ -186,7 +186,7 @@ internal static class CombinedBackExtensions
 
         if (twice >= 0)
         {
-            var id = first.Table.IdColumnInForce is { } column ? first.Table.IdAt(column, first.RowsOf(part)[twice]) : null;
+            var id = first.Table.IdColumnInForce is { } column ? first.Table.NameAt(column, first.RowsOf(part)[twice]) : null;
 
             throw new InvalidOperationException(
                 $"Id '{id}' stands more than once in '{Vocabulary<Part>.WordFor(part, "parts")}' with the same answers, and the members read other records of it, so which of its rows is which cannot be told. "

@@ -63,6 +63,19 @@ public sealed partial class PipelineBuilder
     public FittingBuilder SplitAtRandom(double train, double validation, int seed, int testSeed) =>
         Divided(new SplitAtRandomStep(_held.Of(train, validation), seed, testSeed));
 
+    /// <summary>Splits the rows at random, every row of one group in one part.</summary>
+    /// <param name="train">The share the model learns from.</param>
+    /// <param name="validation">The share used while choosing between models.</param>
+    /// <param name="group">The column that says which rows belong together: the rows of one producer on one day.</param>
+    /// <param name="seed">The number that makes the shuffle repeatable.</param>
+    /// <returns>The builder that offers the steps which are fitted on the training rows.</returns>
+    /// <remarks>
+    /// For rows that share an error no column explains: measured on rows of a group it learned from, a model looks better than it
+    /// will on the next group. Beside a declared id, an id and a group that share a row are dealt as one.
+    /// </remarks>
+    public FittingBuilder SplitAtRandom(double train, double validation, string group, int seed = DeclaredSeeds.Deal) =>
+        Divided(new SplitAtRandomStep(_held.Of(train, validation), seed) { Group = group });
+
     /// <summary>Splits at random so that the rows that are neither test nor predict are cut into slices, one of them validation.</summary>
     /// <param name="train">The share the rows that learn and are chosen with make of all of them.</param>
     /// <param name="fold">Which slice is validation, of how many.</param>
@@ -83,6 +96,15 @@ public sealed partial class PipelineBuilder
     /// <returns>The builder that offers the steps which are fitted on the training rows.</returns>
     public FittingBuilder SplitAtRandom(double train, Fold fold, int seed, int testSeed) =>
         Divided(new SplitAtRandomStep(_held.Of(train), seed, testSeed, fold));
+
+    /// <summary>Splits at random into folds, every row of one group in one part and one slice.</summary>
+    /// <param name="train">The share the rows that learn and are chosen with make of all of them.</param>
+    /// <param name="fold">Which slice is validation, of how many.</param>
+    /// <param name="group">The column that says which rows belong together.</param>
+    /// <param name="seed">The number that deals the rows into slices and into test.</param>
+    /// <returns>The builder that offers the steps which are fitted on the training rows.</returns>
+    public FittingBuilder SplitAtRandom(double train, Fold fold, string group, int seed = DeclaredSeeds.Deal) =>
+        Divided(new SplitAtRandomStep(_held.Of(train), seed, null, fold) { Group = group });
 
     /// <summary>Splits at random into folds while keeping the mixture of one column the same in every part and every slice.</summary>
     /// <param name="column">The column whose mixture is kept.</param>

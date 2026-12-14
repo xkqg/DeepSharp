@@ -36,6 +36,12 @@ public class SplitKeyTests
             .SplitAtRandom(0.70, 0.15, seed: 42)
             .Build()
             .Run(),
+        "atRandom.group" => Pdd.Create()
+            .Read(Rows("titanic.csv", reversed), "passengers")
+            .Declare(schema => schema.Integer("survived", "pclass").Number("fare"))
+            .SplitAtRandom(0.70, 0.15, "fare", seed: 42)
+            .Build()
+            .Run(),
         _ => Pdd.Create()
             .Read(Rows("titanic.csv", reversed), "passengers")
             .Declare(schema => schema.Integer("survived", "pclass"))
@@ -49,6 +55,7 @@ public class SplitKeyTests
 
     [Theory]
     [InlineData("atRandom")]
+    [InlineData("atRandom.group")]
     [InlineData("stratified")]
     [InlineData("byTime")]
     public void EverySplit_PlacesEveryRowTheSame_WhateverOrderTheRowsArrive(string split)

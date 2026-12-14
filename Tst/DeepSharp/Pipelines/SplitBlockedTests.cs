@@ -172,6 +172,28 @@ public class SplitBlockedTests
         Assert.Equal(distance, measured.Nearest(moment));
     }
 
+    // Held-out weeks kept together are longer blocks: blocks count from the Unix epoch, so four weeks dealt as one are the block of
+    // 28 days, row for row, wherever the rows begin.
+    [Theory]
+    [InlineData("2026-01-01")]
+    [InlineData("2023-03-17")]
+    public void WeeksDealtInRunsOfFour_AreDealtAsBlocksOf28Days_WhereverTheRowsBegin(string first)
+    {
+        var start = DateTime.Parse(first, CultureInfo.InvariantCulture);
+        var year = new InMemoryRowSource(
+            ["date", "weight"],
+            [.. Enumerable.Range(0, 364).Select<int, IReadOnlyList<string?>>(day => [start.AddDays(day).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), (day % 11).ToString(CultureInfo.InvariantCulture)])]);
+
+        foreach (var seed in Enumerable.Range(1, 20))
+        {
+            var blocks = Pdd.Create().Read(year, "a year").Declare(schema => schema.Timestamp("date").Number("weight"))
+                .SplitBlocked("date", 0.6, 0.2, new BlockedDeal(28, 0) { Seed = seed }).Build().Run();
+            var runs = RowGroup.Named(blocks.Table, "block", row => Math.Floor(WeekOf(blocks, row) / 4.0).ToString(CultureInfo.InvariantCulture));
+
+            Assert.Equal(blocks.Parts, RowDeal.Of(blocks.Table, runs, new LockedDeal(new SplitShares(0.6, 0.2, 0.2), seed, null, null)));
+        }
+    }
+
     [Fact]
     public void ABlockOfNoDays_OrAnEmbargoBelowNothing_IsRefusedWhereItIsWritten()
     {

@@ -433,7 +433,7 @@ public static partial class Handover
     // The id of each row, as the column that names it holds it at the end of the pipeline; nothing when no column does, or
     // none reached the end. A gap names no row, and is refused where the rows are handed over.
     private static IReadOnlyList<string>? IdsOf(Table table, int[] rows) =>
-        table.IdColumnInForce is not { } column ? null : [.. rows.Select(row => table.IdAt(column, row))];
+        table.IdColumnInForce is not { } column ? null : [.. rows.Select(row => table.NameAt(column, row))];
 
     // The answers half: each row's answers, as many as the output names, refused as a feature is, and by the output; and how
     // much each row counts.

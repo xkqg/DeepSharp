@@ -14,13 +14,14 @@ namespace DeepSharp.Tests.Pipelines;
 /// </summary>
 public class SplitLockedTestTests
 {
-    private static PreparedData Divided(int seed, int? testSeed)
+    private static PreparedData Divided(int seed, int? testSeed, string? group = null)
     {
         var declared = Pdd.Create()
             .ReadCsv(Repository.Data("titanic.csv"))
-            .Declare(schema => schema.Integer("survived", "pclass"));
+            .Declare(schema => schema.Integer("survived", "pclass").Number("fare"));
 
-        return (testSeed is { } locked ? declared.SplitAtRandom(0.70, 0.15, seed, locked) : declared.SplitAtRandom(0.70, 0.15, seed))
+        return (group is not null ? declared.Split(new SplitAtRandomStep(SplitShares.Of(0.70, 0.15), seed, testSeed ?? seed) { Group = group })
+                : testSeed is { } locked ? declared.SplitAtRandom(0.70, 0.15, seed, locked) : declared.SplitAtRandom(0.70, 0.15, seed))
             .Build()
             .Run();
     }
@@ -28,12 +29,15 @@ public class SplitLockedTestTests
     private static HashSet<RowKey> KeysIn(PreparedData prepared, Part part) =>
         [.. Enumerable.Range(0, prepared.Table.RowCount).Where(row => prepared.Parts[row] == part).Select(row => prepared.Table.Identities[row].Key)];
 
-    [Fact]
-    public void WithATestSeed_TheTestPartIsTheSameRows_WhateverTheSeedDealsTheRestWith()
+    // A group of passengers who paid the same fare is dealt whole, and the test seed still holds the rows to be measured on.
+    [Theory]
+    [InlineData(null)]
+    [InlineData("fare")]
+    public void WithATestSeed_TheTestPartIsTheSameRows_WhateverTheSeedDealsTheRestWith(string? group)
     {
-        var first = Divided(seed: 1, testSeed: 99);
-        var second = Divided(seed: 2, testSeed: 99);
-        var third = Divided(seed: 3, testSeed: 99);
+        var first = Divided(seed: 1, testSeed: 99, group);
+        var second = Divided(seed: 2, testSeed: 99, group);
+        var third = Divided(seed: 3, testSeed: 99, group);
 
         Assert.Equal(KeysIn(first, Part.Test), KeysIn(second, Part.Test));
         Assert.Equal(KeysIn(first, Part.Test), KeysIn(third, Part.Test));
