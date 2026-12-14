@@ -17,12 +17,7 @@ internal static class WikiTitanic
             .ReadCsv("titanic.csv")
             .Declare(schema => schema.Integer("survived", "sibsp", "parch").Category("pclass", "sex").Optional("age", ColumnKind.Number).Number("fare"))
             .SplitStratified("survived", train: 0.70, validation: 0.15)
-            .FillMissing("age", With.Median)
-            .EncodeCategories()
-            .Normalise("age", Scale.MidRange)
-            .Normalise("fare", Scale.MidRange)
-            .Normalise("sibsp", Scale.MidRange)
-            .Normalise("parch", Scale.MidRange)
+            .Prepared(With.Median)
             .Target("survived")
             .Report(report => report
                 .Measure(Metric.Accuracy, Metric.Precision, Metric.Recall, Metric.ConfusionMatrix)

@@ -113,7 +113,7 @@ public class BoostedNetworkTests
         var boosted = prepared.TrainBoosted(basis, correction, new BoostedOptions { Cancellation = TestContext.Current.CancellationToken });
 
         var trainBatch = prepared.Batch(Part.Train, TrainedNetwork.FeatureNeeds);
-        var chunking = new Chunking(new CpuBackend(), TrainedNetwork.ServingBatchSize) { Example = trainBatch.ExampleShape };
+        var chunking = Chunking.Serving(new CpuBackend()) with { Example = trainBatch.ExampleShape };
         var basisOnTrain = TrainedNetwork.Answered(basisTrained.Network, basisTrained.Loss, trainBatch.Features, chunking);
         var expectedTarget = trainBatch.Answers!.Select((row, at) => row.Select((value, column) => value - basisOnTrain[at][column]).ToArray()).ToArray();
 

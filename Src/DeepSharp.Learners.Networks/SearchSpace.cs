@@ -355,6 +355,11 @@ public sealed class SearchSpace : IReadOnlyList<Dimension>
     /// <inheritdoc />
     public Dimension this[int index] => _dimensions[index];
 
+    // The dimensions that are there for what has been set so far, read as the settings grow, and where one stands in the space.
+    internal IEnumerable<Dimension> There(IReadOnlyList<Setting> settings) => _dimensions.Where(dimension => dimension.IsThereAmong(settings));
+
+    internal int IndexOf(Dimension dimension) => Array.IndexOf(_dimensions, dimension);
+
     /// <inheritdoc />
     public IEnumerator<Dimension> GetEnumerator() => ((IEnumerable<Dimension>)_dimensions).GetEnumerator();
 

@@ -117,12 +117,9 @@ public sealed class ForestSampler : ISampler
     {
         var drawn = new List<Setting>();
 
-        for (var at = 0; at < space.Count; at++)
+        foreach (var dimension in space.There(drawn))
         {
-            if (space[at].IsThereAmong(drawn))
-            {
-                drawn.Add(space[at].At(places[at]));
-            }
+            drawn.Add(dimension.At(places[space.IndexOf(dimension)]));
         }
 
         return drawn;

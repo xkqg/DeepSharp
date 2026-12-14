@@ -21,12 +21,7 @@ public class DeclaredOptimizerTests
         .ReadCsv(Repository.Data("titanic.csv"))
         .Declare(schema => schema.Integer("survived", "sibsp", "parch").Category("sex").Optional("age", ColumnKind.Number).Number("fare"))
         .SplitStratified("survived", 0.70, 0.15)
-        .FillMissing("age", With.Median)
-        .EncodeCategories()
-        .Normalise("age", Scale.MidRange)
-        .Normalise("fare", Scale.MidRange)
-        .Normalise("sibsp", Scale.MidRange)
-        .Normalise("parch", Scale.MidRange)
+        .Prepared(With.Median)
         .Target("survived");
 
     [Fact]

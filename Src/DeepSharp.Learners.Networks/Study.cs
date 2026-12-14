@@ -405,7 +405,7 @@ public sealed class Study
             return steps.Count > 0 ? steps : throw new InvalidOperationException("A candidate declares at least one network.");
         }
 
-        return [_declare is { } one ? one(candidate) : _network!(candidate, new NetworkDeclaration(Words)).Step()];
+        return [_declare is { } one ? one(candidate) : NetworkDeclaration.Written(Words, each => _network!(candidate, each))];
     }
 
     // How a deal of a study of networks is trained and judged: the networks a candidate declares, each behind the pipeline

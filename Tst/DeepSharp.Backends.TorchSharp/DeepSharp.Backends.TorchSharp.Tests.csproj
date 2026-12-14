@@ -48,6 +48,8 @@
   <ItemGroup>
     <!-- One way to find the repository and the data the samples read, shared with the other suites. -->
     <Compile Include="..\DeepSharp\Repository.cs" Link="Repository.cs" />
+    <!-- The passengers' preparation, written once beside the tests that share it. -->
+    <Compile Include="..\DeepSharp\Learners\PassengerPreparation.cs" Link="PassengerPreparation.cs" />
     <!-- The parameter rule, read from the packages this suite references: each suite reads its own. -->
     <Compile Include="..\DeepSharp\ParameterListTests.cs" Link="ParameterListTests.cs" />
   </ItemGroup>

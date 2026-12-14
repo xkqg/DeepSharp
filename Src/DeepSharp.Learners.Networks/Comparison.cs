@@ -117,7 +117,7 @@ public sealed class Comparison
         ArgumentNullException.ThrowIfNull(first);
         ArgumentNullException.ThrowIfNull(second);
 
-        var step = _step ?? _network!(new NetworkDeclaration(Words)).Step();
+        var step = _step ?? NetworkDeclaration.Written(Words, _network!);
         var firsts = new double[Deals];
         var seconds = new double[Deals];
 

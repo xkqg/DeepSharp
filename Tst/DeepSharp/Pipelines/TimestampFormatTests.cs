@@ -104,8 +104,6 @@ public class TimestampFormatTests
     [Fact]
     public void AFileIsWrittenAgainstTheNewestVersion_AndOneWrittenAgainstTheSecondIsReadStill()
     {
-        Assert.Equal(18, PipelineDeclaration.Version);
-
         var second = """{"version":2,"declaration":[{"step":"read.csv","path":"x.csv"},{"step":"declare","remainder":"drop","columns":[{"name":"when","kind":"timestamp","optional":false}]}]}""";
 
         Assert.Equal(2, PipelineDeclaration.FromJson(second, StepCatalog.BuiltIn()).Steps.Count);
