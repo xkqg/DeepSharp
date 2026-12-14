@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE file in the project root for full license information.
 
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using DeepSharp.Tensors;
 
 namespace DeepSharp.Networks;
@@ -274,7 +275,40 @@ public abstract class EpochJudge
     /// <param name="backend">Where the arithmetic runs.</param>
     /// <returns>The number: a finite one, or the run is refused.</returns>
     public abstract double Judged(CompiledNetwork network, TrainingData rows, double loss, ITensorBackend backend);
+
+    /// <summary>The number the members of a <see cref="JointFit"/> are judged by together, once each has stepped the epoch.</summary>
+    /// <param name="members">Every member, in order, each holding what its epoch is judged by, with its own validation rows.</param>
+    /// <returns>The number: a finite one, or the fit is refused.</returns>
+    /// <remarks>
+    /// Unless a judge says otherwise, the mean of what it makes of each member on that member's own validation rows: rows the member
+    /// did not learn from, so no member is judged on a row it was trained on.
+    /// </remarks>
+    public virtual double Judged(IReadOnlyList<JudgedMember> members)
+    {
+        ArgumentNullException.ThrowIfNull(members);
+
+        return members.Average(member => Judged(member.Network, member.Rows, member.Loss, member.Backend));
+    }
+
+    /// <summary>Refuses a number that no epoch can be judged by.</summary>
+    /// <param name="watched">What this judge said of the epoch.</param>
+    /// <param name="epoch">The epoch, counted from nought.</param>
+    /// <returns>The number, when it is finite.</returns>
+    /// <exception cref="InvalidOperationException">It is not a finite number.</exception>
+    internal double Finite(double watched, int epoch) =>
+        double.IsFinite(watched)
+            ? watched
+            : throw new InvalidOperationException(string.Create(
+                CultureInfo.InvariantCulture,
+                $"Epoch {epoch + 1} is judged by {Name}, which said {watched}, not a finite number: no epoch can be judged by it."));
 }
+
+/// <summary>One member of a joint fit as its judge is handed it at the end of an epoch.</summary>
+/// <param name="Network">The network, holding what the epoch is judged by.</param>
+/// <param name="Rows">Its validation rows.</param>
+/// <param name="Loss">Its loss on them, each row by its weight.</param>
+/// <param name="Backend">Where its arithmetic runs.</param>
+public readonly record struct JudgedMember(CompiledNetwork Network, TrainingData Rows, double Loss, ITensorBackend Backend);
 
 /// <summary>Judges every epoch by its loss on the validation rows, lower being better: what a run is judged by unless it says otherwise.</summary>
 public sealed class ValidationLossJudge : EpochJudge

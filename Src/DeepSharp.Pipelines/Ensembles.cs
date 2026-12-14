@@ -23,6 +23,16 @@ public enum Blend
     Vote,
 }
 
+/// <summary>Which validation rows an ensemble's members are measured and judged on together.</summary>
+internal enum EnsembleValidation
+{
+    /// <summary>The rows every member set aside alike, each answered by every member, their answers combined.</summary>
+    Alike,
+
+    /// <summary>Each member's own fold, which every other member learned from: each row answered by the one member that held it out.</summary>
+    OutOfFold,
+}
+
 /// <summary>An ensemble measured by its pipeline's report, beside each of its members measured by the same report on the same rows.</summary>
 /// <remarks>
 /// The members are measured by what they said; the ensemble by what they said combined, in the answer's own units. The numbers of
@@ -68,7 +78,7 @@ internal static class Blending
         public IReadOnlyList<double[]> Combine(IReadOnlyList<IReadOnlyList<double[]>> members, int ones) =>
             blend switch
             {
-                Blend.Average => [.. Enumerable.Range(0, members[0].Count).Select(row => Averaged(members, row))],
+                Blend.Average => [.. Enumerable.Range(0, members[0].Count).Select(row => MeanOf(members, row))],
                 Blend.Vote => [.. Enumerable.Range(0, members[0].Count).Select(row => Voted(members, row, ones))],
                 _ => throw Undefined(blend),
             };
@@ -153,16 +163,15 @@ internal static class Blending
     // Every training row's answers, brought back into their own units, nought or one: votes are counted of classes.
     private static void ThrowIfAnyIsNoClass(PreparedData prepared, INamesTheAnswer output)
     {
-        var actual = prepared.BackToOriginal(Handover.AnswersOf(prepared, Part.Train).Answers!, Part.Train);
-        var readAt = prepared.ReadAtOf(Part.Train);
+        var actual = prepared.AnswersInOriginalUnits(Part.Train);
 
-        for (var row = 0; row < actual.Count; row++)
+        for (var row = 0; row < actual.Answers.Count; row++)
         {
-            if (Classed.TryFindNoClass(actual[row], out var column))
+            if (Classed.TryFindNoClass(actual.Answers[row], out var column))
             {
                 throw new InvalidOperationException(string.Create(
                     CultureInfo.InvariantCulture,
-                    $"Row {RowIdentity.NumberAt(readAt[row])} of '{output.Answers[column]}' is {actual[row][column]}, which is no class: votes are counted of classes, each nought or one. The members' answers to an amount are averaged."));
+                    $"Row {RowIdentity.NumberAt(actual.ReadAt[row])} of '{output.Answers[column]}' is {actual.Answers[row][column]}, which is no class: votes are counted of classes, each nought or one. The members' answers to an amount are averaged."));
             }
         }
     }
@@ -171,7 +180,8 @@ internal static class Blending
     private static ArgumentOutOfRangeException Undefined(Blend blend) =>
         new(nameof(blend), blend, "An ensemble's answers are averaged or voted for.");
 
-    private static double[] Averaged(IReadOnlyList<IReadOnlyList<double[]>> members, int row) =>
+    // The mean of the members' answers for one row, answer by answer: what an average is, and what a tie of votes goes by.
+    private static double[] MeanOf(IReadOnlyList<IReadOnlyList<double[]>> members, int row) =>
         [.. Enumerable.Range(0, members[0][row].Length).Select(column => members.Average(member => member[row][column]))];
 
     // Each member names its classes: the answers at a half or more, or the likeliest `ones` where a row holds that many, an
@@ -179,7 +189,7 @@ internal static class Blending
     private static double[] Voted(IReadOnlyList<IReadOnlyList<double[]>> members, int row, int ones)
     {
         var width = members[0][row].Length;
-        var mean = Enumerable.Range(0, width).Select(column => members.Average(member => member[row][column])).ToArray();
+        var mean = MeanOf(members, row);
         var votes = new int[width];
 
         foreach (var member in members)

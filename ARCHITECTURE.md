@@ -323,6 +323,20 @@ reader that does not know the file refuses it whole instead of reading one membe
 are the caller's. A boosted pair is not an ensemble: its correction is added to the basis's answer before the one way back, in the
 units they were trained in, so both stand behind one fit, and that is refused otherwise.
 
+Folds make an ensemble of their own. Each fold is a fit of its own, so its member stands behind its own pipeline, and every fold
+sets the same test rows aside, since the seed deals the test rows before it cuts the rest into slices. The test rows are therefore
+measured as any ensemble's are, on rows every member set aside alike. The validation rows cannot be, since every fold holds other
+rows out: they are measured out of fold instead, each answered by the one member that held it out and by no member that learned
+it, the folds' rows one after another. That every other member learned from a fold's rows is checked on the rows themselves, not
+trusted, and the training rows, which no row is every member's, are refused by name. None of this is kept in the file: an ensemble
+across folds is written as members behind pipelines of their own. Members may also be stopped together. A joint fit steps every
+member's epoch on workers, each exactly as a fit of it alone would, and judges them once all have stepped, on the calling thread,
+by one judgement whose best epoch every member ends holding. A judge takes the members together — by default the mean of what it makes of each on its own validation rows — and a
+measure a stopping watches takes them as the ensemble is measured: their combined answer on the rows they share, or out of fold.
+So a member is never judged on a row it learned from, and what it learns depends on its own rows alone; only where it stops is
+the ensemble's. A member that says an early stopping, checkpoints or a resume of its own is refused, since one judgement cannot
+be split back into several.
+
 Reading ahead is held to that. Only an output reads rows after its own — a feature that knows the future scores
 well on every row it is measured on and on none it is asked about — and an output that does stands below a split in
 time whose gap is at least as wide as how far it reads, the rows ordered by the column that split divides by and
