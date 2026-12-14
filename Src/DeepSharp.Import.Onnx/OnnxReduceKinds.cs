@@ -52,7 +52,7 @@ internal sealed class ReduceKind(string name, GlobalPoolKind pooling) : OnnxKind
             return new OnnxLayer(null, Flow.Images);
         }
 
-        var keeps = node.Whole("keepdims", 1) != 0;
+        var keeps = node.KeepsDims;
 
         return new OnnxLayer(pooling.Pool(reaching.Axes, keeps), keeps ? Flow.Images : Flow.Rows);
     }
@@ -91,7 +91,7 @@ internal static class LiftedPooling
                 && squeeze.Input(0) == reduce.Output
                 && graph.Takers(unsqueeze.Output) == 1
                 && graph.Takers(reduce.Output) == 1
-                && reduce.Whole("keepdims", 1) != 0
+                && reduce.KeepsDims
                 && unsqueeze.Axes(numbers) is [2 or -2]
                 && squeeze.Axes(numbers) is [2 or -2];
         }

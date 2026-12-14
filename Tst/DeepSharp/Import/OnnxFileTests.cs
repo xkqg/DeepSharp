@@ -399,16 +399,21 @@ public class OnnxFileTests
     [InlineData(-1L, 36L, 1L)]
     [InlineData(6L, 36L, 1L)]
     [InlineData(0L, 36L, 0L)]
+    [InlineData(0L, 36L, null)]
     [InlineData(6L, -1L, 1L)]
     [InlineData(0L, -1L, 0L)]
-    public void AReshapeThatFlattensEachExample_IsAFlatten_ItsTargetACountOrAConstant(long batch, long row, long allowZero)
+    public void AReshapeThatFlattensEachExample_IsAFlatten_ItsTargetACountOrAConstant(long batch, long row, long? allowZero)
     {
         var flattened = Outputs(OnnxFixtures.Edited("onnx-convolution-torchscript.onnx", model =>
         {
             var node = model.Node("/4/Flatten");
             node.OpType = "Reshape";
             node.Unset("axis");
-            node.SetWhole("allowzero", allowZero);
+            if (allowZero is { } stated)
+            {
+                node.SetWhole("allowzero", stated);
+            }
+
             node.Input.Add("target");
 
             // The target stands in a constant node, as the TorchScript exporter writes one, handed on by an identity.
@@ -541,7 +546,10 @@ public class OnnxFileTests
             node.SetWhole("axis", 1);
         }));
 
-        Assert.Equal(16, Assert.IsType<LayerNorm>(Assert.IsType<LayerStack>(read.Network).Layers[1]).Features);
+        var norm = Assert.IsType<LayerNorm>(Assert.IsType<LayerStack>(read.Network).Layers[1]);
+
+        Assert.Equal(16, norm.Features);
+        Assert.Equal(1e-5, norm.Epsilon);
     }
 
     [Fact]

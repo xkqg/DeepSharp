@@ -52,10 +52,7 @@ internal sealed class MultiHeadAttentionKind : KerasKind
     // What no layer here is: every setting an attention layer says that is not the form Keras makes by default.
     private static void Require(KerasSettings layer, int key)
     {
-        if (!layer.Setting("use_bias", true))
-        {
-            layer.Refuse("it keeps no bias, use_bias false, and attention here keeps its biases.");
-        }
+        KerasKind.RequireBias(layer, "attention");
 
         if (layer.Setting("value_dim", key) is var value && value != key)
         {
@@ -109,11 +106,11 @@ internal sealed class MultiHeadAttentionKind : KerasKind
         {
             return
             [
-                new RemadeNumber("in_proj_weight", new Shape([.. query.Kernel!.Value.Lengths.Select(length => checked((int)length))]), query.Kernel.Value.Values!, query.Kernel.Value.Source),
+                new RemadeNumber("in_proj_weight", new Shape(query.Kernel!.Value.Ints), query.Kernel.Value.Values!, query.Kernel.Value.Source),
             ];
         }
 
-        var rows = checked((int)query.Kernel!.Value.Lengths[0]);
+        var rows = query.Kernel!.Value.Ints[0];
         var wide = query.Kernel.Value.Values!.Length / Math.Max(rows, 1);
         var joined = new float[rows * 3 * wide];
 
@@ -127,7 +124,7 @@ internal sealed class MultiHeadAttentionKind : KerasKind
             }
         }
 
-        var outputs = checked((int)output.Kernel!.Value.Lengths[^1]);
+        var outputs = output.Kernel!.Value.Ints[^1];
 
         return
         [

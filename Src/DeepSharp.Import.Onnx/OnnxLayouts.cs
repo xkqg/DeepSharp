@@ -13,6 +13,12 @@ namespace DeepSharp.Import.Onnx;
 /// </remarks>
 internal static class OnnxLayouts
 {
+    /// <summary>For each gate of an LSTM in ONNX's order (input, output, forget, cell), which gate of the library's order it is.</summary>
+    public static int[] LstmGates => [0, 3, 1, 2];
+
+    /// <summary>For each gate of a GRU in ONNX's order (update, reset, hidden), which gate of the library's order it is: update and reset exchange their places.</summary>
+    public static int[] GruGates => [1, 0, 2];
+
     /// <summary>A matrix turned round: rows by columns to columns by rows. It is its own inverse, with the lengths exchanged.</summary>
     /// <param name="values">The numbers, row-major.</param>
     /// <param name="rows">How many rows they are written in.</param>

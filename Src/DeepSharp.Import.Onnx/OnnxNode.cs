@@ -84,15 +84,11 @@ internal sealed class OnnxNode
             return null;
         }
 
-        if (values.Any(value => value is < int.MinValue or > int.MaxValue))
-        {
-            Refuse($"its axes, '{input.Quoted()}', are written as [{string.Join(", ", values)}], which is not what ONNX writes there.");
-
-            return null;
-        }
-
-        return [.. values.Select(value => (int)value)];
+        return Narrowed(values, $"its axes, '{input.Quoted()}', are");
     }
+
+    /// <summary>The epsilon ONNX gives a normalisation that states none.</summary>
+    public const double DefaultEpsilon = 1e-5;
 
     /// <summary>The name of the value it gives at a place, when it names one that something takes — another node, or the graph; nothing otherwise.</summary>
     /// <param name="at">Its place among the values the node gives.</param>
@@ -102,6 +98,15 @@ internal sealed class OnnxNode
     public int Whole(string name, int otherwise) =>
         Said(name, AttributeType.Int) is { } attribute ? WholeOf(name, attribute.I, otherwise) : otherwise;
 
+    /// <summary>Whether a Reshape takes a length of nothing as it is written: ONNX's <c>allowzero</c>, which is off when left out.</summary>
+    public bool AllowsZero => Whole("allowzero", 0) != 0;
+
+    /// <summary>Whether a reduction keeps the axes it reduces, as lengths of one: ONNX's <c>keepdims</c>, which is on when left out.</summary>
+    public bool KeepsDims => Whole("keepdims", 1) != 0;
+
+    /// <summary>How many groups a convolution works in: ONNX's <c>group</c>, which is one when left out.</summary>
+    public int Groups => Whole("group", 1);
+
     /// <summary>A list of whole numbers; what ONNX gives it when it is left out, or cannot be read.</summary>
     public int[] Wholes(string name, int[] otherwise)
     {
@@ -110,14 +115,25 @@ internal sealed class OnnxNode
             return otherwise;
         }
 
-        if (attribute.Ints.Any(value => value is < int.MinValue or > int.MaxValue))
-        {
-            Refuse($"its '{name}' is written as [{string.Join(", ", attribute.Ints)}], which is not what ONNX writes there.");
+        return Narrowed(attribute.Ints, $"its '{name}' is") ?? otherwise;
+    }
 
-            return otherwise;
+    /// <summary>Whether a whole number is one a 32-bit integer holds.</summary>
+    public static bool IsInt(long value) => value is >= int.MinValue and <= int.MaxValue;
+
+    /// <summary>Whether a whole number is a length: one of a 32-bit integer's, and one or more.</summary>
+    public static bool IsLength(long value) => value is >= 1 and <= int.MaxValue;
+
+    private int[]? Narrowed(IReadOnlyCollection<long> values, string what)
+    {
+        if (values.Any(value => !IsInt(value)))
+        {
+            Refuse($"{what} written as [{string.Join(", ", values)}], which is not what ONNX writes there.");
+
+            return null;
         }
 
-        return [.. attribute.Ints.Select(value => (int)value)];
+        return [.. values.Select(value => (int)value)];
     }
 
     /// <summary>
@@ -165,7 +181,7 @@ internal sealed class OnnxNode
 
     private int WholeOf(string name, long value, int otherwise)
     {
-        if (value is >= int.MinValue and <= int.MaxValue)
+        if (IsInt(value))
         {
             return (int)value;
         }

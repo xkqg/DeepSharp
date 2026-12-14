@@ -1,6 +1,7 @@
 // Copyright (c) 2026 H.P. Gansevoort. All rights reserved.
 // Licensed under the MIT License. See LICENSE file in the project root for full license information.
 
+using DeepSharp.Tensors;
 using System.Globalization;
 using DeepSharp.Networks;
 
@@ -106,7 +107,7 @@ internal sealed class PReluKind : OnnxKind
         // One share for each channel stands along one axis, the others of one place each, however the exporter writes them.
         if (slope.Lengths.Count(length => length > 1) > 1 || reaching.Flow is Flow.FlattenedImages or Flow.ImagesLast && count > 1)
         {
-            node.Refuse($"its shares, '{node.Input(1).Quoted()}', are written as {Written(slope.Lengths)}, and a parametric rectifier here learns one share, or one for each channel.");
+            node.Refuse($"its shares, '{node.Input(1).Quoted()}', are written as {new Shape(slope.Lengths)}, and a parametric rectifier here learns one share, or one for each channel.");
 
             return new OnnxLayer(null, reaching.Flow);
         }
@@ -132,7 +133,7 @@ internal sealed class InstanceNormalizationKind : OnnxKind
             return new OnnxLayer(null, reaching.Flow);
         }
 
-        var epsilon = node.Number("epsilon", 1e-5);
+        var epsilon = node.Number("epsilon", OnnxNode.DefaultEpsilon);
 
         return new OnnxLayer(description => description.InstanceNorm(epsilon, default), reaching.Flow)
         {
@@ -169,7 +170,7 @@ internal sealed class GroupNormalizationKind : OnnxKind
         }
 
         var groups = node.Whole("num_groups", 0);
-        var epsilon = node.Number("epsilon", 1e-5);
+        var epsilon = node.Number("epsilon", OnnxNode.DefaultEpsilon);
 
         return new OnnxLayer(description => description.GroupNorm(groups, epsilon, default), reaching.Flow)
         {
@@ -196,7 +197,7 @@ internal sealed class RmsNormalizationKind : OnnxKind
             return new OnnxLayer(null, reaching.Flow);
         }
 
-        var epsilon = node.Number("epsilon", 1e-5);
+        var epsilon = node.Number("epsilon", OnnxNode.DefaultEpsilon);
 
         return new OnnxLayer(description => description.RmsNorm(epsilon), reaching.Flow)
         {

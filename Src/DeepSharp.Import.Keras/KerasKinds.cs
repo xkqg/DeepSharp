@@ -64,9 +64,9 @@ internal readonly record struct KerasLayer(Action<Sequential>? Words, string Act
     /// by the channels out — the same numbers in the same order — when the lengths it begins with are the window's sides;
     /// any other number as the file writes it.
     /// </summary>
-    public Shape LaidOut(ulong[] lengths, KerasSlot slot)
+    public Shape LaidOut(int[] lengths, KerasSlot slot)
     {
-        var written = new Shape([.. lengths.Select(length => checked((int)length))]);
+        var written = new Shape(lengths);
 
         if (slot.Kept == KerasKeeping.Flat)
         {
@@ -103,7 +103,7 @@ internal readonly record struct KerasLayer(Action<Sequential>? Words, string Act
     /// <param name="lengths">The lengths the file writes them under.</param>
     /// <param name="slot">The slot they go into.</param>
     /// <returns>The same numbers, in the order the slot keeps them.</returns>
-    public float[] Turned(float[] values, ulong[] lengths, KerasSlot slot)
+    public float[] Turned(float[] values, int[] lengths, KerasSlot slot)
     {
         var sides = slot.Sides.Length > 0 ? slot.Sides : Sizes;
 
@@ -113,8 +113,8 @@ internal readonly record struct KerasLayer(Action<Sequential>? Words, string Act
         }
 
         var places = sides.Aggregate(1, (all, side) => checked(all * side));
-        var made = checked((int)lengths[^2]);
-        var channels = checked((int)lengths[^1]);
+        var made = lengths[^2];
+        var channels = lengths[^1];
         var turned = new float[values.Length];
 
         for (var place = 0; place < places; place++)
@@ -304,7 +304,7 @@ internal abstract class KerasKind
         if (layer.Says(regularizer))
         {
             var penalty = layer.Within(regularizer);
-            var kind = penalty.Setting("class_name", string.Empty);
+            var kind = penalty.ClassName;
             var numbers = penalty.Within("config");
             var (l1, l2) = kind switch
             {
@@ -336,7 +336,7 @@ internal abstract class KerasKind
     private static double? Bound(KerasSettings layer, string key, int rank, int[]? bounded)
     {
         var constraint = layer.Within(key);
-        var kind = constraint.Setting("class_name", string.Empty);
+        var kind = constraint.ClassName;
 
         if (kind != "MaxNorm")
         {
@@ -386,6 +386,15 @@ internal abstract class KerasKind
     /// <param name="layer">The layer's settings.</param>
     /// <returns>Whether it adds one.</returns>
     internal static bool KeepsBias(KerasSettings layer) => layer.Setting("use_bias", true);
+
+    /// <summary>Refuses a layer that adds no bias, where the kind named keeps its biases.</summary>
+    internal static void RequireBias(KerasSettings layer, string what)
+    {
+        if (!KeepsBias(layer))
+        {
+            layer.Refuse($"it keeps no bias, use_bias false, and {what} here keeps its biases.");
+        }
+    }
 
     /// <summary>How a layer starts, by whether it adds a bias.</summary>
     /// <param name="bias">Whether it adds one.</param>

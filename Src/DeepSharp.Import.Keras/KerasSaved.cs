@@ -30,16 +30,23 @@ internal sealed record KerasSaved(string Where, string LossWhere, JsonElement Mo
     /// <exception cref="FormatException">It is neither, or lacks what Keras writes into one.</exception>
     public static KerasSaved Open(Stream file)
     {
-        // Copied whole: an entry of an archive cannot be sought, and the HDF5 reader seeks.
-        var bytes = new MemoryStream();
-        file.CopyTo(bytes);
-        bytes.Position = 0;
-
+        var bytes = Copied(file);
         var start = bytes.GetBuffer().AsSpan(0, (int)bytes.Length);
 
         return start.StartsWith(Archive) ? KerasArchive.Read(bytes)
             : start.StartsWith(Hdf5) ? LegacyHdf5.Read(bytes)
             : throw new FormatException("A Keras file is the archive Keras 3 saves a model to, .keras, or the HDF5 file it saved one to before, .h5, and this is neither.");
+    }
+
+    /// <summary>A stream copied whole into memory and wound back to its start: an entry of an archive cannot be sought, and the HDF5 reader seeks.</summary>
+    internal static MemoryStream Copied(Stream source)
+    {
+        var bytes = new MemoryStream();
+
+        source.CopyTo(bytes);
+        bytes.Position = 0;
+
+        return bytes;
     }
 
     /// <summary>JSON a file holds, read whole and kept apart from the text it was read from.</summary>
@@ -70,6 +77,9 @@ internal readonly record struct LayerNumbers(string Layer, IReadOnlyList<HeldNum
 /// <param name="Lengths">The length of each of its axes, outermost first.</param>
 internal readonly record struct HeldNumber(string Name, string Source, ulong[] Lengths)
 {
+    /// <summary>Its lengths as whole numbers; a length that does not fit is an overflow.</summary>
+    public int[] Ints => [.. Lengths.Select(length => checked((int)length))];
+
     /// <summary>Its values, row-major; nothing when the file writes them as other than single-precision numbers.</summary>
     public float[]? Values { get; init; }
 
@@ -111,15 +121,8 @@ internal static class KerasArchive
             ? named
             : null;
 
-        using var held = new MemoryStream();
-
-        using (var entry = weights.Open())
-        {
-            entry.CopyTo(held);
-        }
-
-        held.Position = 0;
-
+        using var entry = weights.Open();
+        using var held = KerasSaved.Copied(entry);
         using var file = H5File.Open(held);
 
         return new KerasSaved("config.json", "config.json, compile_config", model, loss)

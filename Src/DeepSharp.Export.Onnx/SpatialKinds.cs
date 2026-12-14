@@ -3,6 +3,7 @@
 
 using DeepSharp.Import.Onnx;
 using DeepSharp.Networks;
+using DeepSharp.Tensors;
 
 namespace DeepSharp.Export.Onnx;
 
@@ -66,7 +67,7 @@ internal sealed class TransposedConvolutionKind<TLayer>(Func<TLayer, Standing> s
                 {
                     window.State(node);
                     node.State("group", (long)layer.Groups);
-                    node.States("output_padding", layer.OutputPadding.Select(each => (long)each).ToArray());
+                    node.States("output_padding", [.. layer.OutputPadding]);
                 },
             },
             Spatial.WithBias(at, layer, kernel),
@@ -136,7 +137,7 @@ internal sealed class GlobalPoolingKind<TLayer>(string kept, string reduced) : E
         }
 
         // The channels come first and then the places the pooling pools, which are the axes after them.
-        long[] axes = [.. Enumerable.Range(2, spatial.Length).Select(axis => (long)axis)];
+        long[] axes = [.. Enumerable.Range(2, spatial.Length)];
 
         return at.Giving(at.Graph.Node(
             at.Node(reduced, 1) with
@@ -169,7 +170,7 @@ internal sealed class AdaptivePoolingKind<TLayer>(string op) : ExportKind<TLayer
         if (extents.Where((length, axis) => length % layer.Sizes[axis] != 0).Any())
         {
             throw new NotSupportedException(
-                $"A pooling to {layer.Sizes} places of {string.Join('x', extents)} ones makes bins of unequal sizes, and ONNX has no operator that pools them; only an axis its size divides evenly is written, as the ordinary pooling it is.");
+                $"A pooling to {layer.Sizes} places of {new Shape(extents)} ones makes bins of unequal sizes, and ONNX has no operator that pools them; only an axis its size divides evenly is written, as the ordinary pooling it is.");
         }
 
         var kernels = extents.Select((length, axis) => length / layer.Sizes[axis]).ToArray();
@@ -194,7 +195,7 @@ internal sealed class PaddingKind<TLayer>(Func<TLayer, int[]> border) : ExportKi
     {
         var spatial = Spatial.Extents(at);
         var sides = border(layer);
-        var pads = at.Graph.Wholes(at.Number("pads"), [0, 0, .. sides[..spatial.Length].Select(each => (long)each), 0, 0, .. sides[spatial.Length..].Select(each => (long)each)]);
+        var pads = at.Graph.Wholes(at.Number("pads"), [0, 0, .. sides[..spatial.Length], 0, 0, .. sides[spatial.Length..]]);
         var mode = layer.Filling switch { Filling.Mirror => "reflect", Filling.Repeat => "edge", Filling.Wrap => "wrap", _ => "constant" };
         string[] inputs = layer.Filling == Filling.Constant
             ? [at.Input.Name, pads, at.Graph.Number(at.Number("value"), [], [layer.Value])]
@@ -217,7 +218,7 @@ internal sealed class InstanceNormKind : ExportKind<InstanceNorm>
     protected override Value Write(InstanceNorm layer, Writing at)
     {
         return at.Giving(at.Graph.Node(
-            at.Node(OnnxOps.InstanceNormalization, 6) with { Attributes = node => node.State("epsilon", layer.Epsilon) },
+            at.Node(OnnxOps.InstanceNormalization, 6) with { Attributes = node => node.StateEpsilon(layer) },
             [at.Input.Name, LayerNormKind.Scale(at, layer), Spatial.Shift(at, layer)],
             at.Path));
     }
@@ -243,7 +244,7 @@ internal sealed class GroupNormKind : ExportKind<GroupNorm>
                 Attributes = node =>
                 {
                     node.State("num_groups", (long)layer.Groups);
-                    node.State("epsilon", layer.Epsilon);
+                    node.StateEpsilon(layer);
                 },
             },
             [at.Input.Name, LayerNormKind.Scale(at, layer), Spatial.Shift(at, layer)],
@@ -305,6 +306,6 @@ internal sealed class ReshapeKind : ExportKind<Reshape>
 
         var target = at.Graph.Wholes(at.Number("shape"), 0, layer.Each[0]);
 
-        return at.Giving(at.Graph.Node(at.Node(OnnxOps.Reshape, 5), [at.Input.Name, target], at.Path)) with { Image = Flattened.Of(at.Input.Each) };
+        return at.Giving(at.Reshaped(at.Input.Name, target, null, at.Path)) with { Image = Flattened.Of(at.Input.Each) };
     }
 }

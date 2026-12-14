@@ -39,7 +39,7 @@ internal sealed class SiluKind : ExportKind<Silu>
     /// <inheritdoc />
     protected override Value Write(Silu layer, Writing at)
     {
-        var sigmoid = at.Graph.Node(at.Node(OnnxOps.Sigmoid, 6), [at.Input.Name], $"{at.Path}/Sigmoid");
+        var sigmoid = at.Graph.Node(at.Node(OnnxOps.Sigmoid, 6), [at.Input.Name]);
 
         return at.Keeping(at.Graph.Node(at.Node(OnnxOps.Mul, 7), [at.Input.Name, sigmoid], at.Path));
     }

@@ -117,6 +117,14 @@ internal sealed class TorchLayout
         // row PyTorch's own flatten makes, in the order it is made here.
         var afterSteps = false;
 
+        // A layer that makes fresh values of its own: what was handed before it no longer decides how the numbers read after it are ordered.
+        void Restart(NamedSlot[] made)
+        {
+            producers = [.. made.Select(named => named.Path)];
+            (flattened, untold) = (null, null);
+            afterASeries = false;
+        }
+
         foreach (var placed in layers)
         {
             var (path, layer) = placed;
@@ -129,22 +137,16 @@ internal sealed class TorchLayout
 
                     foreach (var named in slots)
                     {
-                        Lay(ReferenceEquals(named.Slot, dense.Weight)
-                            ? untold is null ? new LinearSlot(named.Path, dense, inputs) : new UntoldSlot(named.Path, untold)
-                            : new VectorSlot(named.Path, dense.Outputs, null));
+                        Lay(TorchSlot.Of(dense, named, inputs, untold));
                     }
 
-                    producers = [.. slots.Select(named => named.Path)];
-                    (flattened, untold) = (null, null);
-                    afterASeries = false;
+                    Restart(slots);
                     break;
 
                 case Convolution convolution:
                     foreach (var named in slots)
                     {
-                        Lay(ReferenceEquals(named.Slot, convolution.Weight)
-                            ? Kernel(named.Path, convolution)
-                            : new VectorSlot(named.Path, convolution.OutChannels, null));
+                        Lay(TorchSlot.Of(convolution, named));
                     }
 
                     producers.Clear();
@@ -156,7 +158,7 @@ internal sealed class TorchLayout
 
                     foreach (var named in slots)
                     {
-                        Lay(untold is null ? new VectorSlot(named.Path, norm.Features, features) : new UntoldSlot(named.Path, untold));
+                        Lay(TorchSlot.Of(norm, named, features, untold));
                     }
 
                     producers.AddRange(slots.Select(named => named.Path));
@@ -185,22 +187,16 @@ internal sealed class TorchLayout
                         Lay(new VectorsSlot(named.Path, embedding));
                     }
 
-                    producers = [.. slots.Select(named => named.Path)];
-                    (flattened, untold) = (null, null);
-                    afterASeries = false;
+                    Restart(slots);
                     break;
 
                 case Recurrent recurrent:
                     foreach (var named in slots)
                     {
-                        var kept = named.Slot.Value.Shape;
-
-                        Lay(kept.Rank == 2 ? new GatesSlot(named.Path, kept[0], kept[1]) : new VectorSlot(named.Path, kept[0], null));
+                        Lay(TorchSlot.OfGates(named));
                     }
 
-                    producers = [.. slots.Select(named => named.Path)];
-                    (flattened, untold) = (null, null);
-                    afterASeries = false;
+                    Restart(slots);
                     afterSteps = recurrent.Recurrence.Sequences;
                     break;
 
@@ -209,14 +205,10 @@ internal sealed class TorchLayout
                     // linear layer is named out_proj as PyTorch names it. What it makes is a series of the steps it was handed.
                     foreach (var named in slots)
                     {
-                        var kept = named.Slot.Value.Shape;
-
-                        Lay(kept.Rank == 2 ? new GatesSlot(named.Path, kept[0], kept[1]) : new VectorSlot(named.Path, kept[0], null));
+                        Lay(TorchSlot.OfGates(named));
                     }
 
-                    producers = [.. slots.Select(named => named.Path)];
-                    (flattened, untold) = (null, null);
-                    afterASeries = false;
+                    Restart(slots);
                     afterSteps = true;
                     break;
 
@@ -254,9 +246,7 @@ internal sealed class TorchLayout
                 case Network code:
                     // Rows a flatten before it made of series, images or volumes, or of what nobody said, may reach any layer it holds.
                     LayCode(path, code, handedImages: untold is not null || flattened is { Handed.Rank: > 1 });
-                    producers = [.. slots.Select(named => named.Path)];
-                    (flattened, untold) = (null, null);
-                    afterASeries = false;
+                    Restart(slots);
                     break;
 
                 default:
@@ -318,11 +308,7 @@ internal sealed class TorchLayout
 
                     foreach (var named in own)
                     {
-                        // A linear layer's bias holds its outputs, which are what they are whatever the layer reads.
-                        Lay(layer is Dense outputs && !ReferenceEquals(named.Slot, outputs.Weight) ? new VectorSlot(named.Path, outputs.Outputs, null)
-                            : untold is not null ? new UntoldSlot(named.Path, untold)
-                            : layer is Dense reader ? new LinearSlot(named.Path, reader, order)
-                            : new VectorSlot(named.Path, reads, order));
+                        Lay(layer is Dense reader ? TorchSlot.Of(reader, named, order, untold) : TorchSlot.Of((Normalisation)layer, named, order, untold));
                     }
 
                     if (layer is BatchNorm)
@@ -335,9 +321,7 @@ internal sealed class TorchLayout
                 case Convolution convolution:
                     foreach (var named in own)
                     {
-                        Lay(ReferenceEquals(named.Slot, convolution.Weight)
-                            ? Kernel(named.Path, convolution)
-                            : new VectorSlot(named.Path, convolution.OutChannels, null));
+                        Lay(TorchSlot.Of(convolution, named));
                     }
 
                     break;
@@ -366,9 +350,7 @@ internal sealed class TorchLayout
                     // Its linear layer out_proj is held by it, and laid as any linear layer is, at its own path.
                     foreach (var named in own)
                     {
-                        var kept = named.Slot.Value.Shape;
-
-                        Lay(kept.Rank == 2 ? new GatesSlot(named.Path, kept[0], kept[1]) : new VectorSlot(named.Path, kept[0], null));
+                        Lay(TorchSlot.OfGates(named));
                     }
 
                     break;
@@ -391,12 +373,6 @@ internal sealed class TorchLayout
     private static string OfAnUnknownKind(Layer layer) => $"is held by a {layer.GetType().Name}, and how PyTorch lays out a layer of that kind is not known here.";
 
     private void Lay(TorchSlot slot) => _slots[slot.Path] = slot;
-
-    // Which kernel a convolution keeps: a transposed one holds its channels in first, as PyTorch does for it.
-    private static TorchSlot Kernel(string path, Convolution convolution) =>
-        convolution is TransposedConvolution transposed
-            ? new TransposedKernelSlot(path, transposed)
-            : new KernelSlot(path, convolution);
 }
 
 /// <summary>A layer of a network, at its path: a stack's layers each at their place, a stack within it read down to its own.</summary>

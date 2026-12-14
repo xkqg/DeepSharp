@@ -160,7 +160,7 @@ internal sealed record DeclaredPads(int[] Sizes, int Stride, int[] Pads)
         var pads = string.Join(", ", Written(lengths));
         var says = Lower ? $"it pads as SAME_LOWER, [{pads}]" : $"it pads [{pads}]";
 
-        return $"{says} — {words.Places} before, then after — where TensorFlow's 'same' pads the {string.Join('x', lengths)} {words.Things} reaching it [{string.Join(", ", Same(lengths))}], and a window here pads every side alike, or as that 'same'.";
+        return $"{says} — {words.Places} before, then after — where TensorFlow's 'same' pads the {new Shape(lengths)} {words.Things} reaching it [{string.Join(", ", Same(lengths))}], and a window here pads every side alike, or as that 'same'.";
     }
 
     // The pads the node writes, or SAME_LOWER's for images so long: the places 'same' pads after each axis come before it.
@@ -323,13 +323,13 @@ internal sealed class ConvKind : WindowKind
         if (kernel.Lengths.Length is < 3 or > 5)
         {
             node.Refuse(
-                $"its kernel, '{node.Input(1).Quoted()}', is written as {Written(kernel.Lengths)}, and a convolution here slides a window along a series, an image or a volume: channels out by channels in by steps, or by rows by columns, or by planes by rows by columns.");
+                $"its kernel, '{node.Input(1).Quoted()}', is written as {new Shape(kernel.Lengths)}, and a convolution here slides a window along a series, an image or a volume: channels out by channels in by steps, or by rows by columns, or by planes by rows by columns.");
 
             return new OnnxLayer(null, Flow.Images);
         }
 
         var window = Walk(node, kernel.Lengths[2..], "convolution");
-        var groups = node.Whole("group", 1);
+        var groups = node.Groups;
 
         return new OnnxLayer((window.Plan with { Groups = groups }).Convolve(kernel.Lengths[0], Starting(node)), Flow.Images)
         {
@@ -478,14 +478,14 @@ internal sealed class ConvTransposeKind : WindowKind
         if (kernel.Lengths.Length is < 3 or > 5)
         {
             node.Refuse(
-                $"its kernel, '{node.Input(1).Quoted()}', is written as {Written(kernel.Lengths)}, and a transposed convolution here gives the places back along a series, an image or a volume: channels in by the channels out of one group by steps, or by rows by columns, or by planes by rows by columns.");
+                $"its kernel, '{node.Input(1).Quoted()}', is written as {new Shape(kernel.Lengths)}, and a transposed convolution here gives the places back along a series, an image or a volume: channels in by the channels out of one group by steps, or by rows by columns, or by planes by rows by columns.");
 
             return new OnnxLayer(null, Flow.Images);
         }
 
         var window = Walk(node, kernel.Lengths[2..], "transposed convolution");
         var words = new Walking(window.Plan.Axes);
-        var groups = node.Whole("group", 1);
+        var groups = node.Groups;
         var shaped = node.Wholes("output_shape", []);
 
         if (shaped.Length != 0)
@@ -650,7 +650,7 @@ internal sealed class PadKind : OnnxKind
             return one[0];
         }
 
-        node.Refuse($"the value it pads with, '{input.Quoted()}', is written as {Written(held.Lengths)}, and a padding here pads with one value.");
+        node.Refuse($"the value it pads with, '{input.Quoted()}', is written as {new Shape(held.Lengths)}, and a padding here pads with one value.");
 
         return 0f;
     }

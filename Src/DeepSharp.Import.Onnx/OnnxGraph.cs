@@ -163,7 +163,7 @@ internal sealed partial class OnnxGraph
             return new Taken(input.Name, new Reaching(Flow.Rows, null, 0), null);
         }
 
-        if (dims.Skip(1).Any(dim => dim.ValueCase != Dimension.ValueOneofCase.DimValue || dim.DimValue is < 1 or > int.MaxValue))
+        if (dims.Skip(1).Any(dim => dim.ValueCase != Dimension.ValueOneofCase.DimValue || !OnnxNode.IsLength(dim.DimValue)))
         {
             _faults.Add($"input '{input.Name.Quoted()}': its shape, [{written}], does not state every length of an example, and a network here is built for examples of one shape.");
 
@@ -445,7 +445,7 @@ internal sealed partial class OnnxGraph
         {
             var held = _numbers.Wholes(node.Input(1));
 
-            if (held.Values is not { } values || values.Any(value => value is < 1 or > int.MaxValue))
+            if (held.Values is not { } values || !values.All(OnnxNode.IsLength))
             {
                 node.Refuse($"its sizes, '{node.Input(1).Quoted()}', {held.Fault ?? "are lengths of one column or more."}");
 
@@ -556,7 +556,7 @@ internal sealed partial class OnnxGraph
     }
 
     // The one axis a Slice cuts: the first of its axes, where the batch's, nought, is what a Slice leaves out.
-    private int Axis(OnnxNode node) => Stated(node, 3, "axes") is [var axis] && axis is >= int.MinValue and <= int.MaxValue ? (int)axis : 0;
+    private int Axis(OnnxNode node) => Stated(node, 3, "axes") is [var axis] && OnnxNode.IsInt(axis) ? (int)axis : 0;
 
     // Whether an ONNX axis is the one that is last here: a row's second, an image's channels, an image with its channels last's last.
     private static bool IsLastAxis(Reaching reaching, int axis)
@@ -573,9 +573,12 @@ internal sealed partial class OnnxGraph
 
     private static int? Together(List<Made> parts) => parts.All(part => part.Width is not null) ? parts.Sum(part => part.Width!.Value) : null;
 
-    // The operators that make each number of a row from the number at its place: a row as wide as the one they took.
+    // The operators that make each number from the number at its place, so that the layout of the value they work on does not matter.
+    private static readonly HashSet<string> Pointwise = new([OnnxOps.Relu, OnnxOps.Tanh, OnnxOps.Sigmoid, OnnxOps.Gelu, OnnxOps.LeakyRelu, OnnxOps.Elu, OnnxOps.Selu, OnnxOps.Mish], StringComparer.Ordinal);
+
+    // Those and the operators that make each number of a row from the number at its place and the layout does matter to — a share for each channel, a softmax, a normalisation: a row as wide as the one they took.
     private static readonly HashSet<string> Elementwise =
-        new([OnnxOps.Relu, OnnxOps.Tanh, OnnxOps.Sigmoid, OnnxOps.Gelu, OnnxOps.LeakyRelu, OnnxOps.PRelu, OnnxOps.Elu, OnnxOps.Selu, OnnxOps.Mish, OnnxOps.Softmax, OnnxOps.BatchNormalization, OnnxOps.LayerNormalization], StringComparer.Ordinal);
+        new([.. Pointwise, OnnxOps.PRelu, OnnxOps.Softmax, OnnxOps.BatchNormalization, OnnxOps.LayerNormalization], StringComparer.Ordinal);
 
     // What a Transpose hands on: an image with its channels moved last, [0, 2, 3, 1], or moved back after the batch,
     // [0, 3, 1, 2] — which, taking the image the graph takes before anything else does, declares that image's channels
@@ -641,7 +644,7 @@ internal sealed partial class OnnxGraph
         {
             node.Refuse(string.Create(
                 CultureInfo.InvariantCulture,
-                $"it adds '{added.Name.Quoted()}', written as {OnnxKind.Written(added.Held.Lengths)}, and a dense layer here adds a bias as long as the layer is wide, {width}."));
+                $"it adds '{added.Name.Quoted()}', written as {new Shape(added.Held.Lengths)}, and a dense layer here adds a bias as long as the layer is wide, {width}."));
         }
 
         _built[^1] = matmul with { Layer = matmul.Layer with { Unbiased = null, Numbers = [.. matmul.Layer.Numbers, new LayerNumber("bias", added.Held, Laying.AsWritten)] } };
