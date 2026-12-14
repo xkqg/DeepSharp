@@ -285,7 +285,8 @@ public abstract class LossContract(ITensorBackend engine)
         var loss = new MeanSquaredError();
 
         Assert.Throws<ArgumentNullException>(() => loss.Of(null!, Tensor.Zeros(new Shape(1, 1)), _backend));
-        Assert.Throws<ArgumentNullException>(() => loss.Of(Tensor.Zeros(new Shape(1, 1)), null!, _backend));
+        Assert.Throws<ArgumentNullException>(() => loss.Of(Tensor.Zeros(new Shape(1, 1)), (Tensor)null!, _backend));
+        Assert.Throws<ArgumentNullException>(() => loss.Of(Tensor.Zeros(new Shape(1, 1)), (TrainingData)null!, _backend));
         Assert.Throws<ArgumentNullException>(() => loss.Of(Tensor.Zeros(new Shape(1, 1)), Tensor.Zeros(new Shape(1, 1)), null!));
         Assert.Throws<ArgumentNullException>(() => loss.Refusal(null!));
     }

@@ -63,9 +63,30 @@ public abstract class Loss
     /// <exception cref="ArgumentException">The outputs and the answers are of different shapes.</exception>
     public Tensor Of(Tensor outputs, Tensor answers, ITensorBackend backend)
     {
+        ArgumentNullException.ThrowIfNull(backend);
+
+        return Of(outputs, answers, new Reduction(backend, null));
+    }
+
+    /// <summary>The loss of a batch whose rows may weigh more than one another: each row's loss counts by its weight.</summary>
+    /// <param name="outputs">The network's raw outputs: a row for each of the rows.</param>
+    /// <param name="rows">The rows the outputs are for: their answers, and the weight of each when they have one.</param>
+    /// <param name="backend">The backend the arithmetic runs on: a recording one, for a loss whose gradients are wanted.</param>
+    /// <returns>One value with no axes: the mean over the batch, each row's share in it by its weight.</returns>
+    /// <exception cref="ArgumentException">The outputs and the answers are of different shapes.</exception>
+    public Tensor Of(Tensor outputs, TrainingData rows, ITensorBackend backend)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        ArgumentNullException.ThrowIfNull(backend);
+
+        return Of(outputs, rows.Answers, new Reduction(backend, rows.Weights));
+    }
+
+    /// <summary>The loss of a batch, its rows' means taken by <paramref name="reduction"/>.</summary>
+    internal Tensor Of(Tensor outputs, Tensor answers, Reduction reduction)
+    {
         ArgumentNullException.ThrowIfNull(outputs);
         ArgumentNullException.ThrowIfNull(answers);
-        ArgumentNullException.ThrowIfNull(backend);
 
         if (outputs.Shape != answers.Shape)
         {
@@ -73,7 +94,7 @@ public abstract class Loss
                 $"A loss compares each output with its answer, and was handed {outputs.Shape} outputs and {answers.Shape} answers.", nameof(answers));
         }
 
-        return Computed(outputs, answers, backend);
+        return Computed(outputs, answers, reduction);
     }
 
     /// <summary>The predictions the outputs stand for: the outputs through <see cref="Activation"/>.</summary>
@@ -98,15 +119,91 @@ public abstract class Loss
         return Refused(answers);
     }
 
-    /// <summary>The loss of a batch whose outputs and answers are of one shape.</summary>
+    /// <summary>
+    /// The loss of a batch whose outputs and answers are of one shape, each mean over its rows taken by
+    /// <paramref name="reduction"/>; unless the loss says otherwise, the loss of rows of no weight, refused for rows of one.
+    /// </summary>
+    /// <param name="outputs">The network's raw outputs.</param>
+    /// <param name="answers">The answers, of the same shape.</param>
+    /// <param name="reduction">The backend the arithmetic runs on, and how a mean over the rows weighs each.</param>
+    /// <returns>One value with no axes.</returns>
+    /// <exception cref="NotSupportedException">The rows have weights, and the loss takes its means over them unweighed.</exception>
+    protected virtual Tensor Computed(Tensor outputs, Tensor answers, Reduction reduction)
+    {
+        ArgumentNullException.ThrowIfNull(reduction);
+
+        return reduction.Weighted
+            ? throw new NotSupportedException($"{GetType().Name} takes its means over the rows itself, so it cannot weigh a row by its weight; it is trained on rows of no weight.")
+            : Computed(outputs, answers, reduction.Backend);
+    }
+
+    /// <summary>The loss of a batch of rows of no weight whose outputs and answers are of one shape.</summary>
     /// <param name="outputs">The network's raw outputs.</param>
     /// <param name="answers">The answers, of the same shape.</param>
     /// <param name="backend">The backend the arithmetic runs on.</param>
     /// <returns>One value with no axes.</returns>
-    protected abstract Tensor Computed(Tensor outputs, Tensor answers, ITensorBackend backend);
+    /// <exception cref="NotSupportedException">The loss computes neither this nor the batch through a reduction.</exception>
+    protected virtual Tensor Computed(Tensor outputs, Tensor answers, ITensorBackend backend) =>
+        throw new NotSupportedException($"{GetType().Name} computes no loss: a loss computes a batch's, through a reduction or on a backend.");
 
     /// <summary>Why a row's answers cannot be trained against; nothing, unless the loss says otherwise.</summary>
     /// <param name="answers">One row's answers.</param>
     /// <returns>The reason, or nothing.</returns>
     protected virtual string? Refused(IReadOnlyList<double> answers) => null;
+}
+
+/// <summary>
+/// How a loss takes a mean over a batch's rows: plainly, or each row counting by its weight — the backend the arithmetic runs on
+/// with it.
+/// </summary>
+public sealed class Reduction
+{
+    private readonly IReadOnlyList<double>? _weights;
+
+    internal Reduction(ITensorBackend backend, IReadOnlyList<double>? weights)
+    {
+        Backend = backend;
+        _weights = weights;
+    }
+
+    /// <summary>The backend the arithmetic runs on.</summary>
+    public ITensorBackend Backend { get; }
+
+    /// <summary>Whether a row counts by a weight of its own.</summary>
+    internal bool Weighted => _weights is not null;
+
+    /// <summary>
+    /// The mean of every value, each counting by its row's weight: the backend's own mean when the rows have none.
+    /// </summary>
+    /// <param name="values">A value or more for each row of the batch, the row first.</param>
+    /// <returns>One value with no axes.</returns>
+    /// <exception cref="ArgumentException">The rows have weights, and the values are not a value or more for each.</exception>
+    public Tensor Mean(Tensor values)
+    {
+        ArgumentNullException.ThrowIfNull(values);
+
+        if (_weights is null)
+        {
+            return Backend.Mean(values);
+        }
+
+        if (values.Shape[0] != _weights.Count)
+        {
+            throw new ArgumentException($"A mean over rows takes a value or more for each of the {_weights.Count} rows, the row first; these are {values.Shape}.", nameof(values));
+        }
+
+        var width = values.Shape.Count / values.Shape[0];
+        var spread = new float[values.Shape.Count];
+
+        for (var row = 0; row < _weights.Count; row++)
+        {
+            spread.AsSpan(row * width, width).Fill((float)_weights[row]);
+        }
+
+        return Backend.Mean(Backend.Multiply(values, Tensor.From(values.Shape, spread)));
+    }
+
+    /// <summary>The same rows, each laid out <paramref name="times"/> times in a row, as a batch of several answers a row is.</summary>
+    internal Reduction Repeated(int times) =>
+        _weights is null ? this : new(Backend, [.. _weights.SelectMany(weight => Enumerable.Repeat(weight, times))]);
 }

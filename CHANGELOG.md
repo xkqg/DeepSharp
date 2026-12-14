@@ -22,8 +22,25 @@ its newest release. The flock team's eighth letter is answered in the same relea
 - **An engine of your own may be handed to several runs at once.** `ITensorBackend` now says so: an operation changes
   nothing but the tensor it makes, so each run on a shared engine comes to the very bits it comes to alone. An engine that
   keeps a buffer of its own between operations needs one per thread. Both engines DeepSharp ships are held to it by a test.
+- **A loss of your own weighs rows once it takes its means through a `Reduction`.** `Loss` gains a second
+  `Computed(outputs, answers, Reduction)`, which every loss DeepSharp ships now overrides, and the old
+  `Computed(outputs, answers, ITensorBackend)` is no longer abstract. A loss that overrides only the old one keeps working on
+  rows of no weight, and refuses rows that have one (`NotSupportedException`) rather than count them alike; take each mean
+  with `reduction.Mean` instead of the backend's to weigh them. `loss.Of(outputs, null, backend)` now needs `(Tensor)null`,
+  there being an overload that takes the rows.
+- **A pipeline file is written as version 18**, which 0.19.0 refuses by its number. A file written before is read as it
+  always was.
 
 ### Added
+
+- **A weight for each row, declared once.** `schema.Weight("Birds")` says a column is how much each row counts — how many
+  birds a row of a flock stands for. It is never a feature and nothing learns from it: it is handed over beside the answers
+  (`Batch.Weights`), counted in every loss a network trains by and in the validation loss that picks its epoch, in the
+  trees ML.NET grows, and in every measure of the report, its baseline included (the training rows' weighted average). A row
+  of weight two counts as two rows of one. A served row is never asked for it. A row whose weight is a gap, not
+  a finite number or below nought is refused by its number where the rows are handed over, and so is a part none of whose
+  rows counts. `TrainingData.Weights` takes them for rows of your own; `loss.Of(outputs, rows, backend)` weighs a batch.
+  The conformal interval and what a step fits on the training rows still take every row alike.
 
 - **`CpuBackend.Light()`, `DeclaredSeeds.Run` and `RowIdentity.Number`.** The light engine a run takes when none is named, the
   number a person reads for a row (where it was read, counted from one), and the seed a declaration takes when

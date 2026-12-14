@@ -10,8 +10,8 @@ Src/DeepSharp/Tensors/            the engine side: Shape, Tensor and the TensorS
                                   Window1D and Window3D and the border each pads with, ITensorBackend and what it refuses
                                   (TensorOperandExtensions), the larger, the smaller and a value held between two bounds,
                                   made of the seam's own operations (TensorSelectionExtensions), the version and the
-                                  device an engine names (INamesItsVersionAndDevice), CpuBackend, and the RecordingBackend gradients are worked
-                                  out through
+                                  device an engine names (INamesItsVersionAndDevice), CpuBackend, the RecordingBackend gradients are worked
+                                  out through, and rows of doubles as one tensor of floats (RowsOfNumbersExtensions)
 Src/DeepSharp/Networks/           the model side
     Layer.cs Slots.cs Pass.cs Network.cs
                                     a layer, the numbers it learns and measures, one pass, a stack of layers
@@ -1671,6 +1671,24 @@ when it is false, and an older reader refuses it by name. The row's own key — 
 of predictions and a known history keep, so it stays as it was. Where several pipelines' rows are held to each other, in a
 study or an ensemble, a declared id is what identifies a row: the id and the answers as they were read, so a candidate that
 reads a column of its own or shapes a feature another way still holds the same rows. Without an id, the whole record does.
+
+### A weight is carried beside the answers and counted in every mean
+
+A row of a flock can stand for a thousand birds and the next for a hundred. A column the schema says is the `weight` — at
+most one, of numbers, never the id and never an answer — is carried like the id: no feature, no encoder, profile or warm-up
+takes it, and a served row is never asked for it. It reaches the end as `Weights` on the batch of each part, as read; a
+gap, a number that is not finite or one below nought is refused by the row's number, and so is a part none of whose rows
+counts. Nothing learns from it, so there is nothing of it to fit on the training rows and replay.
+
+It counts where a mean over the rows is taken, and each such mean has one owner. In a network's loss it is the
+`Reduction` a loss is handed: every loss takes its means through it, so a row counts by its weight in the steps a network
+takes, in the validation loss that picks its epoch and in a study's score. `TrainingData` scales a part's weights to a mean
+of one once, and a batch keeps the part's scale, so the epoch's mean of the batches' losses, each by its rows, is the part's
+weighted mean; a batch scaled again on its own would not be. The weights are spread over a batch's columns and multiplied
+in, so the seam gains no verb, and rows of no weight take the engine's own mean, to the bit. In the report it is the
+`RowReduction` every measure takes its rows through, as scikit-learn's `sample_weight` counts a row — the baseline too,
+the training rows' weighted average — while a confusion matrix still counts rows. ML.NET's trees take it as their example
+weight. A conformal interval and what a step fits on the training rows take every row alike.
 
 ### Pictures, recordings and texts are rows of arrays, and the reader owns the shape
 

@@ -75,8 +75,8 @@ public static class SchemaBinding
             identities[at] = new RowIdentity(at, digest.Of(rows[at]));
         }
 
-        // The column the schema says names each row; whether the rows have it is the table's to say, where it is read.
-        return Table.Owning(columns, identities, schema.IdColumn);
+        // The columns the schema says are carried beside the rows; whether the rows have them is the table's to say, where it is read.
+        return Table.Owning(columns, identities, new CarriedColumns(schema.IdColumn, schema.WeightColumn));
     }
 
     private static Dictionary<string, int> Positions(DeclareStep schema, IRowSource source)

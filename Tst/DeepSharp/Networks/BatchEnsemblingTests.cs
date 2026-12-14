@@ -99,16 +99,18 @@ public class BatchEnsemblingTests
         Assert.Equal([3f, 3f, 7f, 7f], output.Values.ToArray());
     }
 
-    [Fact]
-    public void OfVariants_IsTheMeanOverTheBatchOfTheMeanOverItsVariantsOfTheLoss_NotTheLossOfTheirMean()
+    // (2-3)^2=1, (4-3)^2=1, (6-5)^2=1, (8-5)^2=9: the mean of the four is 3; the second row's two counting three times the first's, 4.
+    [Theory]
+    [InlineData(null, 3f)]
+    [InlineData(new[] { 1d, 3d }, 4f)]
+    public void OfVariants_IsTheMeanOverTheBatchOfTheMeanOverItsVariantsOfTheLoss_NotTheLossOfTheirMean(double[]? weights, float expected)
     {
         var outputs = Tensor.From(new Shape(2, 2, 1), [2f, 4f, 6f, 8f]);
         var answers = Tensor.From(new Shape(2, 1), [3f, 5f]);
 
-        var loss = new MeanSquaredError().OfVariants(outputs, answers, new CpuBackend());
+        var loss = new MeanSquaredError().OfVariants(outputs, new TrainingData(answers, answers) { Weights = weights }, new CpuBackend());
 
-        // (2-3)^2=1, (4-3)^2=1, (6-5)^2=1, (8-5)^2=9: mean of the four is 3.
-        Assert.Equal(3f, loss.Values[0], 0.0001);
+        Assert.Equal(expected, loss.Values[0], 0.0001);
     }
 
     [Fact]

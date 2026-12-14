@@ -110,30 +110,37 @@ internal sealed class ARankByIdHasAnId : IDeclarationRule
 }
 
 /// <summary>
-/// The column the schema says names each row is not an answer.
+/// A column the schema says is carried beside the rows — the id, the weight — is not an answer.
 /// </summary>
 /// <remarks>
-/// An id is carried beside the rows and never shown to a model, so asking a model for it would ask for what no row taught
+/// What is carried beside the rows is never shown to a model, so asking a model for it would ask for what no row taught
 /// it: refused where the output names it, by name.
 /// </remarks>
-internal sealed class TheIdIsNoAnswer : IDeclarationRule
+internal sealed class ACarriedColumnIsNoAnswer : IDeclarationRule
 {
-    public IEnumerable<DeclarationFault> FaultsIn(IReadOnlyList<IPipelineStep> steps)
+    public IEnumerable<DeclarationFault> FaultsIn(IReadOnlyList<IPipelineStep> steps) =>
+        Asked(steps, new(steps.IdColumn(), "the id, which names each row"))
+            .Concat(Asked(steps, new(steps.WeightColumn(), "the weight, which says how much each row counts")));
+
+    private static IEnumerable<DeclarationFault> Asked(IReadOnlyList<IPipelineStep> steps, Carried carried)
     {
-        if (steps.IdColumn() is not { } id)
+        if (carried.Column is not { } column)
         {
             yield break;
         }
 
         for (var at = 0; at < steps.Count; at++)
         {
-            if (steps[at] is INamesTheAnswer output && output.Answers.Contains(id, StringComparer.Ordinal))
+            if (steps[at] is INamesTheAnswer output && output.Answers.Contains(column, StringComparer.Ordinal))
             {
                 yield return new DeclarationFault(
                     at, steps[at].Verb,
-                    $"names '{id}' as an answer, and the schema says '{id}' is the id: an id names each row and is carried beside it, "
-                    + "never asked for. Name another column, or say the id is another.");
+                    $"names '{column}' as an answer, and the schema says '{column}' is {carried.Role}: it is carried beside the row, "
+                    + "never asked for. Name another column, or say in the schema that it is not.");
             }
         }
     }
+
+    // A column the schema carries, when it says one, and what it is.
+    private readonly record struct Carried(string? Column, string Role);
 }

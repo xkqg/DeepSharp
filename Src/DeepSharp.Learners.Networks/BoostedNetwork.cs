@@ -271,7 +271,7 @@ public static class BoostedExtensions
         var basisAnswered = TrainedNetwork.Answered(basisTrained.Network, basisTrained.Loss, batch.Features, chunking);
         var residual = batch.Answers!.Combined(basisAnswered, (truth, basis) => truth - basis);
 
-        return new TrainingData(batch.Features.Floats(batch.Width, batch.ExampleShape), residual.Floats(batch.AnswerNames!.Count));
+        return batch.AsTrainingData(residual, null);
     }
 
     // The pipeline's report, measured on the pair's combined answer, part by part; nothing when the pipeline declares no report.

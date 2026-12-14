@@ -3,6 +3,7 @@
 
 using DeepSharp.Learners.ML;
 using DeepSharp.Learners.MLNet;
+using DeepSharp.Networks;
 using DeepSharp.Pipelines;
 using DeepSharp.Tensors;
 using Microsoft.ML;
@@ -25,8 +26,8 @@ public class HandoverTests
         var features = Tensor.From(new Shape([2, 2]), [1f, 2f, 3f, 4f]);
         var answers = Tensor.From(new Shape([2, 1]), [0f, 1f]);
 
-        Assert.Equal(2, context.Data.CreateEnumerable<Scored>(HandedRows.Of(context, features, classes: true, answers), reuseRowObject: false).Count());
-        Assert.Equal(2, context.Data.CreateEnumerable<Scored>(HandedRows.Of(context, features, classes: false, answers), reuseRowObject: false).Count());
+        Assert.Equal(2, context.Data.CreateEnumerable<Scored>(HandedRows.Of(context, new TrainingData(features, answers), classes: true), reuseRowObject: false).Count());
+        Assert.Equal(2, context.Data.CreateEnumerable<Scored>(HandedRows.Of(context, new TrainingData(features, answers), classes: false), reuseRowObject: false).Count());
     }
 
     [Fact]

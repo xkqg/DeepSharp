@@ -234,10 +234,14 @@ public sealed class ColumnDeclarationsParameter(string key, string description, 
     public TrueOrFalseParameter Id { get; } = new(
         "id", "Whether the column names each row: carried with the rows, as read, and never a feature. Left out, it does not.", false);
 
+    /// <summary>Whether one declared column is each row's weight, as it is written inside the list.</summary>
+    public TrueOrFalseParameter Weight { get; } = new(
+        "weight", "Whether the column says how much each row counts: carried beside the answers into every loss and measure, and never a feature. Left out, it does not.", false);
+
     /// <summary>The parts one declared column is written with, in the order they are written, each saying whether a file has to hold it.</summary>
     /// <remarks>
     /// Whether it is excluded, what a category was, how a timestamp's moments are written, which value stands for a gap and
-    /// whether it is the id are left out unless they say something, so a column written before any of them existed is written exactly as it
+    /// whether it is the id or the weight are left out unless they say something, so a column written before any of them existed is written exactly as it
     /// was, and keeps its key.
     /// </remarks>
     public IReadOnlyList<ColumnPart> Parts =>
@@ -250,6 +254,7 @@ public sealed class ColumnDeclarationsParameter(string key, string description, 
         new(Format, Required: false, Only: ColumnKind.Timestamp),
         new(Missing, Required: false),
         new(Id, Required: false),
+        new(Weight, Required: false),
     ];
 
     /// <summary>The keys a file has to hold for every declared column.</summary>
@@ -287,12 +292,13 @@ public sealed class ColumnDeclarationsParameter(string key, string description, 
                 Format = column.TryGetProperty(Format.Key, out _) ? Format.Read(column) : null,
                 Missing = column.TryGetProperty(Missing.Key, out _) ? Missing.Read(column) : null,
                 Id = column.TryGetProperty(Id.Key, out _) && Id.Read(column),
+                Weight = column.TryGetProperty(Weight.Key, out _) && Weight.Read(column),
             };
         })];
     }
 
     /// <inheritdoc />
-    /// <remarks>Excluded, what a category was, how a timestamp's moments are written, which value stands for a gap and whether it is the id are written only where they say something.</remarks>
+    /// <remarks>Excluded, what a category was, how a timestamp's moments are written, which value stands for a gap, whether it is the id and whether it is the weight are written only where they say something.</remarks>
     public override void Write(Utf8JsonWriter writer, IReadOnlyList<ColumnDeclaration> value)
     {
         ArgumentNullException.ThrowIfNull(writer);
@@ -330,6 +336,11 @@ public sealed class ColumnDeclarationsParameter(string key, string description, 
             if (column.Id)
             {
                 Id.Write(writer, column.Id);
+            }
+
+            if (column.Weight)
+            {
+                Weight.Write(writer, column.Weight);
             }
 
             writer.WriteEndObject();
@@ -393,19 +404,34 @@ public sealed class ColumnDeclarationsParameter(string key, string description, 
                     $"'{column.Name}' is said to be the id and holds {Vocabulary<ColumnKind>.WordFor(column.Kind, Kind.Key)}: an id names a row and is never measured, so it holds whole numbers, a category or text.",
                     Key);
             }
+
+            // How much a row counts is a number, and what names a row is never measured.
+            if (column.Weight && (column.Id || column.Kind is not (ColumnKind.Number or ColumnKind.Integer)))
+            {
+                throw new ArgumentException(
+                    $"'{column.Name}' is said to be each row's weight and {(column.Id ? "the id too" : $"holds {Vocabulary<ColumnKind>.WordFor(column.Kind, Kind.Key)}")}: a weight says how much a row counts, so it holds a number, and an id names a row and is never measured.",
+                    Key);
+            }
         }
 
-        // One column names a row: two would be two answers to which row it is.
-        if (value.Where(column => column.Id).Select(column => column.Name).ToArray() is [var first, var second, ..])
-        {
-            throw new ArgumentException($"'{first}' and '{second}' are both said to be the id, and one column names each row.", Key);
-        }
+        // One column names a row, and one says how much it counts: two would be two answers to which row it is, or how much.
+        ThrowIfTwo(value, column => column.Id, (first, second) => $"'{first}' and '{second}' are both said to be the id, and one column names each row.");
+        ThrowIfTwo(value, column => column.Weight, (first, second) => $"'{first}' and '{second}' are both said to be each row's weight, and one column says how much a row counts.");
 
         var duplicate = value.GroupBy(column => column.Name).FirstOrDefault(group => group.Count() > 1);
 
         return duplicate is null
             ? value.Valued()
             : throw new ArgumentException($"The column '{duplicate.Key}' is declared twice.", Key);
+    }
+
+    // A part only one column of a schema may say.
+    private void ThrowIfTwo(IReadOnlyList<ColumnDeclaration> value, Func<ColumnDeclaration, bool> says, Func<string, string, string> refusal)
+    {
+        if (value.Where(says).Select(column => column.Name).ToArray() is [var first, var second, ..])
+        {
+            throw new ArgumentException(refusal(first, second), Key);
+        }
     }
 
     /// <inheritdoc />

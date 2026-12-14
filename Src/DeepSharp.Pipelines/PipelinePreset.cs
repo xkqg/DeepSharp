@@ -241,9 +241,9 @@ public sealed record PipelinePreset
 
     // What decides a column: every part the schema writes of it — how it stands, which says whether it is excluded, its
     // kind, the kind a category was, whether the source may lack it, how its moments are written, which value stands for a
-    // gap, and whether it is the id; the name is the row itself.
+    // gap, whether it is the id and whether it is the weight; the name is the row itself.
     private static ColumnDecision Decided(ColumnChoice choice) =>
-        new(choice.Standing, choice.Kind, choice.Was, choice.Optional, choice.Format, choice.Missing) { Id = choice.Id };
+        new(choice.Standing, choice.Kind, choice.Was, choice.Optional, choice.Format, choice.Missing) { Id = choice.Id, Weight = choice.Weight };
 
     // The output, when it changes: by what each writes, as placing one decides.
     private static OutputChange? OutputChanged(INamesTheAnswer? before, INamesTheAnswer? after)
@@ -314,5 +314,8 @@ public sealed record PipelinePreset
     {
         /// <summary>Whether it is the id.</summary>
         public bool Id { get; init; }
+
+        /// <summary>Whether it is the weight.</summary>
+        public bool Weight { get; init; }
     }
 }

@@ -6,7 +6,8 @@ namespace DeepSharp.Pipelines;
 /// <summary>Each answer of a part's rows as a class, nought or one: the class held, and the class predicted.</summary>
 /// <param name="held">Each row's answers as held.</param>
 /// <param name="predicted">Each row's answers as predicted.</param>
-internal sealed class Classed(bool[][] held, bool[][] predicted)
+/// <param name="rows">The rows, each counting as one or by its weight in a measure; a confusion matrix counts rows.</param>
+internal sealed class Classed(bool[][] held, bool[][] predicted, RowReduction rows)
 {
     // An answer within a millionth of nought or one is that class: a way back is held to leading back within as much.
     private const double Tolerance = 1e-6;
@@ -38,10 +39,10 @@ internal sealed class Classed(bool[][] held, bool[][] predicted)
     /// </remarks>
     public double Of(Metric metric) => metric switch
     {
-        Metric.Accuracy => Rows().Count(row => Held[row].AsSpan().SequenceEqual(Predicted[row])) / (double)Held.Length,
-        Metric.Precision => Averaged(column => Share(Both(column), Predicted.Count(row => row[column]))),
-        Metric.Recall => Averaged(column => Share(Both(column), Held.Count(row => row[column]))),
-        Metric.F1 => Averaged(column => Share(2 * Both(column), Held.Count(row => row[column]) + Predicted.Count(row => row[column]))),
+        Metric.Accuracy => rows.Count(row => Held[row].AsSpan().SequenceEqual(Predicted[row])) / rows.Count(_ => true),
+        Metric.Precision => Averaged(column => Share(Both(column), rows.Count(row => Predicted[row][column]))),
+        Metric.Recall => Averaged(column => Share(Both(column), rows.Count(row => Held[row][column]))),
+        Metric.F1 => Averaged(column => Share(2 * Both(column), rows.Count(row => Held[row][column]) + rows.Count(row => Predicted[row][column]))),
         _ => throw new ArgumentOutOfRangeException(nameof(metric), metric, "A measure that counts classes is accuracy, precision, recall or f1."),
     };
 
@@ -60,7 +61,7 @@ internal sealed class Classed(bool[][] held, bool[][] predicted)
     {
         var counts = Enumerable.Range(0, Width).Select(_ => new int[Width]).ToArray();
 
-        foreach (var row in Rows())
+        foreach (var row in rows.Rows())
         {
             counts[Array.IndexOf(Held[row], true)][Array.IndexOf(Predicted[row], true)]++;
         }
@@ -73,7 +74,7 @@ internal sealed class Classed(bool[][] held, bool[][] predicted)
     {
         int[][] counts = [new int[2], new int[2]];
 
-        foreach (var row in Rows())
+        foreach (var row in rows.Rows())
         {
             counts[Held[row][column] ? 1 : 0][Predicted[row][column] ? 1 : 0]++;
         }
@@ -81,12 +82,10 @@ internal sealed class Classed(bool[][] held, bool[][] predicted)
         return counts;
     }
 
-    private int Both(int column) => Rows().Count(row => Held[row][column] && Predicted[row][column]);
+    private double Both(int column) => rows.Count(row => Held[row][column] && Predicted[row][column]);
 
     // A share of none is nought, as scikit-learn counts a precision or a recall with nothing to count.
-    private static double Share(int part, int whole) => whole == 0 ? 0 : part / (double)whole;
+    private static double Share(double part, double whole) => whole == 0 ? 0 : part / whole;
 
     private double Averaged(Func<int, double> column) => Enumerable.Range(0, Width).Average(column);
-
-    private IEnumerable<int> Rows() => Enumerable.Range(0, Held.Length);
 }

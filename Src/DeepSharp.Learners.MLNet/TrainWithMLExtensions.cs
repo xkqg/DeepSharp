@@ -91,12 +91,9 @@ public static class TrainWithMLExtensions
 
     // The rows a pipeline's Batch hands over, as the TrainingData every fit goes through now: the one conversion both
     // doors share lives in FittedMLModel.Fit, and this is the pipeline side's own edge onto it.
-    private static TrainingData Carried(Batch batch)
-    {
-        var width = batch.FeatureNames.Count;
-
-        return new TrainingData(
-            Tensor.From(new Shape([batch.Features.Count, width]), [.. batch.Features.SelectMany(row => row.Select(value => (float)value))]),
-            Tensor.From(new Shape([batch.Features.Count, 1]), [.. batch.Labels!.Select(value => (float)value)]));
-    }
+    private static TrainingData Carried(Batch batch) =>
+        new(batch.Features.Floats(batch.FeatureNames.Count), Tensor.From(new Shape([batch.Features.Count, 1]), [.. batch.Labels!.Select(value => (float)value)]))
+        {
+            Weights = batch.Weights,
+        };
 }

@@ -78,6 +78,9 @@ public readonly record struct ColumnChoice(
 {
     /// <summary>Whether the schema says the column names each row; false for every column it does not name.</summary>
     public bool Id { get; init; }
+
+    /// <summary>Whether the schema says the column is how much each row counts; false for every column it does not name.</summary>
+    public bool Weight { get; init; }
 }
 
 /// <summary>Every column asked about, as each stands.</summary>
@@ -402,6 +405,7 @@ public static class ColumnChoiceExtensions
             made ? MadeAt(declaration, column) : null, declared?.Format, declared?.Missing)
         {
             Id = declared?.Id ?? false,
+            Weight = declared?.Weight ?? false,
         };
     }
 
@@ -439,7 +443,7 @@ public static class ColumnChoiceExtensions
 
             return !made.SequenceEqual(declaration.Steps) && PipelineDeclaration.Try(made).Declaration is not null;
         }
-        catch (DeclarationException)
+        catch (Exception refused) when (refused is DeclarationException or ArgumentException)
         {
             return false;
         }

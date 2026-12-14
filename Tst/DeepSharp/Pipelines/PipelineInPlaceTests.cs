@@ -127,10 +127,10 @@ public class PipelineInPlaceTests
     [Fact]
     public void APipelineOfANewerVersion_IsRefusedWhole_AtItsVersion()
     {
-        var fault = Assert.Single(Refused(Around("""{"version": 18, "declaration": [{"step": "anything"}]}""", 2)).Faults);
+        var fault = Assert.Single(Refused(Around("""{"version": 19, "declaration": [{"step": "anything"}]}""", 2)).Faults);
 
         Assert.Equal((7, 16), (fault.Line, fault.Column));
-        Assert.Contains("version 17", fault.Message, StringComparison.Ordinal);
+        Assert.Contains("version 18", fault.Message, StringComparison.Ordinal);
     }
 
     [Fact]

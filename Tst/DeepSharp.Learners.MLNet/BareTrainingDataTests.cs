@@ -158,6 +158,23 @@ public class BareTrainingDataTests
         Assert.All(barePredicted.Values.ToArray(), value => Assert.True(float.IsFinite(value)));
     }
 
+    [Theory]
+    [InlineData("fastTree", true)]
+    [InlineData("fastTree", false)]
+    [InlineData("fastForest", true)]
+    [InlineData("fastForest", false)]
+    public void EveryTrainer_TakesEachRowsWeight_AndRowsAllOfWeightTwo_AsRowsAllOfWeightOne(string trainer, bool classes)
+    {
+        var rows = AgainstTheGrain(classes);
+        Action<MLTrainerLine> line = trainer == "fastTree" ? each => each.FastTree(leaves: 4, trees: 5, leastRows: 2) : each => each.FastForest(leaves: 4, trees: 5, leastRows: 2);
+
+        float[] Predicted(Func<int, double> weight) =>
+            new TrainingData(rows.Features, rows.Answers) { Weights = [.. Enumerable.Range(0, rows.Count).Select(weight)] }.TrainWithML(line).Predict(rows.Features).Values.ToArray();
+
+        Assert.NotEqual(Predicted(_ => 1), Predicted(row => row % 5 == 0 ? 20 : 1));
+        Assert.Equal(Predicted(_ => 1), Predicted(_ => 2));
+    }
+
     // One row of a flock delivery: whether it survived, and its weight.
     private static string?[] Delivery(int at) => [(at % 2).ToString(), (100 + at).ToString()];
 
@@ -177,6 +194,13 @@ public class BareTrainingDataTests
         new(
             Tensor.From(new Shape(20, 1), [.. Enumerable.Range(0, 20).Select(at => (float)at)]),
             Tensor.From(new Shape(20, 1), [.. Enumerable.Range(0, 20).Select(at => 100f + at)]));
+
+    // Forty rows whose answer follows the features but for every fifth, which goes against them: weighing those rows moves the
+    // fit. Two features, as a forest draws a share of them for each tree.
+    private static TrainingData AgainstTheGrain(bool classes) =>
+        new(
+            Tensor.From(new Shape(40, 2), [.. Enumerable.Range(0, 40).SelectMany(at => new[] { (float)at, 40f - at })]),
+            Tensor.From(new Shape(40, 1), [.. Enumerable.Range(0, 40).Select(at => classes ? (at >= 20) ^ (at % 5 == 0) ? 1f : 0f : at % 5 == 0 ? 100f - at : at)]));
 
     // Three classes, which an ML.NET tree learns as a number rather than refusing.
     private static TrainingData ThreeClasses() =>

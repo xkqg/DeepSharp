@@ -157,8 +157,8 @@ public sealed record DropWarmUpStep : IPipelineStep<DropWarmUpStep>, IDropsRows,
 
     private int WarmUp(Table table)
     {
-        // The columns a model is shown speak for the rows; the id names them, and its gaps say nothing of their history.
-        var columns = table.Columns.Where(column => column.Name != table.Id).ToArray();
+        // The columns a model is shown speak for the rows; the id and the weight are carried beside them, and their gaps say nothing of their history.
+        var columns = table.Columns.Where(column => !table.Carried.Holds(column.Name)).ToArray();
         var warmUp = columns.Length == 0 ? 0 : columns.Max(column => column.LeadingGaps());
 
         if (warmUp == 0)

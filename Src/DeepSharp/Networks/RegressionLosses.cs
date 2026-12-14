@@ -25,11 +25,12 @@ public sealed class MeanSquaredError : Loss, ISaved<MeanSquaredError>
     public override OutputActivation Activation => OutputActivation.Identity;
 
     /// <inheritdoc />
-    protected override Tensor Computed(Tensor outputs, Tensor answers, ITensorBackend backend)
+    protected override Tensor Computed(Tensor outputs, Tensor answers, Reduction reduction)
     {
+        var backend = reduction.Backend;
         var misses = backend.Subtract(outputs, answers);
 
-        return backend.Mean(backend.Multiply(misses, misses));
+        return reduction.Mean(backend.Multiply(misses, misses));
     }
 }
 
@@ -53,8 +54,8 @@ public sealed class MeanAbsoluteError : Loss, ISaved<MeanAbsoluteError>
     public override OutputActivation Activation => OutputActivation.Identity;
 
     /// <inheritdoc />
-    protected override Tensor Computed(Tensor outputs, Tensor answers, ITensorBackend backend) =>
-        backend.Mean(backend.SizeOf(backend.Subtract(outputs, answers)));
+    protected override Tensor Computed(Tensor outputs, Tensor answers, Reduction reduction) =>
+        reduction.Mean(reduction.Backend.SizeOf(reduction.Backend.Subtract(outputs, answers)));
 }
 
 /// <summary>
@@ -101,15 +102,17 @@ public sealed class Huber : Loss, ISaved<Huber>
     public override OutputActivation Activation => OutputActivation.Identity;
 
     /// <inheritdoc />
-    protected override Tensor Computed(Tensor outputs, Tensor answers, ITensorBackend backend)
+    protected override Tensor Computed(Tensor outputs, Tensor answers, Reduction reduction)
     {
+        var backend = reduction.Backend;
+
         // The size of the miss, the part of it within delta, and what is left beyond: half the square of the first, and delta
         // times the rest.
         var size = backend.SizeOf(backend.Subtract(outputs, answers));
         var within = backend.Subtract(size, backend.Relu(backend.Subtract(size, backend.Fill(size.Shape, (float)Delta))));
         var squared = backend.Scale(backend.Multiply(within, within), backend.Scalar(0.5));
 
-        return backend.Mean(backend.Add(squared, backend.Scale(backend.Subtract(size, within), backend.Scalar(Delta))));
+        return reduction.Mean(backend.Add(squared, backend.Scale(backend.Subtract(size, within), backend.Scalar(Delta))));
     }
 }
 
@@ -159,11 +162,12 @@ public sealed class Quantile : Loss, ISaved<Quantile>
     public override OutputActivation Activation => OutputActivation.Identity;
 
     /// <inheritdoc />
-    protected override Tensor Computed(Tensor outputs, Tensor answers, ITensorBackend backend)
+    protected override Tensor Computed(Tensor outputs, Tensor answers, Reduction reduction)
     {
+        var backend = reduction.Backend;
         var below = backend.Scale(backend.Relu(backend.Subtract(answers, outputs)), backend.Scalar(Share));
         var above = backend.Scale(backend.Relu(backend.Subtract(outputs, answers)), backend.Scalar(1 - Share));
 
-        return backend.Mean(backend.Add(below, above));
+        return reduction.Mean(backend.Add(below, above));
     }
 }

@@ -123,7 +123,7 @@ public sealed class FittedMLModel
         var classes = train.Answers.Values.ToArray().All(value => value is 0f or 1f);
         var width = train.Features.Shape.Count / train.Features.Shape[0];
         var context = new MLContext(seed);
-        var model = Trained(context, step, HandedRows.Of(context, train.Features, classes, train.Answers), classes);
+        var model = Trained(context, step, HandedRows.Of(context, train, classes), classes);
 
         return new FittedMLModel(model, context, step, new FittedOn(train.Count, width, classes));
     }
@@ -151,14 +151,15 @@ public sealed class FittedMLModel
         };
     }
 
-    // The options every tree trainer is given, whichever it is: the columns the rows were handed over in, the size of the
-    // trees and the seed, so nothing is decided by what the library defaults to today.
+    // The options every tree trainer is given, whichever it is: the columns the rows were handed over in — how much each row
+    // counts among them — the size of the trees and the seed, so nothing is decided by what the library defaults to today.
     private static TOptions Pinned<TOptions>(TreeSettings trees, int seed)
         where TOptions : TreeOptions, new() =>
         new()
         {
             FeatureColumnName = HandedRows.FeaturesColumn,
             LabelColumnName = HandedRows.LabelColumn,
+            ExampleWeightColumnName = HandedRows.WeightColumn,
             NumberOfLeaves = trees.Leaves,
             NumberOfTrees = trees.Trees,
             MinimumExampleCountPerLeaf = trees.LeastRows,

@@ -384,7 +384,7 @@ public sealed record EncodeCategoriesStep : IFittedStep, IPipelineStep<EncodeCat
         ArgumentNullException.ThrowIfNull(table);
         ArgumentNullException.ThrowIfNull(parts);
 
-        var categories = table.Columns.Where(column => column.Kind == ColumnKind.Category && column.Name != table.Id).ToArray();
+        var categories = table.Columns.Where(column => column.Kind == ColumnKind.Category && !table.Carried.Holds(column.Name)).ToArray();
 
         if (categories.Length == 0)
         {

@@ -520,7 +520,7 @@ public class TakeOverTests
         var parts = catalog.Describe("declare").Parameters.OfType<ColumnDeclarationsParameter>().Single().Parts;
 
         // A part the listing does not compare would be applied unseen: every part is here, the name being the row itself.
-        Assert.Equal(["name", "kind", "optional", "excluded", "was", "format", "missing", "id"], parts.Select(part => part.Parameter.Key));
+        Assert.Equal(["name", "kind", "optional", "excluded", "was", "format", "missing", "id", "weight"], parts.Select(part => part.Parameter.Key));
 
         static PipelineDeclaration Boarded(string? format) =>
             WithMaker(columns => columns.Integer("survived", "pclass").Optional("age", ColumnKind.Number).Number("fare")
@@ -541,6 +541,7 @@ public class TakeOverTests
             new("format", Boarded("dd/MM/yyyy"), Boarded(null), "boarded"),
             new("missing", Fares("0"), Fares(null), "fare"),
             new("id", WithMaker(columns => columns.Integer("survived").Id("pclass", ColumnKind.Integer).Optional("age", ColumnKind.Number).Number("fare")), blocks, "pclass"),
+            new("weight", WithMaker(columns => columns.Integer("survived", "pclass").Optional("age", ColumnKind.Number).Weight("fare")), blocks, "fare"),
         ];
 
         Assert.Equal(parts.Skip(1).Select(part => part.Parameter.Key), flips.Select(flip => flip.Part));

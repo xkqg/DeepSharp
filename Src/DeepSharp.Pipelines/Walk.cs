@@ -445,9 +445,12 @@ internal sealed class ReplayWhatWasFitted(IReadOnlyDictionary<int, FittedStepVal
     }
 
     /// <inheritdoc />
-    /// <remarks>An answer the output makes — from later rows, or from the rest of its answers — is not in any row handed in, and is not asked of them.</remarks>
+    /// <remarks>
+    /// An answer the output makes — from later rows, or from the rest of its answers — is not in any row handed in, and is not
+    /// asked of them; nor is the weight, which counts only in what is trained and measured.
+    /// </remarks>
     public override IReadOnlyList<string> Awaited(PipelineDeclaration declaration) =>
-        declaration.Output?.Brought() ?? [];
+        [.. declaration.Output?.Brought() ?? [], .. declaration.WeightColumn is { } weight ? [weight] : Array.Empty<string>()];
 
     /// <inheritdoc />
     /// <remarks>A served row has no later rows to make its answer from: the answer is a gap in every row, which is what it is.</remarks>
