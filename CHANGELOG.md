@@ -41,6 +41,23 @@ its newest release. The flock team's eighth letter is answered in the same relea
 
 ### Added
 
+- **An ensemble across folds.** `TrainedEnsemble.AcrossFolds(fold => pipeline, 5, step)` trains one declared network on every
+  fold of a pipeline, each behind the fold's own fit, and keeps them as one ensemble: cross-validation whose networks answer
+  together instead of being thrown away once measured. Every fold sets the same test rows aside, so the ensemble is measured
+  there as any ensemble is. Its validation rows are measured out of fold: each is answered by the one member that held it out,
+  never by one that learned it. A report that measures the training rows, which no row is every member's, is refused by name,
+  and so are folds that hold a row out another fold did not learn from. `study.TrainEnsemble(candidate, folds, answer)` does
+  the same for a study's own models, the member at a place trained on the fold at that place. It costs a training for every
+  fold: search with one network, then bag the winner across the folds.
+
+- **Members stopped together.** `new EnsembleOptions { StoppedTogether = true, Parallelism = 3 }` trains an ensemble's members
+  side by side, epoch by epoch, judges them together once every one has stepped the epoch, and stops them together as the first
+  member's stopping says. A watched measure is taken as the ensemble is measured: behind one pipeline, of the members' combined
+  answer on the validation rows they share; across folds, out of fold. A validation loss is the mean of the members' own. Each
+  member still learns from its own rows alone, the same to the last bit however many step at once, and is never judged on a row
+  it learned from. `JointFit` does the same for compiled networks of your own, each a `JointMember` with its own rows and run;
+  `EpochJudge.Judged(members)` is what a judge makes of them together.
+
 - **A weight for each row, declared once.** `schema.Weight("Birds")` says a column is how much each row counts — how many
   birds a row of a flock stands for. It is never a feature and nothing learns from it: it is handed over beside the answers
   (`Batch.Weights`), counted in every loss a network trains by and in the validation loss that picks its epoch, in the

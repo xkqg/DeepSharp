@@ -51,10 +51,13 @@ public sealed class TrainedEnsemble
     // The version an ensemble behind one pipeline is written as, as it always was.
     private const int BehindOnePipeline = 1;
 
+    // What fewer than two networks are told to do instead.
+    private const string ForItself = "a single network predicts for itself";
+
     private readonly Ensemble _core;
 
-    internal TrainedEnsemble(IReadOnlyList<TrainedNetwork> members, Blend blend)
-        : this(members, new Ensemble([.. members.Select(member => new NetworkMember(member))], blend))
+    internal TrainedEnsemble(IReadOnlyList<TrainedNetwork> members, Blend blend, EnsembleValidation validation = EnsembleValidation.Alike)
+        : this(members, new Ensemble([.. members.Select(member => new NetworkMember(member))], blend) { Validation = validation })
     {
     }
 
@@ -104,9 +107,63 @@ public sealed class TrainedEnsemble
     {
         ArgumentNullException.ThrowIfNull(members);
 
-        members.ThrowIfFewerThanTwo("networks", "a single network predicts for itself", nameof(members));
+        members.ThrowIfFewerThanTwo("networks", ForItself, nameof(members));
 
         return new TrainedEnsemble([.. members], blend);
+    }
+
+    /// <summary>
+    /// Trains one declared network on every fold of a pipeline, each behind the fold's own fit, and puts them together as one
+    /// ensemble across the folds: cross-validation whose networks are kept, rather than thrown away once measured.
+    /// </summary>
+    /// <param name="pipelineFor">The pipeline for a fold: the same pipeline each time, but for the fold it splits by.</param>
+    /// <param name="folds">How many folds: at least two, each a member.</param>
+    /// <param name="member">The network every fold trains, under its own seed on every fold.</param>
+    /// <param name="options">How their answers become one, the engines, what stops the run, and whether the members are stopped together; as <see cref="EnsembleExtensions.TrainEnsemble"/> takes them.</param>
+    /// <returns>The ensemble, measured by the first fold's report beside each member, when it declares one.</returns>
+    /// <exception cref="ArgumentNullException">There is no way to find a fold's pipeline, or no member.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">There are fewer than two folds.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// A fold's pipeline is nothing or sets no validation rows aside; the folds deal their test rows apart, or hold a row out that
+    /// another fold did not learn from; the report measures the training rows; or as training one network refuses.
+    /// </exception>
+    /// <remarks>
+    /// <para>
+    /// Every fold deals its test rows alike, so the ensemble is measured on them as any ensemble is, on rows its members set aside
+    /// alike. Its validation rows are measured out of fold: each answered by the one member that held it out, and by no member that
+    /// learned it, the folds' rows one after another — so the training rows, which no row is every member's, are refused by name.
+    /// Stopped together, the members are judged by that very number, epoch by epoch.
+    /// </para>
+    /// <para>
+    /// It costs a training for every fold: search with one network, and bag the winner across the folds.
+    /// </para>
+    /// </remarks>
+    public static TrainedEnsemble AcrossFolds(Func<Fold, Pipeline> pipelineFor, int folds, LearnNetworkStep member, EnsembleOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(pipelineFor);
+        ArgumentNullException.ThrowIfNull(member);
+        Fold.Cut.Check(folds, 0, nameof(folds));
+
+        PreparedData[] rows = [.. Enumerable.Range(0, folds).Select(at => pipelineFor(new Fold(folds, at)).RunToBeJudged(new DealPlace(at), member.Needs))];
+
+        return Trained(rows, [.. rows.Select(_ => member)], options, EnsembleValidation.OutOfFold);
+    }
+
+    /// <summary>Trains declared networks, each on the rows a pipeline prepared for it, alone or stopped together, and measures them as one ensemble.</summary>
+    /// <param name="rows">The rows of each member, by its place.</param>
+    /// <param name="steps">The networks, by their places.</param>
+    /// <param name="options">How the members are trained and their answers become one.</param>
+    /// <param name="validation">Which validation rows the members are measured and judged on together.</param>
+    /// <returns>The ensemble, measured.</returns>
+    internal static TrainedEnsemble Trained(IReadOnlyList<PreparedData> rows, IReadOnlyList<LearnNetworkStep> steps, EnsembleOptions? options, EnsembleValidation validation)
+    {
+        options ??= new();
+
+        TrainedNetwork[] trained = options.StoppedTogether
+            ? TrainExtensions.TrainedTogether(rows, steps, options, validation)
+            : [.. steps.Select((step, at) => rows[at].Train(step, options.Engines, options.Cancellation))];
+
+        return new TrainedEnsemble(trained, options.Blend, validation).Measured(at => new Chunking(options.Engines.Backend(steps[at].Engine), steps[at].Batch));
     }
 
     /// <summary>
@@ -214,7 +271,7 @@ public sealed class TrainedEnsemble
         var prepared = PreparedData.FromJson(file.Text, steps, TrainedNetwork.PipelineKey);
         var carried = file.Pipeline();
 
-        if (saved.FewerThanTwo("networks", "a single network predicts for itself") is { } fewer)
+        if (saved.FewerThanTwo("networks", ForItself) is { } fewer)
         {
             throw file.Refused(NetworkDocument.NetworksKey, fewer);
         }
@@ -249,7 +306,7 @@ public sealed class TrainedEnsemble
 
         TrainedNetwork[] members = [.. texts.Select((text, at) => file.Read(text, at, member => TrainedNetwork.FromJson(member, networks, steps)))];
 
-        if (members.FewerThanTwo("networks", "a single network predicts for itself") is { } fewer)
+        if (members.FewerThanTwo("networks", ForItself) is { } fewer)
         {
             throw file.Refused(MembersKey, fewer);
         }
@@ -318,10 +375,9 @@ public sealed class TrainedEnsemble
     {
         ArgumentNullException.ThrowIfNull(backend);
 
-        var chunking = new Chunking(backend, TrainedNetwork.ServingBatchSize);
-        var interval = _core.IntervalOf(alpha, chunking);
+        var calibrated = _core.Calibrated(alpha, new Chunking(backend, TrainedNetwork.ServingBatchSize), Measures);
 
-        return new TrainedEnsemble(Members, _core) { Interval = interval, Measures = _core.Remeasured(chunking, interval, Measures) };
+        return new TrainedEnsemble(Members, _core) { Interval = calibrated.Interval, Measures = calibrated.Measures };
     }
 
     /// <summary>What the ensemble predicts for rows that arrived after training, in the answer's own units, on a light engine of its own.</summary>
@@ -367,6 +423,20 @@ public sealed class EnsembleOptions
 
     /// <summary>What stops the run before the next batch or the next look at the validation rows of any member; nothing stops it, unless said.</summary>
     public CancellationToken Cancellation { get; init; }
+
+    /// <summary>
+    /// Whether the members are trained side by side and stopped together, judged every epoch by them all, as the first member's
+    /// stopping says; each stops on its own, unless said.
+    /// </summary>
+    /// <remarks>
+    /// Behind one pipeline the members are judged by their combined answer on the validation rows they share; across folds, by each
+    /// fold's validation rows answered by the member that held them out. A measure the first member's stopping watches is taken so;
+    /// its validation loss is the mean of the members' own. Each member still learns from its own rows alone.
+    /// </remarks>
+    public bool StoppedTogether { get; init; }
+
+    /// <summary>How many members, stopped together, step an epoch at once, each on a thread of its own: at least one, and one unless said.</summary>
+    public int Parallelism { get; init; } = 1;
 }
 
 /// <summary>Training several networks behind one fit, and choosing them from a study.</summary>
@@ -391,10 +461,6 @@ public static partial class EnsembleExtensions
             ArgumentNullException.ThrowIfNull(prepared);
             ArgumentNullException.ThrowIfNull(members);
 
-            var blend = options?.Blend ?? Blend.Average;
-            var engines = options?.Engines;
-            var cancellation = options?.Cancellation ?? default;
-
             members.ThrowIfFewerThanTwo("networks", "train one with Train", nameof(members));
 
             for (var later = 1; later < members.Count; later++)
@@ -410,9 +476,7 @@ public static partial class EnsembleExtensions
                 }
             }
 
-            TrainedNetwork[] trained = [.. members.Select(step => prepared.Train(step, engines, cancellation))];
-
-            return TrainedEnsemble.Of(trained, blend).Measured(at => new Chunking(engines.Backend(members[at].Engine), members[at].Batch));
+            return TrainedEnsemble.Trained([.. members.Select(_ => prepared)], members, options, EnsembleValidation.Alike);
         }
     }
 }

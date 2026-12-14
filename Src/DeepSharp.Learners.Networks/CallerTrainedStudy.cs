@@ -46,6 +46,9 @@ public readonly record struct TrainingDeal(Candidate Candidate, PreparedData Row
 /// </remarks>
 public sealed class Study<TModel>
 {
+    // What fewer than two members are told to do instead.
+    private const string ForItself = "a single model predicts for itself";
+
     private readonly Func<TrainingDeal, Trained<TModel>> _train;
     private readonly StudySettings _settings = new();
 
@@ -280,33 +283,77 @@ public sealed class Study<TModel>
     {
         ArgumentNullException.ThrowIfNull(candidates);
         ArgumentNullException.ThrowIfNull(rowsFor);
+
+        candidates.ThrowIfFewerThanTwo("candidates", ForItself, nameof(candidates));
+
+        TrainingDeal[] deals =
+        [
+            .. candidates.Select((candidate, at) => new TrainingDeal(
+                candidate,
+                rowsFor(candidate) ?? throw new InvalidOperationException($"The rows for candidate {at + 1} are nothing: rowsFor hands each candidate the run of the pipeline it trains on."),
+                null,
+                default)),
+        ];
+
+        return Ensembled(deals, answer, options, EnsembleValidation.Alike);
+    }
+
+    /// <summary>
+    /// Trains one candidate on every fold of a pipeline, through this study's own trainer, and puts the models together as one
+    /// <see cref="ModelEnsemble{TModel}"/> across the folds: cross-validation whose models are kept, rather than thrown away once measured.
+    /// </summary>
+    /// <param name="candidate">The candidate every fold trains.</param>
+    /// <param name="folds">The run of the pipeline for each fold, in the order of the folds: at least two. The member at a place learned from the fold at that place.</param>
+    /// <param name="answer">What a model answers for rows of features, in the shape its pipeline hands them over.</param>
+    /// <param name="options">How their answers become one, and what stops the run; averaged and unstoppable, unless said.</param>
+    /// <returns>The ensemble.</returns>
+    /// <exception cref="ArgumentNullException">There is no candidate, no folds, or no way to answer with a model.</exception>
+    /// <exception cref="ArgumentException">
+    /// There are fewer than two folds, the options name an engine or stop the members together, or a member answers another question
+    /// than the first.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">As <see cref="TrainEnsemble(IReadOnlyList{Candidate}, Func{Candidate, PreparedData}, Func{TModel, IReadOnlyList{double[]}, IReadOnlyList{double[]}}, EnsembleOptions?)"/> refuses.</exception>
+    /// <remarks>
+    /// The folds deal their test rows alike, so the ensemble is measured and calibrated on them as any ensemble is; its validation rows
+    /// are measured out of fold, each answered by the one member that held it out, as <see cref="TrainedEnsemble.AcrossFolds"/> measures
+    /// a network's. It costs a training for every fold: search with one candidate, and bag the winner across the folds.
+    /// </remarks>
+    public ModelEnsemble<TModel> TrainEnsemble(Candidate candidate, IReadOnlyList<PreparedData> folds, Func<TModel, IReadOnlyList<double[]>, IReadOnlyList<double[]>> answer, EnsembleOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(candidate);
+        ArgumentNullException.ThrowIfNull(folds);
+
+        folds.ThrowIfFewerThanTwo("folds", ForItself, nameof(folds));
+
+        return Ensembled([.. folds.Select(fold => new TrainingDeal(candidate, fold, null, default))], answer, options, EnsembleValidation.OutOfFold);
+    }
+
+    // Each deal's candidate trained on the deal's rows through this study's trainer, and the models put together as one ensemble.
+    private ModelEnsemble<TModel> Ensembled(IReadOnlyList<TrainingDeal> deals, Func<TModel, IReadOnlyList<double[]>, IReadOnlyList<double[]>> answer, EnsembleOptions? options, EnsembleValidation validation)
+    {
         ArgumentNullException.ThrowIfNull(answer);
 
-        if (options?.Engines is not null)
+        options ??= new();
+
+        if (options.Engines is not null || options.StoppedTogether)
         {
             throw new ArgumentException(
-                "An ensemble's members are trained by a function of the caller's, and the engines a declaration's names stand for mean nothing to it: leave Engines out.",
+                "An ensemble's members are trained by a function of the caller's, which neither runs on the engines a declaration's names stand for nor is stopped together: leave Engines and StoppedTogether out.",
                 nameof(options));
         }
 
-        candidates.ThrowIfFewerThanTwo("candidates", "a single model predicts for itself", nameof(candidates));
-
-        var cancellation = options?.Cancellation ?? default;
         var needs = Needs;
+
+        // A member learned from the training rows as they are handed over for what it needs, which is how it is served rows.
         ModelMember<TModel>[] members =
         [
-            .. candidates.Select((candidate, at) =>
-            {
-                var rows = rowsFor(candidate) ?? throw new InvalidOperationException(
-                    $"The rows for candidate {at + 1} are nothing: rowsFor hands each candidate the run of the pipeline it trains on.");
-                var model = _train(new TrainingDeal(candidate, rows, null, cancellation)).Model;
-
-                // The member learned from the training rows as they are handed over for what it needs, which is how it is served rows.
-                return new ModelMember<TModel>(model, new ServedAnswer(rows, needs, new LearnedFrom("ensemble", rows.Batch(Part.Train, needs).FeatureNames)), answer);
-            }),
+            .. deals.Select(deal => new ModelMember<TModel>(
+                _train(deal with { Cancellation = options.Cancellation }).Model,
+                new ServedAnswer(deal.Rows, needs, new LearnedFrom("ensemble", deal.Rows.Batch(Part.Train, needs).FeatureNames)),
+                answer)),
         ];
 
-        return new ModelEnsemble<TModel>([.. members.Select(member => member.Model)], new Ensemble(members, options?.Blend ?? Blend.Average));
+        return new ModelEnsemble<TModel>([.. members.Select(member => member.Model)], new Ensemble(members, options.Blend) { Validation = validation });
     }
 
     // How a deal of a caller-trained study is trained and judged: by the caller's trainer, handed the rows of the deal, whose

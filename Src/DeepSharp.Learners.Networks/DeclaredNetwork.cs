@@ -193,10 +193,35 @@ public static class TrainExtensions
 
     // The one place a declared network is lowered onto the loop and trained: every door above ends here.
     private static TrainedNetwork Trained(PreparedData prepared, LearnNetworkStep step, RunControls controls) =>
-        step.Layers
-            .Described(prepared)
-            .Compile(step.Optimizer.Moved(), JudgedFor(step.Loss, prepared.Declaration.Output), step.Schedule.Scheduled())
-            .Fit(prepared, OptionsFor(step, controls, prepared));
+        Compiled(step, prepared).Fit(prepared, OptionsFor(step, controls, prepared));
+
+    // Declared networks trained side by side, each on the rows of its own pipeline, judged together and stopped together as the
+    // first one's stopping says: a measure it watches taken of every member's validation rows as the ensemble is measured there.
+    internal static TrainedNetwork[] TrainedTogether(IReadOnlyList<PreparedData> rows, IReadOnlyList<LearnNetworkStep> steps, EnsembleOptions options, EnsembleValidation validation)
+    {
+        var first = steps[0].Stopping.Stops(rows[0]) ?? throw new InvalidOperationException(
+            "Members stopped together stop as the first member's stopping says, and it declares none: declare one on it, .StoppingAfter(…).");
+        var together = new EarlyStopping
+        {
+            MinDelta = first.MinDelta,
+            Patience = first.Patience,
+            RestoreBest = first.RestoreBest,
+            Watching = steps[0].Stopping.Watches() is { } metric ? new MetricJudge(metric, rows, validation) : first.Watching,
+        };
+        var controls = new RunControls(options.Engines, null, options.Cancellation);
+        CompiledNetworkExtensions.NetworkRun[] runs =
+        [
+            .. steps.Select((step, at) => new CompiledNetworkExtensions.NetworkRun(
+                Compiled(step, rows[at]), rows[at], OptionsFor(step with { Stopping = NetworkWords.Stopping[0].Declared() }, controls, rows[at]))),
+        ];
+        var histories = new JointFit([.. runs.Select(run => run.Member)], together) { Parallelism = options.Parallelism }.Run();
+
+        return [.. runs.Select((run, at) => run.Ended(histories[at]))];
+    }
+
+    // A declared network's layers lowered onto the loop, for the rows a pipeline prepared.
+    private static CompiledNetwork Compiled(LearnNetworkStep step, PreparedData prepared) =>
+        step.Layers.Described(prepared).Compile(step.Optimizer.Moved(), JudgedFor(step.Loss, prepared.Declaration.Output), step.Schedule.Scheduled());
 
     // What a step says of how its run goes, as a run of FitOptions: every door that trains a declared network's layers
     // builds its options here, and nowhere else, so a step means the same run wherever it is trained from — a measure its

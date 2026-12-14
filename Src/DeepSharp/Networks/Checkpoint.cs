@@ -273,11 +273,14 @@ internal sealed record Judgement(int Wait, double Best, int BestEpoch)
     /// <summary>Whether the run is to stop.</summary>
     public bool Stops { get; init; }
 
-    /// <summary>The judgement of the first epoch judged: the best so far, with nothing to wait for.</summary>
-    /// <param name="epoch">The epoch.</param>
-    /// <param name="loss">Its validation loss.</param>
+    /// <summary>The judgement after an epoch: the first epoch judged is the best so far, with nothing to wait for; every later one is judged by <see cref="After"/>.</summary>
+    /// <param name="before">The judgement so far; nothing before the first epoch judged.</param>
+    /// <param name="epoch">The epoch just ended.</param>
+    /// <param name="loss">The number it was judged by.</param>
+    /// <param name="stopping">Early stopping, when the run has it.</param>
     /// <returns>The judgement from here on.</returns>
-    public static Judgement First(int epoch, double loss) => new(0, loss, epoch);
+    public static Judgement Next(Judgement? before, int epoch, double loss, EarlyStopping? stopping) =>
+        before?.After(epoch, loss, stopping) ?? new(0, loss, epoch);
 
     /// <summary>
     /// The judgement after an epoch, as Keras's <c>EarlyStopping</c> judges it: the wait grows by one; a number below the best by

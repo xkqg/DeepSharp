@@ -89,6 +89,32 @@ internal static class CombinedBackExtensions
                 }
             }
         }
+
+        /// <summary>Holds members across folds to their promise: every row a member holds out as validation is a training row of every other member.</summary>
+        /// <exception cref="InvalidOperationException">A member holds a row out that another member did not learn from, named with both members.</exception>
+        /// <remarks>
+        /// So each validation row is answered by exactly one member, the one that did not learn it, and no member is measured, or
+        /// judged, on a row it was trained on. The rows are compared by what each row is to them (<see cref="RowSameness"/>).
+        /// </remarks>
+        internal void ThrowIfNotOutOfFold()
+        {
+            HashSet<RowSameness>[] learned = [.. pipelines.Select(each => each.SamenessOf(Part.Train).ToHashSet())];
+
+            for (var at = 0; at < pipelines.Count; at++)
+            {
+                var held = pipelines[at].SamenessOf(Part.Validation);
+
+                for (var other = 0; other < pipelines.Count; other++)
+                {
+                    if (other != at && Enumerable.Range(0, held.Count).FirstOrDefault(row => !learned[other].Contains(held[row]), -1) is var row and >= 0)
+                    {
+                        throw new InvalidOperationException(
+                            $"Member {at + 1} holds row {pipelines[at].Table.Identities[pipelines[at].RowsOf(Part.Validation)[row]].Number} out as 'validation', and member {other + 1} did not learn from it: "
+                            + "an ensemble across folds answers each validation row by the one member that held it out, so every other member learned from it. Deal every fold with the same split and the same seeds.");
+                    }
+                }
+            }
+        }
     }
 
     /// <summary>Two members of an ensemble whose parts disagree, and the part they disagree on.</summary>

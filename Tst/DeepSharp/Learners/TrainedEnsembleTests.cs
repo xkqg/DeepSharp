@@ -157,6 +157,34 @@ public class TrainedEnsembleTests
     }
 
     [Fact]
+    public void MembersStoppedTogether_AreJudgedByTheirCombinedAnswer_TheNumberTheEnsembleIsMeasuredBy()
+    {
+        // Behind one fit every member is judged on the same validation rows: stopped together, an epoch is judged by the accuracy of
+        // the members' combined answer there, and every member ends holding the best such epoch, which the report measures again.
+        var (prepared, unstopped) = Prepared();
+        var step = new NetworkDeclaration(Vocabularies.Torch).Dense(4).Relu().Dense(1).Adam(0.01).BinaryCrossEntropy().Run(seed: 1, epochs: 4).StoppingAfter(1, Metric.Accuracy).Step();
+        var together = new EnsembleOptions { StoppedTogether = true, Cancellation = TestContext.Current.CancellationToken };
+        var ensemble = prepared.TrainEnsemble([step, step with { Seed = 2 }], together);
+        var history = ensemble.Members[0].History!;
+
+        Assert.All(ensemble.Members, member => Assert.Equal(history.BestEpoch, member.History!.EpochHeld));
+        Assert.Equal(
+            ensemble.Measures!.Ensemble.Parts.Single(part => part.Part == Part.Validation).Values.Single(value => value.Metric == Metric.Accuracy).Value,
+            history.Epochs[history.EpochHeld].Watched!.Value,
+            12);
+        Assert.Throws<ArgumentException>(() => new MetricJudge(Metric.Accuracy, prepared).Judged([default, default]));
+        Assert.Throws<ArgumentNullException>(() => new MetricJudge(Metric.Accuracy, null!));
+
+        // Watching the validation loss, members stopped together are judged by the mean of their own.
+        var byTheLoss = new NetworkDeclaration(Vocabularies.Torch).Dense(1).Adam(0.01).BinaryCrossEntropy().Run(seed: 1, epochs: 3).StoppingAfter(1).Step().Stopping;
+        var byLoss = prepared.TrainEnsemble([unstopped with { Stopping = byTheLoss }, unstopped with { Seed = 2, Stopping = byTheLoss }], together);
+        var held = byLoss.Members[0].History!.EpochHeld;
+
+        Assert.Equal(byLoss.Members.Average(member => member.History!.Epochs[held].ValidationLoss!.Value), byLoss.Members[1].History!.Epochs[held].Watched!.Value, 12);
+        Assert.Contains("declares none", Assert.Throws<InvalidOperationException>(() => prepared.TrainEnsemble([unstopped, unstopped with { Seed = 2 }], together)).Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void NetworksTrainedBehindOtherFits_AreMembersEachBehindItsOwn_AndTheEnsembleHasNoOnePipelineToHandBack()
     {
         // Once refused as members of one ensemble: now each answers behind the fit it was trained behind.

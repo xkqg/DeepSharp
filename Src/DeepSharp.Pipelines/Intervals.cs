@@ -200,14 +200,7 @@ internal static class Conformal
 
         var output = prepared.Declaration.Output ?? throw new InvalidOperationException(
             "This pipeline names no answer, so there is nothing to put an interval around: declare its output.");
-        var handed = Handover.AnswersOf(prepared, Part.Calibration);
-
-        if (handed.Keys.Count == 0)
-        {
-            throw new InvalidOperationException(
-                "This pipeline sets no rows aside to calibrate an interval on: say Calibrate(…) before its split, so there are rows that nothing was fitted or chosen on.");
-        }
-
+        var actual = prepared.AnswersInOriginalUnits(Part.Calibration).Answers;
         var calibration = calibrated.Parts[0];
 
         if (calibration.Batch is not { Part: Part.Calibration, Keys: not null })
@@ -226,7 +219,6 @@ internal static class Conformal
 
         pipelines.ThrowIfTheyMeasureApart(Part.Calibration);
 
-        var actual = prepared.BackToOriginal(handed.Answers!, Part.Calibration);
         var predicted = blend.CombinedBack(members, Part.Calibration, output.Ones);
 
         if (actual.All(row => row.All(value => value is 0 or 1)))

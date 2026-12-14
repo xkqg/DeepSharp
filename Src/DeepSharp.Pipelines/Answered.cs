@@ -31,6 +31,17 @@ internal sealed class Answered(IReadOnlyList<double[]> actual, IReadOnlyList<dou
 
     private int Width => Actual[0].Length;
 
+    /// <summary>Several sets of rows answered alike, as one, one after another.</summary>
+    /// <param name="parts">The rows, each set with its answers, predictions and weights; the first's order and margins stand for all.</param>
+    /// <returns>Every row of every set, in order, each with its weight where the first set's rows are weighed.</returns>
+    public static Answered Joined(IReadOnlyList<Answered> parts) =>
+        new([.. parts.SelectMany(part => part.Actual)], [.. parts.SelectMany(part => part.Predicted)])
+        {
+            InTheOrder = parts[0].InTheOrder,
+            Margins = parts[0].Margins,
+            Weights = parts[0].Weights is null ? null : [.. parts.SelectMany(part => part.Weights!)],
+        };
+
     private RowReduction Rows => new(Actual.Count, Weights);
 
     /// <summary>A measure that is a number.</summary>
