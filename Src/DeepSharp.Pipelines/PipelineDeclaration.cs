@@ -203,7 +203,7 @@ public sealed class PipelineDeclaration : IEquatable<PipelineDeclaration>
     /// id rather than the whole record: a file from before this version never asks, so it is read exactly as it always was.
     /// The sixteenth is a history over a key's rows already known at the time a later row of it is served, not only the
     /// training rows a history read before. The seventeenth is a split in blocks of time, dealt at random with an embargo. The eighteenth is a column that says how
-    /// much each row counts.
+    /// much each row counts, and a group a split at random deals whole.
     /// A property rather than a constant, so a package compiled against this version reads the number the running
     /// library has.
     /// </remarks>

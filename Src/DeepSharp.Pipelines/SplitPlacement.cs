@@ -42,6 +42,9 @@ internal interface IRanksRows : IPipelineStep
     /// <summary>Whether this step ranks by the declared id rather than the whole record.</summary>
     bool ById { get; }
 
+    /// <summary>The column whose rows the step deals together; empty when it deals by none.</summary>
+    string Group => string.Empty;
+
     /// <summary>This step, ranking by the declared id.</summary>
     /// <returns>The same step with <see cref="ById"/> set.</returns>
     IRanksRows RankedById();
@@ -89,14 +92,22 @@ internal sealed class RowGroup
         _of = of;
     }
 
-    /// <summary>The group a step that ranks rows deals by: the declared id, a gap in it refused, when it ranks by it; the whole record otherwise.</summary>
+    /// <summary>
+    /// The group a step that ranks rows deals by: its group column, joined with the declared id when it ranks by it; the declared
+    /// id alone; the whole record otherwise. A gap in either column is refused.
+    /// </summary>
     /// <exception cref="InvalidOperationException">The step ranks by the declared id, and no id stands here.</exception>
-    internal static RowGroup Of(Table table, IRanksRows step) =>
-        !step.ById ? new(table, string.Empty, null)
-        : table.IdColumnInForce is { } column ? Named(table, column.Name, row => table.IdAt(column, row))
-        : throw new InvalidOperationException(
-            "This step ranks by the declared id, and no id stands here: a step above it took the id column away. "
-            + "Keep the id above this step, or do not ask to rank by it.");
+    internal static RowGroup Of(Table table, IRanksRows step)
+    {
+        var id = !step.ById ? null
+            : table.IdColumnInForce ?? throw new InvalidOperationException(
+                "This step ranks by the declared id, and no id stands here: a step above it took the id column away. "
+                + "Keep the id above this step, or do not ask to rank by it.");
+
+        return step.Group.Length > 0 ? Joined(table, table[step.Group], id)
+            : id is null ? new(table, string.Empty, null)
+            : Named(table, id.Name, row => table.NameAt(id, row));
+    }
 
     /// <summary>The rows of one group dealt together: the rows <paramref name="of"/> gives the same value, digested under <paramref name="name"/>.</summary>
     internal static RowGroup Named(Table table, string name, Func<int, string> of) => new(table, name, of);
@@ -115,6 +126,61 @@ internal sealed class RowGroup
     /// <summary>Whether two rows deal together: the same group, or the same record.</summary>
     internal bool Together(int one, int other) =>
         _of is null ? _table.Identities[one].Key == _table.Identities[other].Key : _of(one) == _of(other);
+
+    /// <summary>How many rows each group holds, one number a group.</summary>
+    internal int[] Sizes()
+    {
+        var ranked = Ranked(Enumerable.Range(0, _table.RowCount), DeclaredSeeds.Deal);
+        var sizes = new List<int>();
+
+        // Ranked, the rows of one group stand side by side.
+        for (var at = 0; at < ranked.Length; at++)
+        {
+            if (at > 0 && Together(ranked[at - 1], ranked[at]))
+            {
+                sizes[^1]++;
+            }
+            else
+            {
+                sizes.Add(1);
+            }
+        }
+
+        return [.. sizes];
+    }
+
+    // The rows of a group, and beside an id every group an id's rows reach as well, named by the smallest name among them: the
+    // smallest whatever order the rows came in, and the id's own name when the group is the id.
+    private static RowGroup Joined(Table table, IColumn group, IColumn? id)
+    {
+        var groups = Enumerable.Range(0, table.RowCount).Select(row => table.NameAt(group, row)).ToArray();
+        var root = Enumerable.Range(0, table.RowCount).ToArray();
+
+        int Root(int row)
+        {
+            while (root[row] != row)
+            {
+                row = root[row] = root[root[row]];
+            }
+
+            return row;
+        }
+
+        foreach (var names in id is null ? [] : (string[][])[groups, [.. Enumerable.Range(0, table.RowCount).Select(row => table.NameAt(id, row))]])
+        {
+            var first = new Dictionary<string, int>(StringComparer.Ordinal);
+
+            for (var row = 0; row < names.Length; row++)
+            {
+                var one = Root(first.TryAdd(names[row], row) ? row : first[names[row]]);
+                var other = Root(row);
+
+                root[one] = root[other] = string.CompareOrdinal(groups[one], groups[other]) <= 0 ? one : other;
+            }
+        }
+
+        return Named(table, group.Name, row => groups[Root(row)]);
+    }
 
     private CompositeRank Rank(int row, int seed)
     {
@@ -247,17 +313,17 @@ internal static class SplitPlacement
         /// <summary>The column the schema says names each row, when it still stands; nothing when none does, or it was dropped.</summary>
         internal IColumn? IdColumnInForce => table.Id is { } id && table.Has(id) ? table[id] : null;
 
-        /// <summary>The text a row holds in the id column, refusing a gap.</summary>
-        /// <param name="column">The id column, as read off this table.</param>
+        /// <summary>The text a row holds in a column that names which rows belong together — the id, a split's group — refusing a gap.</summary>
+        /// <param name="column">The column, as read off this table.</param>
         /// <param name="row">The row.</param>
         /// <returns>The text.</returns>
         /// <exception cref="InvalidOperationException">The row has no value there.</exception>
-        /// <remarks>The one guard an id is read through, so a split, a shuffle and the handover refuse a gap the same way.</remarks>
-        internal string IdAt(IColumn column, int row) =>
+        /// <remarks>The one guard such a column is read through, so a split, a shuffle and the handover refuse a gap the same way.</remarks>
+        internal string NameAt(IColumn column, int row) =>
             column.TextAt(row) ?? throw new InvalidOperationException(
                 string.Create(
                     CultureInfo.InvariantCulture,
-                    $"Row {table.Identities[row].Number} has no '{column.Name}': the id names every row it is carried with, so a gap there is refused. Fill it in the rows, or drop the rows without one."));
+                    $"Row {table.Identities[row].Number} has no '{column.Name}': the column names which rows belong together, so a gap there is refused. Fill it in the rows, or drop the rows without one."));
     }
 
     extension(int[] ordered)

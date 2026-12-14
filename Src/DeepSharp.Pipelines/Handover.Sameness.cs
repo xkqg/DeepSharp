@@ -61,7 +61,7 @@ public static partial class Handover
             [
                 .. rows.Select(row => digest.Of(
                 [
-                    table.IdAt(id, row),
+                    table.NameAt(id, row),
                     .. read.Select(column => string.Create(CultureInfo.InvariantCulture, $"{prepared.AsRead.At(column, table.Identities[row].ReadAt):R}")),
                 ])),
             ];

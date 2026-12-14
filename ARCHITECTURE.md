@@ -266,6 +266,19 @@ so the rows left out are counted in the fit and every step below fits on what is
 it says only the column it divides by, never that it divides in time, and a step that reads the rows before or after a row
 is refused below it by the rules that already refuse it below a split at random.
 
+The held-out blocks of that split are not kept side by side, and no key asks for it: four weekly blocks dealt as one are dealt
+exactly as blocks of 28 days, row for row, since blocks count from the epoch. A longer block is how held-out weeks are kept
+together, at the price of fewer blocks to deal.
+
+A split at random can also be told a `group`: the column that says which rows share something no column explains, such as
+the rows of one producer on one day, so that every row of one group lands in one part and one slice. It is the same deal again,
+with a group holding rows together. Beside a declared id both promises hold: an id and a group that share a row are dealt as
+one, the rows so joined named by the smallest group name among them, so the deal does not depend on the order the rows came
+in, and a group named like the id deals exactly as the id does. The fit writes how many groups were dealt and the share of the
+rows the largest holds, since a group larger than a part's share leaves that part far from it. A gap in the group is refused
+as a gap in the id is. A stratified split takes no group: a group whose rows hold two values of the column cannot be kept
+whole and keep the mixture both, so a file that gives it one is refused by the key.
+
 Every split, the library's and a caller's, comes in through one door, `Split`, and is held where the rows are divided to
 what every split keeps: one part a row, none of them undivided, and a record and its copies in one part.
 

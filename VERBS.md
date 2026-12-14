@@ -855,6 +855,7 @@ Divides the rows at random, the same way every time for the same seed.
 | `folds` | a whole number, at least 2; left out, 0 | `5` |
 | `fold` | a whole number, at least 0; left out, -1 | `0` |
 | `byId` | `true` or `false`; left out, `false` | left out |
+| `group` | the name of a column holding anything; may be left out | left out |
 
 - **`train`**: How the rows are shared out: training, validation, test, a part to predict on and a part to calibrate an interval on, which together make the whole.
 - **`seed`**: The number that makes the shuffle repeatable: the same seed deals the same rows the same way.
@@ -862,6 +863,7 @@ Divides the rows at random, the same way every time for the same seed.
 - **`folds`**: How many slices the rows that are neither test nor predict are cut into, at least two; one of them is validation and the others are training. Left out, the rows are cut once, as shares say.
 - **`fold`**: Which of the slices is validation, counted from nought; said with folds, and below them.
 - **`byId`**: Whether to rank by the declared id rather than the whole record. Left out, by the whole record.
+- **`group`**: The column that says which rows belong together: every row of one group lands in one part and one slice. Beside a declared id, an id and a group that share a row are dealt as one. Left out, rows are dealt one by one, or by the id.
 
 Means what it says from version 2 of the file.
 

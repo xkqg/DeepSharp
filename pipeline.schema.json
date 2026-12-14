@@ -5416,6 +5416,11 @@
         "byId": {
           "description": "Whether to rank by the declared id rather than the whole record. Left out, by the whole record.",
           "type": "boolean"
+        },
+        "group": {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "The column that says which rows belong together: every row of one group lands in one part and one slice. Beside a declared id, an id and a group that share a row are dealt as one. Left out, rows are dealt one by one, or by the id."
         }
       },
       "required": [

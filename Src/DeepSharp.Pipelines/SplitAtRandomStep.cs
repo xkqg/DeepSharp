@@ -15,7 +15,13 @@ namespace DeepSharp.Pipelines;
 /// </remarks>
 public sealed record SplitAtRandomStep : ISplitStep, IRanksRows, IPipelineStep<SplitAtRandomStep>, IDescribesColumns
 {
+    private static readonly ColumnParameter GroupKey = new(
+        "group",
+        "The column that says which rows belong together: every row of one group lands in one part and one slice. Beside a declared id, an id and a group that share a row are dealt as one. Left out, rows are dealt one by one, or by the id.",
+        ColumnKinds.Any);
+
     private readonly LockedDeal _deal;
+    private readonly string _group = string.Empty;
 
     /// <summary>Declares a split at random.</summary>
     /// <param name="shares">How much goes to training, validation and test.</param>
@@ -51,7 +57,8 @@ public sealed record SplitAtRandomStep : ISplitStep, IRanksRows, IPipelineStep<S
     /// <inheritdoc />
     public static StepParameters<SplitAtRandomStep> Parameters { get; } =
         RowDeal.AtRandom.WrittenIn(new StepParameters<SplitAtRandomStep>().With(SplitShares.Key, step => step.Shares), step => step._deal)
-            .With(Ranking.ByIdKey, step => step.ById);
+            .With(Ranking.ByIdKey, step => step.ById)
+            .With(GroupKey, step => step.Group);
 
     /// <summary>How much goes to training, validation and test.</summary>
     public SplitShares Shares => _deal.Shares;
@@ -71,6 +78,17 @@ public sealed record SplitAtRandomStep : ISplitStep, IRanksRows, IPipelineStep<S
 
     /// <summary>Whether this step ranks by the declared id rather than the whole record; set by the builder when the schema names one.</summary>
     public bool ById { get; init; }
+
+    /// <summary>The column that says which rows are dealt together, every row of one group in one part and one slice; empty when there is none.</summary>
+    /// <remarks>
+    /// Beside a declared id, the rows of one id land together as well: an id and a group that share a row are dealt as one, so a
+    /// flock delivered on two days takes both days' groups with it. A gap in the column is refused, as a gap in the id is.
+    /// </remarks>
+    public string Group
+    {
+        get => _group;
+        init => _group = GroupKey.Require(value);
+    }
 
     /// <inheritdoc />
     IRanksRows IRanksRows.RankedById() => this with { ById = true };
@@ -95,7 +113,8 @@ public sealed record SplitAtRandomStep : ISplitStep, IRanksRows, IPipelineStep<S
     /// <remarks>
     /// Each row is ranked by a digest of the seed and what the row says, so the same rows are dealt the same
     /// way whatever order they arrive in, and every copy of a repeated row lands where its first copy does. Where
-    /// the schema names an id, every row of one id lands together instead, whatever columns are added or dropped.
+    /// the schema names an id, every row of one id lands together instead, whatever columns are added or dropped; with a
+    /// group, every row of one group does, and beside an id every row of an id and of the groups it reaches.
     /// With a test seed the rows are first dealt by that number alone and only the rows to be measured on and the
     /// rows kept for predicting are taken from it; the rows left are then ranked again by the seed and divided into
     /// training and validation in the numbers the first deal gave them. A digest ranks a row without regard to the
@@ -110,11 +129,32 @@ public sealed record SplitAtRandomStep : ISplitStep, IRanksRows, IPipelineStep<S
         return RowDeal.Of(table, RowGroup.Of(table, this), _deal);
     }
 
+    /// <inheritdoc />
+    /// <remarks>
+    /// With a group, how many groups were dealt — an id and the groups it joins counted as one — and the share of the rows the
+    /// largest holds: a group larger than a part's share leaves that part further from its share, or empty.
+    /// </remarks>
+    public void Describe(Table table, IReadOnlyList<Part> parts, FittedStepValues seen)
+    {
+        ArgumentNullException.ThrowIfNull(table);
+        ArgumentNullException.ThrowIfNull(seen);
+
+        if (Group.Length == 0)
+        {
+            return;
+        }
+
+        var sizes = RowGroup.Of(table, this).Sizes();
+
+        seen.Learned("groups", sizes.Length);
+        seen.Learned("groups.largest", (double)sizes.Max() / table.RowCount);
+    }
+
     /// <summary>Reads this step back out of a file.</summary>
     /// <param name="element">The JSON object the step was written as.</param>
     /// <returns>The step the file describes.</returns>
     /// <exception cref="ArgumentOutOfRangeException">The file gives a test seed below nought, or a fold it does not have.</exception>
     /// <exception cref="FormatException">The file names one of a fold's two keys without the other.</exception>
     public static SplitAtRandomStep ReadFrom(JsonElement element) =>
-        new SplitAtRandomStep(RowDeal.AtRandom.Read(element, SplitShares.Key.Read(element))) with { ById = Ranking.ByIdKey.Read(element) };
+        new SplitAtRandomStep(RowDeal.AtRandom.Read(element, SplitShares.Key.Read(element))) with { ById = Ranking.ByIdKey.Read(element), Group = GroupKey.Read(element) };
 }
