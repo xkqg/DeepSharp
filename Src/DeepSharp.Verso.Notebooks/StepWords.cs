@@ -34,7 +34,7 @@ internal sealed class StepWords(IReadOnlyList<KnownColumn> scope, IReadOnlyList<
     {
         var names = Named(parameter.Accepts);
 
-        return new(names, [.. names.Select(Quote)]);
+        return new(names, Quoted(names));
     }
 
     public Words Visit(NewColumnParameter parameter) => Words.None;
@@ -53,7 +53,7 @@ internal sealed class StepWords(IReadOnlyList<KnownColumn> scope, IReadOnlyList<
     public Words Visit(NumbersParameter parameter) => Words.None;
 
     public Words Visit<TEnum>(OneOfParameter<TEnum> parameter)
-        where TEnum : struct, Enum => new(parameter.Choices, [.. parameter.Choices.Select(Quote)]);
+        where TEnum : struct, Enum => new(parameter.Choices, Quoted(parameter.Choices));
 
     public Words Visit<TEnum>(SeveralOfParameter<TEnum> parameter)
         where TEnum : struct, Enum => new(parameter.Choices, []);
@@ -71,9 +71,11 @@ internal sealed class StepWords(IReadOnlyList<KnownColumn> scope, IReadOnlyList<
     public Words Visit(ColumnDeclarationsParameter parameter) => Words.None;
 
     // The names a part may give, offered as the words they are written as, so typing a layer offers the layers there are.
-    public Words Visit(PartsParameter parameter) => new(parameter.Names, [.. parameter.Names.Select(Quote)]);
+    public Words Visit(PartsParameter parameter) => new(parameter.Names, Quoted(parameter.Names));
 
     private IReadOnlyList<string> Named(IReadOnlyList<ColumnKind> accepts) => scope.NamesOf(accepts);
 
     private static string Quote(string word) => $"\"{word}\"";
+
+    private static IReadOnlyList<string> Quoted(IReadOnlyList<string> words) => [.. words.Select(Quote)];
 }
