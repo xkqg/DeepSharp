@@ -52,6 +52,13 @@ public abstract class VocabularyContract(ITensorBackend engine)
             0x3F478529, 0x3FE74C11, 0x3F7737F3, 0x409FB1E9, 0x3FE66EA8, 0x3F76DD78, 0x3F14BFC7, 0x3F3538E1),
     };
 
+    // Where an engine calls the platform's own exponential, Linux's may differ from Windows's in the last bit: the bits measured
+    // on Linux, for the losses where they differ.
+    private static readonly Dictionary<string, Dictionary<string, uint>> BitsOnLinux = new()
+    {
+        ["nativememory/cpu"] = new(StringComparer.Ordinal) { ["earthMoversDistance"] = 0x3F14BFC8 },
+    };
+
     [Theory]
     [MemberData(nameof(Layers), MemberType = typeof(VocabularyContract))]
     public void ALayer_IsPyTorchsForTheSameInput(string name)
@@ -135,7 +142,9 @@ public abstract class VocabularyContract(ITensorBackend engine)
         Assert.True(
             BitsBeforeWeights.TryGetValue(engine, out var measured) && measured.ContainsKey(name),
             $"No bits stand for '{name}' on {engine}; it measures 0x{bits:X8}.");
-        Assert.Equal(measured[name], bits);
+        uint? onLinux = OperatingSystem.IsLinux() && BitsOnLinux.TryGetValue(engine, out var differs) && differs.TryGetValue(name, out var linux) ? linux : null;
+
+        Assert.Equal(onLinux ?? measured[name], bits);
     }
 
     [Theory]
