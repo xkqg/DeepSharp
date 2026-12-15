@@ -143,6 +143,10 @@ public sealed partial class PageTests
                 await Task.Delay(20, TestContext.Current.CancellationToken);
             }
 
+            // A run under way offers a stop, and its cell is shown running.
+            await Expect(page.Locator("#stop")).ToBeVisibleAsync(new() { Timeout = 30_000 });
+            await Expect(Cell(page, 0)).ToHaveClassAsync(new Regex(@"\brunning\b"));
+
             await page.Locator("#stop").ClickAsync();
 
             // No run is under way, so nothing is offered to stop and Run All stands in its place; the cell runs on, and is

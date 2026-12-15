@@ -264,26 +264,6 @@ public sealed partial class PageTests(Browsers browsers) : IClassFixture<Browser
     }
 
     [Fact]
-    public async Task ARunUnderWay_OffersAStop_AndStoppingEndsIt()
-    {
-        await SaveAsync(
-            "runaway.verso",
-            new CellModel { Type = "code", Language = "csharp", Source = "while (true) { await System.Threading.Tasks.Task.Delay(10); }" });
-        await using var served = await StartAsync();
-        var page = await OpenAsync(served, "runaway.verso");
-
-        await Cell(page, 0).Locator("button.run").ClickAsync();
-
-        await Expect(page.Locator("#stop")).ToBeVisibleAsync(new() { Timeout = 30_000 });
-        await Expect(Cell(page, 0)).ToHaveClassAsync(new System.Text.RegularExpressions.Regex("running"));
-
-        await page.Locator("#stop").ClickAsync();
-
-        await Expect(page.Locator("#stop")).ToBeHiddenAsync(new() { Timeout = 30_000 });
-        await Expect(Cell(page, 0)).Not.ToHaveClassAsync(new System.Text.RegularExpressions.Regex("running"));
-    }
-
-    [Fact]
     public async Task ExportOnTheToolbar_DownloadsThePipelineFile_UnderItsName()
     {
         await SaveAsync("titanic.verso", [.. Titanic.Select(Block)]);
