@@ -26,9 +26,10 @@ trains its deals side by side (`Parallelism`), stops weak trials with successive
 the validation loss. `TrainedEnsemble.AcrossFolds` keeps the networks of a cross-validation as one ensemble, measured out
 of fold. A history reads the rows near a row, weighs them by a curve and writes their median, quantiles or count as well
 as their mean. And `correct` moves each answer by the errors the model made on the earlier rows of its key, read from rows
-it did not learn from, before the interval is worked out. An application on .NET 8 stays on 0.19.0, and Verso's browser
-editor loads 1.0.0 once Verso ships a host for .NET 10. It is built on MatPlotLibNet 1.32.0 and Microsoft.ML 6.0.0, and
-the pipeline file is at version 18.
+it did not learn from, before the interval is worked out. A study and an ensemble hold rows by their declared id, and the
+libtorch engine no longer loses a number while several trainings share it. An application on .NET 8 stays on 0.19.0,
+and Verso's browser editor loads 1.0.0 once Verso ships a host for .NET 10. It is built on MatPlotLibNet 1.32.0 and
+Microsoft.ML 6.0.0, and the pipeline file is at version 18.
 
 **0.19.0 answers the flock team's seventh letter.** `SplitBlocked` deals whole blocks of time at random — a week, say —
 and leaves every training row within an embargo of a row a model is measured on out of the training, so the many deals a
