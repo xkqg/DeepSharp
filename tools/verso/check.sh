@@ -3,8 +3,8 @@
 # of its own and loads it apart from everything else, and every suite runs the build, where a dependency the package never
 # declared is found all the same: so the package just made is installed by Verso's own installer, from these packages and
 # nuget.org, with a download cache of its own, and loaded by Verso's own loader, in a host of Verso's engine that holds
-# nothing of DeepSharp. It is started as Verso's VS Code extension starts its host, on the newest .NET installed
-# (the browser editor `verso serve` runs on .NET 8 alone and cannot load this package), and checks that Verso lays out the files tools/verso/installed.<runtime>.txt names — the list the notebook's
+# nothing of DeepSharp. It is started as Verso's VS Code extension starts its host, on the newest .NET installed,
+# and checks that Verso lays out the files tools/verso/installed.<runtime>.txt names — the list the notebook's
 # PackageTests hold to what the build resolves — and that its loader loads every one; opens the sample notebook, whose
 # report block shows the data, whose C# cell trains a network on DeepSharp's packages named by their NuGet ids and draws
 # its loss, after which the report block draws the measures handed back; and checks that everything the notebook refers

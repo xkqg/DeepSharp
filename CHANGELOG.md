@@ -13,11 +13,9 @@ its newest release. The flock team's eighth letter is answered in the same relea
 - **Every package is built for .NET 10 alone.** MatPlotLibNet, which the charts and the indicators build on, is built for
   .NET 10 alone, and a package that still named .NET 8 could no longer be restored. An application on .NET 8 stays on
   0.19.0.
-- **Verso's browser editor, `verso serve`, cannot load this release yet.** Verso.Cli 1.2.3, the newest, carries one build,
-  `tools/net8.0/any`, which asks for .NET 8 (measured); an editor on .NET 8 fails to load a package built for .NET 10
-  ("System.Runtime, Version=10.0.0.0" not found, measured on an earlier release). Verso's VS Code extension, which takes
-  the newest .NET installed, can, and so can `deepsharp-serve`, DeepSharp's own server on Verso's engine. The browser
-  editor loads it once Verso ships a host for .NET 10.
+- **Verso's browser editor, `verso serve`, takes Verso 1.3.0 or later.** Verso.Cli 1.3.0 is built for .NET 10. Older
+  releases carry a build for .NET 8 alone, on which a package built for .NET 10 fails to load
+  ("System.Runtime, Version=10.0.0.0" not found, measured on an earlier release).
 - **`dotnet run` on a suite no longer needs `-f`**, there being one framework; `-f net10.0` is still accepted.
 - **An engine of your own may be handed to several runs at once.** `ITensorBackend` now says so: an operation changes
   nothing but the tensor it makes, so each run on a shared engine comes to the very bits it comes to alone. An engine that
@@ -180,13 +178,14 @@ its newest release. The flock team's eighth letter is answered in the same relea
   Members of an ensemble that read other records are paired row by row by their id, so an id that stands twice in a part
   with the same answers is refused there by name: which of its rows is which cannot be told.
 - **Every package reference is at the newest release on nuget.org** (id, old, new). Corvus.Json.Validator 5.7.9 -> 5.8.14;
-  Microsoft.Data.Sqlite 10.0.16 -> 11.0.1; Microsoft.Extensions.DependencyInjection, its Abstractions and
+  Microsoft.Data.Sqlite 10.0.16 -> 11.0.1; Verso, Verso.Cli and the Verso.Abstractions the tests build on
+  1.2.3 -> 1.3.0; Microsoft.Extensions.DependencyInjection, its Abstractions and
   Microsoft.Extensions.Hosting 10.0.16 -> 11.0.1; Microsoft.Extensions.TimeProvider.Testing 10.0.x -> 11.1.0;
   System.Numerics.Tensors 10.0.16 -> 11.0.1; Microsoft.SourceLink.GitHub 10.0.404 -> 11.0.101; NAudio.Core 2.4.0 -> 3.3.0
   (`ReadSounds` reads through the span overload of its `Read`); Microsoft.Playwright 1.65.1 -> 1.66.0. Already the newest:
   TorchSharp, TorchSharp-cuda-* 0.107.0 with libtorch-cpu-* 2.10.0, Microsoft.ML and FastTree 6.0.0, Microsoft.ML.OnnxRuntime
   1.32.0, Parquet.Net 6.1.0, PureHDF 2.2.0, ExcelDataReader 3.9.0, Polly.Core 8.9.1, StbImageSharp 2.30.16, OnnxSharp 0.3.2,
-  Onnxify.Safetensors 0.3.11, Verso 1.2.3; MatPlotLibNet and MatPlotLibNet.DataFrame (1.32.0), xunit.v3 (4.0.4) and
+  Onnxify.Safetensors 0.3.11; MatPlotLibNet and MatPlotLibNet.DataFrame (1.32.0), xunit.v3 (4.0.4) and
   Microsoft.CodeAnalysis.CSharp (5.12.0) float to the newest. Verso.Abstractions keeps its range, `[1.1.0, 2.0.0)`, because
   raising its floor decides who can still load the notebook package.
 - **A chart drawn twice writes other ids into its SVG each time.** MatPlotLibNet hashes the ids of every figure with a

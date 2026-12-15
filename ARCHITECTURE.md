@@ -2089,11 +2089,10 @@ The same package runs wherever Verso does, and it is the same code in each: Vers
 browser editor `verso serve` starts, and an application that takes Verso's engine as an ordinary dependency,
 DeepSharp's own server among them. They
 drive a part through the same interfaces and differ in what surrounds it — how the package is loaded, and who
-draws the output and passes a click on. What does differ is the runtime, and not the way one would guess: the
-VS Code host takes the newest .NET installed, while the browser host stays on .NET 8 for as long as .NET 8 is
-there. A package built for .NET 10 alone fails to load in the browser — "System.Runtime, Version=10.0.0.0"
-not found — so every package is built for .NET 10 alone and the browser editor cannot load this package until
-Verso ships a host for .NET 10: Verso.Cli 1.2.3 carries one build, `tools/net8.0/any`. The Extensions panel keeps one install per runtime, in a folder named after it,
+draws the output and passes a click on. The runtime has to reach the package's: every package here is built for
+.NET 10 alone, and Verso's browser host is built for .NET 10 from Verso.Cli 1.3.0 on. An older one stays on
+.NET 8 for as long as .NET 8 is there, and the package fails to load in it — "System.Runtime,
+Version=10.0.0.0" not found. The Extensions panel keeps one install per runtime, in a folder named after it,
 and loads the newest one the runtime it is on can run, so two hosts on one machine each find their own. It loads a
 package it installed for a notebook that names it among the extensions it needs, and for no other: measured in the
 host Verso's VS Code extension starts, the sample notebook named nothing and opened with none of DeepSharp's parts, and
