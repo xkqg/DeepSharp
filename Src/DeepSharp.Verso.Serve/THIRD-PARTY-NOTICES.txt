@@ -316,37 +316,31 @@ The NuGet package MatPlotLibNet.DataFrame, its MatPlotLibNet.DataFrame.dll (gith
 Copyright (c) 2026 H.P. Gansevoort (xkqg). MIT License.
 
 
-Microsoft.CodeAnalysis.AnalyzerUtilities 3.3.0
-The NuGet package Microsoft.CodeAnalysis.AnalyzerUtilities, its Microsoft.CodeAnalysis.AnalyzerUtilities.dll
-(github.com/dotnet/roslyn-analyzers), which the C# compiler's features bring.
-Copyright (c) Microsoft Corporation. Apache License 2.0, as the package states it.
-
-
-Microsoft.CodeAnalysis.Common 4.12.0
+Microsoft.CodeAnalysis.Common 5.0.0
 The NuGet package Microsoft.CodeAnalysis.Common, its Microsoft.CodeAnalysis.dll and the translations of its messages
 (github.com/dotnet/roslyn): the C# compiler Verso's C# kernel runs on.
 Copyright (c) .NET Foundation and Contributors. MIT License.
 
 
-Microsoft.CodeAnalysis.CSharp 4.12.0
+Microsoft.CodeAnalysis.CSharp 5.0.0
 The NuGet package Microsoft.CodeAnalysis.CSharp, its Microsoft.CodeAnalysis.CSharp.dll and the translations of its
 messages (github.com/dotnet/roslyn).
 Copyright (c) .NET Foundation and Contributors. MIT License.
 
 
-Microsoft.CodeAnalysis.CSharp.Features 4.12.0
+Microsoft.CodeAnalysis.CSharp.Features 5.0.0
 The NuGet package Microsoft.CodeAnalysis.CSharp.Features, its Microsoft.CodeAnalysis.CSharp.Features.dll and the
 translations of its messages (github.com/dotnet/roslyn).
 Copyright (c) .NET Foundation and Contributors. MIT License.
 
 
-Microsoft.CodeAnalysis.CSharp.Scripting 4.12.0
+Microsoft.CodeAnalysis.CSharp.Scripting 5.0.0
 The NuGet package Microsoft.CodeAnalysis.CSharp.Scripting, its Microsoft.CodeAnalysis.CSharp.Scripting.dll and the
 translations of its messages (github.com/dotnet/roslyn).
 Copyright (c) .NET Foundation and Contributors. MIT License.
 
 
-Microsoft.CodeAnalysis.CSharp.Workspaces 4.12.0
+Microsoft.CodeAnalysis.CSharp.Workspaces 5.0.0
 The NuGet package Microsoft.CodeAnalysis.CSharp.Workspaces, its Microsoft.CodeAnalysis.CSharp.Workspaces.dll and the
 translations of its messages (github.com/dotnet/roslyn).
 Copyright (c) .NET Foundation and Contributors. MIT License.
@@ -357,19 +351,19 @@ The NuGet package Microsoft.CodeAnalysis.Elfie, its Microsoft.CodeAnalysis.Elfie
 Copyright (c) .NET Foundation and Contributors. MIT License.
 
 
-Microsoft.CodeAnalysis.Features 4.12.0
+Microsoft.CodeAnalysis.Features 5.0.0
 The NuGet package Microsoft.CodeAnalysis.Features, its Microsoft.CodeAnalysis.Features.dll and the translations of its
 messages (github.com/dotnet/roslyn).
 Copyright (c) .NET Foundation and Contributors. MIT License.
 
 
-Microsoft.CodeAnalysis.Scripting.Common 4.12.0
+Microsoft.CodeAnalysis.Scripting.Common 5.0.0
 The NuGet package Microsoft.CodeAnalysis.Scripting.Common, its Microsoft.CodeAnalysis.Scripting.dll and the translations
 of its messages (github.com/dotnet/roslyn).
 Copyright (c) .NET Foundation and Contributors. MIT License.
 
 
-Microsoft.CodeAnalysis.Workspaces.Common 4.12.0
+Microsoft.CodeAnalysis.Workspaces.Common 5.0.0
 The NuGet package Microsoft.CodeAnalysis.Workspaces.Common, its Microsoft.CodeAnalysis.Workspaces.dll and the
 translations of its messages (github.com/dotnet/roslyn).
 Copyright (c) .NET Foundation and Contributors. MIT License.
@@ -449,46 +443,35 @@ The NuGet package Snappier, its Snappier.dll (github.com/brantburnett/Snappier).
 Copyright 2011-2024, Google, Inc. and Snappier Authors. BSD 3-Clause License.
 
 
-System.Collections.Immutable 9.0.4
-The NuGet package System.Collections.Immutable, its System.Collections.Immutable.dll (github.com/dotnet/runtime), carried
-by the build.
-Copyright (c) .NET Foundation and Contributors. MIT License.
-
-
-System.Composition.AttributedModel 8.0.0
+System.Composition.AttributedModel 9.0.0
 The NuGet package System.Composition.AttributedModel, its System.Composition.AttributedModel.dll
 (github.com/dotnet/runtime).
 Copyright (c) .NET Foundation and Contributors. MIT License.
 
 
-System.Composition.Convention 8.0.0
+System.Composition.Convention 9.0.0
 The NuGet package System.Composition.Convention, its System.Composition.Convention.dll (github.com/dotnet/runtime).
 Copyright (c) .NET Foundation and Contributors. MIT License.
 
 
-System.Composition.Hosting 8.0.0
+System.Composition.Hosting 9.0.0
 The NuGet package System.Composition.Hosting, its System.Composition.Hosting.dll (github.com/dotnet/runtime).
 Copyright (c) .NET Foundation and Contributors. MIT License.
 
 
-System.Composition.Runtime 8.0.0
+System.Composition.Runtime 9.0.0
 The NuGet package System.Composition.Runtime, its System.Composition.Runtime.dll (github.com/dotnet/runtime).
 Copyright (c) .NET Foundation and Contributors. MIT License.
 
 
-System.Composition.TypedParts 8.0.0
+System.Composition.TypedParts 9.0.0
 The NuGet package System.Composition.TypedParts, its System.Composition.TypedParts.dll (github.com/dotnet/runtime).
 Copyright (c) .NET Foundation and Contributors. MIT License.
 
 
-System.Configuration.ConfigurationManager 8.0.0
+System.Configuration.ConfigurationManager 9.0.0
 The NuGet package System.Configuration.ConfigurationManager, its System.Configuration.ConfigurationManager.dll
 (github.com/dotnet/runtime).
-Copyright (c) .NET Foundation and Contributors. MIT License.
-
-
-System.IO.Hashing 10.0.12
-The NuGet package System.IO.Hashing, its System.IO.Hashing.dll (github.com/dotnet/dotnet).
 Copyright (c) .NET Foundation and Contributors. MIT License.
 
 
@@ -497,18 +480,18 @@ The NuGet package System.Numerics.Tensors, its System.Numerics.Tensors.dll (gith
 Copyright (c) .NET Foundation and Contributors. MIT License.
 
 
-System.Security.Cryptography.ProtectedData 8.0.0
+System.Security.Cryptography.ProtectedData 9.0.0
 The NuGet package System.Security.Cryptography.ProtectedData, its System.Security.Cryptography.ProtectedData.dll
 (github.com/dotnet/runtime).
 Copyright (c) .NET Foundation and Contributors. MIT License.
 
 
-Verso 1.2.3
+Verso 1.3.0
 The NuGet package Verso, its Verso.dll (github.com/DataficationSDK/Verso): the notebook engine the server runs on.
 Copyright (c) 2026 Datafication. MIT License.
 
 
-Verso.Abstractions 1.2.3
+Verso.Abstractions 1.3.0
 The NuGet package Verso.Abstractions, its Verso.Abstractions.dll (github.com/DataficationSDK/Verso).
 Copyright (c) 2026 Datafication. MIT License.
 
