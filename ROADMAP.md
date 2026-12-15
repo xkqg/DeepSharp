@@ -49,6 +49,7 @@ is true, and the [changelog](CHANGELOG.md) is where it says so.
 | **Done** | A margin per kind of row, and a correlation matrix without a pipeline | A conformal margin from the caller's own errors, and `CorrelationMatrix.From`, both reachable outside any pipeline. |
 | **Done** | A model trained outside DeepSharp, counted as a study's own | `Study<TModel>` tries candidates trained by a function of the caller's, and `ModelEnsemble<TModel>` answers as several of them blended, the sampler, the deals and the stopping staying the library's. |
 | **Done** | A history over rows already answered | `history.known` reads a key's rows already answered since the pipeline was fitted, validation and test rows included, below a split in time. |
+| **Done** | What the flock team asked for an eighth time | A weight for each row, a split at random that deals a group whole, a study that trains its deals side by side, stops slow trials early and learns where to look, an ensemble across folds, early stopping on a chosen measure, a history that reads the rows near a row, and a correction after the model. See [Searching for a network](https://github.com/xkqg/DeepSharp/wiki/Searching-for-a-network). |
 
 Every row has a section of its own on the [roadmap in the wiki](https://github.com/xkqg/DeepSharp/wiki/Roadmap): what it
 takes, why it stands where it does, and what is left out on purpose. This table is the wiki's, and a test holds the two to
