@@ -186,7 +186,7 @@ its newest release. The flock team's eighth letter is answered in the same relea
   TorchSharp, TorchSharp-cuda-* 0.107.0 with libtorch-cpu-* 2.10.0, Microsoft.ML and FastTree 6.0.0, Microsoft.ML.OnnxRuntime
   1.32.0, Parquet.Net 6.1.0, PureHDF 2.2.0, ExcelDataReader 3.9.0, Polly.Core 8.9.1, StbImageSharp 2.30.16, OnnxSharp 0.3.2,
   Onnxify.Safetensors 0.3.11; MatPlotLibNet and MatPlotLibNet.DataFrame (1.32.0), xunit.v3 (4.0.4) and
-  Microsoft.CodeAnalysis.CSharp (5.12.0) float to the newest. Verso.Abstractions keeps its range, `[1.1.0, 2.0.0)`, because
+  Microsoft.CodeAnalysis.CSharp (5.13.0) float to the newest. Verso.Abstractions keeps its range, `[1.1.0, 2.0.0)`, because
   raising its floor decides who can still load the notebook package.
 - **A chart drawn twice writes other ids into its SVG each time.** MatPlotLibNet hashes the ids of every figure with a
   salt of its own, so several charts share one page without one taking another's clip or title. For the same bytes on every
