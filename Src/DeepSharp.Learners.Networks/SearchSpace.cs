@@ -87,7 +87,7 @@ public abstract class Dimension
     {
         var back = At(place).Number;
 
-        return back == number ? place : back < number ? Math.BitIncrement(place) : Math.BitDecrement(place);
+        return back.Equals(number) ? place : back < number ? Math.BitIncrement(place) : Math.BitDecrement(place);
     }
 
     // The middle of the share of nought to one that the index-th of so many values holds.

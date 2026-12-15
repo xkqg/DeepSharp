@@ -776,12 +776,9 @@ public static class NetworkDocument
             writer.WriteEndObject();
         }
 
-        foreach (var option in RunOption.All)
+        foreach (var option in RunOption.All.Where(option => pace.Said.GetValueOrDefault(option.Key) is not null))
         {
-            if (pace.Said.TryGetValue(option.Key, out var said))
-            {
-                option.Write(writer, said);
-            }
+            option.Write(writer, pace.Said[option.Key]);
         }
     }
 

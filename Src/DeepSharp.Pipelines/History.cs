@@ -264,14 +264,14 @@ public abstract record EarlierRowsStep<TSelf>
 
         var reach = new HistoryReach(ShrinkKey.Read(element), WindowKey.Read(element))
         {
-            Near = near.Length == 0 && width == 0 && curve.Count == 0 ? null : new HistoryNear(near, width) { Curve = curve },
+            Near = near.Length == 0 && width is 0 && curve.Count == 0 ? null : new HistoryNear(near, width) { Curve = curve },
             Summaries = SummariesKey.Read(element),
             Shares = SharesKey.Read(element),
             Least = LeastKey.Read(element),
             Bins = values.Count == 0 && centres.Count == 0 ? null : new HistoryBins([value, .. values], centres),
         };
 
-        return (TStep)(made(KeyKey.Read(element), value, OrderByKey.Read(element), reach) with { Written = into.Read(element) });
+        return made(KeyKey.Read(element), value, OrderByKey.Read(element), reach) with { Written = into.Read(element) };
     }
 
     // The near column, its width and its curve, each held to its key; a curve has two points at least and a width to spread over.

@@ -513,7 +513,7 @@ public class HistoryTests
                 {
                     double[] shares = summary switch { HistorySummary.Median => [0.5], HistorySummary.Iqr => [0.25, 0.75], HistorySummary.Quantiles => [.. reach.Shares], _ => [] };
                     var quantiles = read.Length == 0 ? [] : shares.Select(share => Quantile([.. read.Select(each => each.Value)], [.. read.Select(each => each.Weight)], share)).ToArray();
-                    var mean = weight + reach.Shrink == 0 ? prior : (read.Sum(each => each.Weight * each.Value) + (reach.Shrink * prior)) / (weight + reach.Shrink);
+                    var mean = weight + reach.Shrink is 0 ? prior : (read.Sum(each => each.Weight * each.Value) + (reach.Shrink * prior)) / (weight + reach.Shrink);
                     double?[] made = summary switch
                     {
                         HistorySummary.Count => [read.Length],
@@ -557,7 +557,7 @@ public class HistoryTests
         // Each value stands at the middle of its weight laid end to end; the share is read off between the first and the last.
         public static double Quantile(double[] sorted, double[] weights, double share)
         {
-            if (weights.All(weight => weight == weights[0]))
+            if (weights.All(weight => weight.Equals(weights[0])))
             {
                 return TrainingValues.Quantile(sorted, share);
             }

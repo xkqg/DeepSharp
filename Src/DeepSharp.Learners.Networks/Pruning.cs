@@ -256,7 +256,7 @@ internal sealed class Rung
             rung *= _reduction;
         }
 
-        if (rung != reached)
+        if (!rung.Equals(reached))
         {
             return false;
         }

@@ -101,13 +101,11 @@ public sealed class ForestSampler : ISampler
             yield return SettingsAt(space, [.. space.Select(_ => draws.NextDouble())]);
         }
 
-        foreach (var near in bestFirst.Take(Nearest))
+        foreach (var places in bestFirst.Take(Nearest).Select(near => PlacesOf(space, near.Candidate.Settings)))
         {
-            var places = PlacesOf(space, near.Candidate.Settings);
-
             for (var each = 0; each < Near; each++)
             {
-                yield return SettingsAt(space, [.. places.Select(place => place == Absent ? draws.NextDouble() : Math.Clamp(place + (Step * draws.NextNormal()), 0, 1))]);
+                yield return SettingsAt(space, [.. places.Select(place => place is Absent ? draws.NextDouble() : Math.Clamp(place + (Step * draws.NextNormal()), 0, 1))]);
             }
         }
     }
@@ -135,7 +133,7 @@ public sealed class ForestSampler : ISampler
         var spread = Math.Sqrt(predicted.Variance);
         var gain = best - predicted.Mean;
 
-        if (spread == 0)
+        if (spread is 0)
         {
             return Math.Max(gain, 0);
         }

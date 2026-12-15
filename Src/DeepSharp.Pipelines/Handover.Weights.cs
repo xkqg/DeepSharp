@@ -32,7 +32,7 @@ public static partial class Handover
                     $"Row {RowIdentity.NumberAt(readAt)} of '{column}' weighs {weight}: a weight says how much a row counts, so it is nought or more."));
         }
 
-        return weights.Length > 0 && weights.All(weight => weight == 0)
+        return weights.Length > 0 && weights.All(weight => weight is 0)
             ? throw new InvalidOperationException($"Every one of these {weights.Length} rows weighs nought in '{column}', so none of them would count.")
             : weights;
     }

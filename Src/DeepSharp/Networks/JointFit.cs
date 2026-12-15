@@ -127,14 +127,7 @@ public sealed class JointFit
 
         Parallel.For(0, runs.Length, new ParallelOptions { MaxDegreeOfParallelism = _parallelism }, at =>
         {
-            try
-            {
-                runs[at].Stepped(number);
-            }
-            catch (Exception failed)
-            {
-                failures[at] = ExceptionDispatchInfo.Capture(failed);
-            }
+            failures[at] = new Action(() => runs[at].Stepped(number)).Failure();
         });
 
         failures.FirstOrDefault(failure => failure is not null)?.Throw();

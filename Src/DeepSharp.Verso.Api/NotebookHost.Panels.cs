@@ -41,14 +41,11 @@ public sealed partial class NotebookHost
         };
         var answer = await change.WholeAsync(() => part.OnCellInteractionAsync(context));
 
-        if (answer is not null)
+        // As Verso's browser editor shows one: the answer is what the cell shows now, while the cell still stands.
+        if (answer is not null && Scaffold.GetCell(gesture.Cell) is { } shown)
         {
-            // As Verso's browser editor shows one: the answer is what the cell shows now, while the cell still stands.
-            if (Scaffold.GetCell(gesture.Cell) is { } shown)
-            {
-                shown.Outputs.Clear();
-                shown.Outputs.Add(new CellOutput("text/html", answer));
-            }
+            shown.Outputs.Clear();
+            shown.Outputs.Add(new CellOutput("text/html", answer));
         }
 
         return new GestureResult(context.StateChanged, answer);

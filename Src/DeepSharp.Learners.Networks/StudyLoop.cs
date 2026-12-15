@@ -1,6 +1,7 @@
 // Copyright (c) 2026 H.P. Gansevoort. All rights reserved.
 // Licensed under the MIT License. See LICENSE file in the project root for full license information.
 
+using DeepSharp.Networks;
 using System.Runtime.ExceptionServices;
 using DeepSharp.Pipelines;
 
@@ -280,7 +281,9 @@ internal sealed class StudyLoop<TTrained>(SearchSpace space, StudySettings setti
     // One trial: a candidate drawn and held to the space, and what it declares; a refusal is kept, to be thrown in its turn.
     private TrialAtWork Declared(int number, IReadOnlyList<Trial> before, CancellationToken cancellation)
     {
-        try
+        TrialAtWork? declared = null;
+
+        var refused = new Action(() =>
         {
             cancellation.ThrowIfCancellationRequested();
 
@@ -288,12 +291,10 @@ internal sealed class StudyLoop<TTrained>(SearchSpace space, StudySettings setti
 
             space.Require(candidate);
 
-            return new TrialAtWork(new DeclaredTrial(candidate, trainer.Declares(candidate, number), number), before, settings);
-        }
-        catch (Exception refused)
-        {
-            return new TrialAtWork(default, before, settings) { Refused = ExceptionDispatchInfo.Capture(refused) };
-        }
+            declared = new TrialAtWork(new DeclaredTrial(candidate, trainer.Declares(candidate, number), number), before, settings);
+        }).Failure();
+
+        return declared ?? new TrialAtWork(default, before, settings) { Refused = refused };
     }
 
     // Hands out the deals of the trials in the order they are tried, as many at once as the study says — of one trial, or of
@@ -519,9 +520,9 @@ internal sealed class StudyLoop<TTrained>(SearchSpace space, StudySettings setti
             _failure = trial.Refused;
             _held = _failure is not null || first;
 
-            try
+            if (_failure is null)
             {
-                if (_failure is null)
+                var refused = new Action(() =>
                 {
                     _rows = prepare.Of(trial.Declared.Candidate, trial.Declared.Number, deal);
 
@@ -529,12 +530,13 @@ internal sealed class StudyLoop<TTrained>(SearchSpace space, StudySettings setti
                     {
                         prepare.Hold(_rows, trial.Declared.Number, deal);
                     }
+                }).Failure();
+
+                if (refused is not null)
+                {
+                    _held = true;
+                    _failure = refused;
                 }
-            }
-            catch (Exception refused)
-            {
-                _held = true;
-                _failure = ExceptionDispatchInfo.Capture(refused);
             }
 
             return this;
@@ -562,17 +564,14 @@ internal sealed class StudyLoop<TTrained>(SearchSpace space, StudySettings setti
                 }
             }
 
-            try
+            var failed = new Action(() => Judged = trainer.Trained(new DealToTrain(trial.Declared, _rows, pruner is null ? null : Heard, stop.Token))).Failure();
+
+            // The pruner stopped the deal: the trial ends here, with what it heard.
+            var stoppedByThePruner = failed?.SourceException is OperationCanceledException && Pruned && !cancellation.IsCancellationRequested;
+
+            if (!stoppedByThePruner)
             {
-                Judged = trainer.Trained(new DealToTrain(trial.Declared, _rows, pruner is null ? null : Heard, stop.Token));
-            }
-            catch (OperationCanceledException) when (Pruned && !cancellation.IsCancellationRequested)
-            {
-                // The pruner stopped the deal: the trial ends here, with what it heard.
-            }
-            catch (Exception failed)
-            {
-                _failure = ExceptionDispatchInfo.Capture(failed);
+                _failure = failed;
             }
         }
 

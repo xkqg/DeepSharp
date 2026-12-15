@@ -135,15 +135,10 @@ internal sealed class PartReader(NetworkText text, string[] here, JsonElement pa
         }
 
         var stopping = EarlyStoppingOf(earlyStopping);
-        var said = new Dictionary<string, object>();
-
-        foreach (var option in RunOption.All)
-        {
-            if (OptionOf(option) is { } value)
-            {
-                said[option.Key] = value;
-            }
-        }
+        var said = RunOption.All
+            .Select(option => KeyValuePair.Create(option.Key, OptionOf(option)))
+            .Where(each => each.Value is not null)
+            .ToDictionary(each => each.Key, each => each.Value!);
 
         var scale = ScaleOf();
 
@@ -427,6 +422,12 @@ internal sealed class PartReader(NetworkText text, string[] here, JsonElement pa
             var skipped = epoch.Member(SkippedKey);
             var watched = epoch.Member(WatchedKey);
 
+            // The numbers an epoch may leave out, each a number where it is written; what was watched only beside a validation loss.
+            bool OptionalNumbersHold() =>
+                (validation is null || validation.Value.AsNumber() is not null)
+                && (skipped is null || skipped.Value.AsWhole() is >= 1)
+                && (watched is null || (validation is not null && watched.Value.AsNumber() is not null));
+
             if (skipped is not null && PartSince.Skipped.Cannot(version))
             {
                 text.Fault([.. at, SkippedKey], PartSince.Skipped.Refusal(SkippedKey, version));
@@ -438,9 +439,7 @@ internal sealed class PartReader(NetworkText text, string[] here, JsonElement pa
             else if (epoch.Member(NumberKey)?.AsWhole() == place
                 && epoch.Member(EpochLossKey)?.AsNumber() is { } loss
                 && epoch.Member(LearningRateKey)?.AsNumber() is { } rate
-                && (validation is null || validation.Value.AsNumber() is not null)
-                && (skipped is null || skipped.Value.AsWhole() is >= 1)
-                && (watched is null || (validation is not null && watched.Value.AsNumber() is not null)))
+                && OptionalNumbersHold())
             {
                 Only(epoch, at, NumberKey, EpochLossKey, ValidationLossKey, LearningRateKey, SkippedKey, WatchedKey);
                 history.Add(new Epoch(place, loss, validation?.AsNumber(), rate) { Skipped = skipped?.AsWhole() ?? 0, Watched = watched?.AsNumber() });

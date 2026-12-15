@@ -338,15 +338,11 @@ public sealed partial class CompiledNetwork
 
         internal Checkpoint Checkpoint(List<Epoch> epochs, Judgement? judgement)
         {
-            var memory = new Dictionary<string, SlotMemory>();
-
-            foreach (var named in compiled.Network.Slots())
-            {
-                if (named.Slot is Parameter parameter && compiled.Optimizer.KeptOf(parameter) is { } remembered)
-                {
-                    memory[named.Path] = remembered;
-                }
-            }
+            var memory = compiled.Network.Slots()
+                .Where(named => named.Slot is Parameter)
+                .Select(named => KeyValuePair.Create(named.Path, compiled.Optimizer.KeptOf((Parameter)named.Slot)))
+                .Where(each => each.Value.HasValue)
+                .ToDictionary(each => each.Key, each => each.Value!.Value);
 
             return new Checkpoint(new Resumable(options.Seed, [.. epochs], Slots(), memory)
             {
@@ -378,12 +374,9 @@ public sealed partial class CompiledNetwork
                 _scaler = new LossScaler(options.LossScale!, scaler);
             }
 
-            foreach (var slot in compiled.Network.Slots())
+            foreach (var slot in compiled.Network.Slots().Where(each => each.Slot is Parameter && state.Memory.ContainsKey(each.Path)))
             {
-                if (slot.Slot is Parameter parameter && state.Memory.TryGetValue(slot.Path, out var remembered))
-                {
-                    compiled.Optimizer.PutBack(parameter, remembered);
-                }
+                compiled.Optimizer.PutBack((Parameter)slot.Slot, state.Memory[slot.Path]);
             }
 
             if (state.Averaged is { } averaged)

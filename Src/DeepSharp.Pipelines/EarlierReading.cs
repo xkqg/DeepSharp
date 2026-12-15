@@ -189,7 +189,7 @@ internal sealed class EarlierReading(HowRead how)
     // straight line between its two nearest points, or one without a curve.
     private static double Weight(HistoryNear near, double distance)
     {
-        if (!(distance <= near.Width))
+        if (double.IsNaN(distance) || distance > near.Width)
         {
             return 0;
         }
@@ -251,13 +251,10 @@ internal sealed class EarlierReading(HowRead how)
             return;
         }
 
-        foreach (var at in rows.ByValue)
+        foreach (var at in rows.ByValue.Where(at => at >= span.Start.Value && at < span.End.Value && _weighed[at] > 0))
         {
-            if (at >= span.Start.Value && at < span.End.Value && _weighed[at] > 0)
-            {
-                _sorted.Add(rows.Values[at]);
-                _weights.Add(_weighed[at]);
-            }
+            _sorted.Add(rows.Values[at]);
+            _weights.Add(_weighed[at]);
         }
     }
 }

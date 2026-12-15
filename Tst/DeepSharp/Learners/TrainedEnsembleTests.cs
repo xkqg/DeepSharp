@@ -295,11 +295,11 @@ public class TrainedEnsembleTests
             var x = noise.NextDouble();
             var y = twice ? 1 + ((t % 300) / 100.0) : 1 + (3 * x) + ((noise.NextDouble() + noise.NextDouble() - 1) * 0.1);
 
-            return (IReadOnlyList<string?>)[$"{(twice ? t % 300 : t)}", x.ToString("R", System.Globalization.CultureInfo.InvariantCulture), y.ToString("R", System.Globalization.CultureInfo.InvariantCulture), $"{t % 5}"];
+            return new string?[] { $"{(twice ? t % 300 : t)}", x.ToString("R", System.Globalization.CultureInfo.InvariantCulture), y.ToString("R", System.Globalization.CultureInfo.InvariantCulture), $"{t % 5}" };
         }).ToList();
 
         var scaled = Pdd.Create()
-            .Read(another ? new InMemoryRowSource(["t", "x", "y", "z"], [.. Enumerable.Reverse(rows)]) : new InMemoryRowSource(["t", "x", "y"], [.. rows.Select(row => (IReadOnlyList<string?>)[.. row.Take(3)])]), "six hundred")
+            .Read(another ? new InMemoryRowSource(["t", "x", "y", "z"], [.. Enumerable.Reverse(rows)]) : new InMemoryRowSource(["t", "x", "y"], [.. rows.Select(row => row.Take(3).ToArray())]), "six hundred")
             .Declare(schema => _ = another ? schema.Id("t", ColumnKind.Integer).Number("x", "y", "z") : schema.Id("t", ColumnKind.Integer).Number("x", "y"))
             .SplitAtRandom(0.50, 0.10, 5, 9)
             .Target("y")

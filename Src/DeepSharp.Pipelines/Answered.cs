@@ -140,7 +140,7 @@ internal sealed class Answered(IReadOnlyList<double[]> actual, IReadOnlyList<dou
         var left = Rows.Sum(row => Squared(Actual[row][column] - Predicted[row][column]));
         var spread = Rows.Sum(row => Squared(Actual[row][column] - mean));
 
-        return left == 0 ? 1 : spread == 0 ? 0 : 1 - (left / spread);
+        return left is 0 ? 1 : spread is 0 ? 0 : 1 - (left / spread);
     }
 
     private static double Squared(double value) => value * value;

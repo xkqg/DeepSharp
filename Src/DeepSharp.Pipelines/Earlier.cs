@@ -222,7 +222,10 @@ internal static class EarlierFit
                 var shares = bins.Select(bin => bin[row] ?? double.NaN).ToArray();
                 var whole = shares.Sum();
 
-                if (keys.IsMissing(row) || !double.IsFinite(whole) || (near is not null && !double.IsFinite(near[row])) || (columns.Bins is not null && (whole <= 0 || shares.Any(share => share < 0))))
+                var unplaced = keys.IsMissing(row) || !double.IsFinite(whole) || (near is not null && !double.IsFinite(near[row]));
+                var noHistogram = columns.Bins is not null && (whole <= 0 || shares.Any(share => share < 0));
+
+                if (unplaced || noHistogram)
                 {
                     continue;
                 }

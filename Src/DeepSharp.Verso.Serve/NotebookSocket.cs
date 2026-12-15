@@ -1,6 +1,7 @@
 // Copyright (c) 2026 H.P. Gansevoort. All rights reserved.
 // Licensed under the MIT License. See LICENSE file in the project root for full license information.
 
+using DeepSharp.Networks;
 using System.Net.WebSockets;
 using System.Text.Json;
 using System.Threading.Channels;
@@ -173,16 +174,14 @@ internal sealed class NotebookSocket(WebSocket socket, NotebookHost host, OpenNo
     // An ask, until it is done: its answer, or why it was refused, for the writer — even when the page is gone by then.
     private async Task OwnAsync(long id, Task<object?> doing)
     {
-        object told;
+        await Task.WhenAny(doing);
 
-        try
-        {
-            told = new Answer("answer", id, await doing);
-        }
-        catch (Exception failed)
-        {
-            told = Refusal.Of(failed, id);
-        }
+        object? answered = null;
+
+        // Read off an ask already done, so nothing waits here; what it threw, a cancellation among it, is kept as thrown.
+        var failed = new Action(() => answered = doing.GetAwaiter().GetResult()).Failure();
+
+        object told = failed is null ? new Answer("answer", id, answered) : Refusal.Of(failed.SourceException, id);
 
         _answers.Writer.TryWrite(told);
         Interlocked.Decrement(ref _outstanding);

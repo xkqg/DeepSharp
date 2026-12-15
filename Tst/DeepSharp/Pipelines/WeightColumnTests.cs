@@ -80,10 +80,8 @@ public sealed class WeightColumnTests
     {
         var prepared = Declared().SplitAtRandom(0.6, 0.2).Target("Gain").Build().Run();
 
-        foreach (var part in new[] { Part.Train, Part.Validation, Part.Test })
+        foreach (var batch in new[] { Part.Train, Part.Validation, Part.Test }.Select(part => prepared.Batch(part)))
         {
-            var batch = prepared.Batch(part);
-
             Assert.Equal(["Age"], batch.FeatureNames);
             Assert.Equal(batch.Features.Select(row => 1000.0 * (1 + ((int)row[0] % 4))), batch.Weights!);
         }

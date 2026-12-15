@@ -190,12 +190,11 @@ internal readonly record struct Pace(int BatchSize, EarlyStopping? EarlyStopping
             yield return stopping;
         }
 
-        foreach (var option in RunOption.All)
+        var said = Said;
+
+        foreach (var unlike in RunOption.All.Select(option => option.Unlike(said.GetValueOrDefault(option.Key), option.Of(options))).OfType<string>())
         {
-            if (option.Unlike(Said.GetValueOrDefault(option.Key), option.Of(options)) is { } unlike)
-            {
-                yield return unlike;
-            }
+            yield return unlike;
         }
 
         if (LossScale != options.LossScale)

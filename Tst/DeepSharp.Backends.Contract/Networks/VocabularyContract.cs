@@ -133,10 +133,12 @@ public abstract class VocabularyContract(ITensorBackend engine)
         var bits = BitConverter.SingleToUInt32Bits(loss.Of(outputs, answers, _backend).Values[0]);
         var engine = _backend.Name + (_backend is INamesItsVersionAndDevice named ? $"/{named.Device}" : string.Empty);
 
+        uint pinned = 0;
+
         Assert.True(
-            BitsBeforeWeights.TryGetValue(engine, out var measured) && measured.ContainsKey(name),
+            BitsBeforeWeights.TryGetValue(engine, out var measured) && measured.TryGetValue(name, out pinned),
             $"No bits stand for '{name}' on {engine}; it measures 0x{bits:X8}.");
-        Assert.InRange(bits, measured[name] - 1, measured[name] + 1);
+        Assert.InRange(bits, pinned - 1, pinned + 1);
     }
 
     [Theory]

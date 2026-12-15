@@ -181,7 +181,7 @@ internal sealed class ReluKind : KerasKind
     /// <inheritdoc />
     public override KerasLayer Read(KerasSettings layer)
     {
-        if (layer.Says("max_value") || layer.Setting("negative_slope", 0.0) != 0 || layer.Setting("threshold", 0.0) != 0)
+        if (layer.Says("max_value") || layer.Setting("negative_slope", 0.0) is not 0.0 || layer.Setting("threshold", 0.0) is not 0.0)
         {
             layer.Refuse(
                 "it caps its values, lets some below nothing through or starts above nothing, and a relu here keeps each value above nothing as it is and makes the rest nothing.");

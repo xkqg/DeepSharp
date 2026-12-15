@@ -95,7 +95,7 @@ public readonly record struct TrainingValues
 
         for (var one = 0; one < weights.Count; one++)
         {
-            equal &= weights[one] == weights[0];
+            equal &= weights[one].Equals(weights[0]);
             total += weights[one];
         }
 

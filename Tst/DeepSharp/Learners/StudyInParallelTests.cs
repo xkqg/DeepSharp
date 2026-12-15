@@ -45,7 +45,7 @@ public sealed class StudyInParallelTests
         var studied = new Scenario(scenario, byTheCaller);
         var oneAtATime = studied.Run(1, gate: null);
 
-        foreach (var parallelism in (int[])[1, 2, 4, 8])
+        foreach (var parallelism in new[] { 1, 2, 4, 8 })
         {
             using var gate = new ReversedArrival(studied.Deals, parallelism, studied.TrialsOverlap);
 

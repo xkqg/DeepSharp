@@ -116,7 +116,7 @@ internal sealed class Classed(bool[][] held, bool[][] predicted, RowReduction ro
     private double Both(int column) => rows.Count(row => Held[row][column] && Predicted[row][column]);
 
     // A share of none is nought, as scikit-learn counts a precision or a recall with nothing to count.
-    private static double Share(double part, double whole) => whole == 0 ? 0 : part / whole;
+    private static double Share(double part, double whole) => whole is 0 ? 0 : part / whole;
 
     private double Averaged(Func<int, double> column) => Enumerable.Range(0, Width).Average(column);
 }

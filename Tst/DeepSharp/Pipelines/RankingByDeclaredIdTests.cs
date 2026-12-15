@@ -167,7 +167,7 @@ public class RankingByDeclaredIdTests
                    from house in Enumerable.Range(0, 3)
                    from week in new[] { 0, 7 }
                    let day = (producer * 5) + (cycle * 56) + 35 + (house % 2) + week
-                   select (IReadOnlyList<string?>)[$"P{producer}-{cycle}-{house}", $"P{producer}|{day}", (day + house).ToString(CultureInfo.InvariantCulture)],
+                   select new string?[] { $"P{producer}-{cycle}-{house}", $"P{producer}|{day}", (day + house).ToString(CultureInfo.InvariantCulture) },
             ]);
 
     private static PipelineBuilder Delivered(bool declareId) =>
@@ -220,7 +220,7 @@ public class RankingByDeclaredIdTests
     public void AGapInTheGroup_IsRefused_NamingTheRowAndTheColumn()
     {
         var rows = Deliveries();
-        var gapped = new InMemoryRowSource(rows.ColumnNames, rows.Rows.Select((row, at) => at == 5 ? (IReadOnlyList<string?>)[row[0], null, row[2]] : row));
+        var gapped = new InMemoryRowSource(rows.ColumnNames, rows.Rows.Select((row, at) => at == 5 ? [row[0], null, row[2]] : row));
 
         var refused = Assert.Throws<InvalidOperationException>(() => Pdd.Create()
             .Read(gapped, "deliveries")

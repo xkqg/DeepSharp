@@ -166,7 +166,9 @@ internal sealed class RowGroup
             return row;
         }
 
-        foreach (var names in id is null ? [] : (string[][])[groups, [.. Enumerable.Range(0, table.RowCount).Select(row => table.NameAt(id, row))]])
+        string[][] joined = id is null ? [] : [groups, [.. Enumerable.Range(0, table.RowCount).Select(row => table.NameAt(id, row))]];
+
+        foreach (var names in joined)
         {
             var first = new Dictionary<string, int>(StringComparer.Ordinal);
 
