@@ -15,7 +15,6 @@
     <!-- A slot's tensor is replaced by an optimizer, a restore and a load by path alone; the tests reach that door directly. -->
     <InternalsVisibleTo Include="DeepSharp.Tests" />
     <InternalsVisibleTo Include="DeepSharp.Learners.Networks" />
-    <InternalsVisibleTo Include="DeepSharp.Verso.Serve" />
   </ItemGroup>
 
   <ItemGroup>

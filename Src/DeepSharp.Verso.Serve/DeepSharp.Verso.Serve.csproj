@@ -18,6 +18,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\DeepSharp.Verso.Api\DeepSharp.Verso.Api.csproj" />
+    <!-- The one owner of kept failures, compiled into the tool as well: the tool references the server's host and Verso alone. -->
+    <Compile Include="..\DeepSharp\Networks\KeptFailures.cs" Link="KeptFailures.cs" />
   </ItemGroup>
 
   <ItemGroup>
