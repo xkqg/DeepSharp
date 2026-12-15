@@ -332,12 +332,9 @@ internal sealed class StudyLoop<TTrained>(SearchSpace space, StudySettings setti
 
             Trained(wave, cancellation);
 
-            foreach (var deal in wave)
+            foreach (var tried in wave.Select(deal => deal.Trial.TakenBack(deal, prepare)).OfType<TriedTrial>())
             {
-                if (deal.Trial.TakenBack(deal, prepare) is { } tried)
-                {
-                    ended(tried);
-                }
+                ended(tried);
             }
         }
     }

@@ -423,10 +423,10 @@ internal sealed class PartReader(NetworkText text, string[] here, JsonElement pa
             var watched = epoch.Member(WatchedKey);
 
             // The numbers an epoch may leave out, each a number where it is written; what was watched only beside a validation loss.
-            bool OptionalNumbersHold() =>
-                (validation is null || validation.Value.AsNumber() is not null)
-                && (skipped is null || skipped.Value.AsWhole() is >= 1)
-                && (watched is null || (validation is not null && watched.Value.AsNumber() is not null));
+            bool ValidationHolds() => validation is null || validation.Value.AsNumber() is not null;
+            bool SkippedHolds() => skipped is null || skipped.Value.AsWhole() is >= 1;
+            bool WatchedHolds() => watched is null || (validation is not null && watched.Value.AsNumber() is not null);
+            bool OptionalNumbersHold() => ValidationHolds() && SkippedHolds() && WatchedHolds();
 
             if (skipped is not null && PartSince.Skipped.Cannot(version))
             {
