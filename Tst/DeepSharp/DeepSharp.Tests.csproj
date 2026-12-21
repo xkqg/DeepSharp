@@ -23,7 +23,7 @@
     <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.1" />
     <!-- An outside JSON Schema validator, here only, to prove that the schema the steps describe accepts
          what the library writes and refuses what its reader refuses. The core has no business carrying one. -->
-    <PackageReference Include="Corvus.Json.Validator" Version="5.8.14" />
+    <PackageReference Include="Corvus.Json.Validator" Version="5.8.15" />
     <!-- A clock a test advances, so the landing's pacing and its retries are tested without waiting for either. -->
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.1.0" />
     <!-- The README's example is compiled and run as it stands on the page, so the page cannot drift from the code. -->
